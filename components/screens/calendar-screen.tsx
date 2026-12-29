@@ -41,16 +41,16 @@ export function CalendarScreen() {
     <>
       {/* Phones go straight to the month; the title is still read out there. */}
       <div className="max-lg:sr-only"><PageHeader title="Calendar" sub={`${monthShoots} ${monthShoots === 1 ? "shoot" : "shoots"} this month`} /></div>
-      <div className="grid items-start gap-1.5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <MonthCard day={day} today={today} shoots={shoots} onPick={go} />
 
         {/* On desktop the month sets the height and a long day scrolls inside its card. */}
-        <section className="rounded-block bg-white p-4 sm:p-5 lg:h-0 lg:min-h-full lg:overflow-y-auto">
+        <section className="rounded-block bg-white p-4 sm:p-6 lg:h-0 lg:min-h-full lg:overflow-y-auto">
           <h2 key={day} className="rise text-title lg:pt-2">
             {formatDay(day, { weekday: "long" })}
             <span className="block opacity-45">{formatDay(day, { day: "numeric", month: "long" })}</span>
           </h2>
-          <div className="my-5"><Segmented label="Show" options={views} value={view} onChange={(next) => go(day, next)} /></div>
+          <div className="my-6"><Segmented label="Show" options={views} value={view} onChange={(next) => go(day, next)} /></div>
           <div key={`${day}${view}`} className="rise">
           {view === "shoots" && (dayShoots.length ? <DayTimeline date={day} shoots={dayShoots} users={users} now={now} /> : <Empty>No shoots on this day. Everyone and all kit is free.</Empty>)}
           {view === "people" && <DayPeople users={users} shoots={shoots} day={day} />}

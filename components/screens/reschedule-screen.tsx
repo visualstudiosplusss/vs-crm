@@ -65,10 +65,10 @@ function Reschedule({ shoot }: { shoot: Shoot }) {
         {started && <p className="mt-1 text-small text-mute">Days already shot keep their recorded times.</p>}
         <p className="mt-1 text-small text-mute">On black days, someone in this crew is on another shoot.</p>
       </PageHeader>
-      <div className="grid gap-1.5 lg:grid-cols-2">
+      <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
         <MonthCard day={draft.date} until={draft.endDate} today={today} shoots={crewShoots} onPick={(date) => setDraft({ ...draft, ...pickDates(reschedule(shoot, date, today)) })} />
         <Section title={formatDates(draft, long)}>
-          <div className="grid grid-cols-2 gap-3">{time("call", "Daily start")}{time("wrap", "Daily end")}</div>
+          <div className="grid grid-cols-2 gap-4">{time("call", "Daily start")}{time("wrap", "Daily end")}</div>
           {problem && <p role="alert" className="mt-4 text-small text-alert">{problem}</p>}
           <ul className={`mt-4 ${list}`}>
             {crew.map((user) => {
@@ -76,13 +76,13 @@ function Reschedule({ shoot }: { shoot: Shoot }) {
               return (
                 <li key={user.id}>
                   <Person user={user} detail={other && `On ${other.name}, ${formatDates(other, { day: "numeric", month: "short" })}`}>
-                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-tiny font-medium ${other ? "border border-alert text-alert" : "bg-lime"}`}>{other ? "Busy" : "Free"}</span>
+                    <span className={`shrink-0 rounded-full px-2 py-1 text-tiny font-medium ${other ? "border border-alert text-alert" : "bg-lime"}`}>{other ? "Busy" : "Free"}</span>
                   </Person>
                 </li>
               );
             })}
           </ul>
-          {lostKit.length > 0 && <p className="mt-3 text-small text-alert">Already out on these days, so it comes off this shoot: {lostKit.map((item) => item.name).join(", ")}.</p>}
+          {lostKit.length > 0 && <p className="mt-4 text-small text-alert">Already out on these days, so it comes off this shoot: {lostKit.map((item) => item.name).join(", ")}.</p>}
         </Section>
       </div>
       <FloatingAction>

@@ -13,7 +13,7 @@ export function CrewPicker({ users, busy, crew, onPick }: {
   return (
     <div className="space-y-6">
       {CREW_ROLES.map((role) => (
-        <fieldset key={role} className="relative">
+        <fieldset key={role} className="relative min-w-0">
           <legend className="mb-1 text-small font-medium">{TITLES[role]}{role === "helper" && " (optional)"}</legend>
           {users.filter((user) => user.role === role).map((user) => {
             const other = busy.get(user.id);

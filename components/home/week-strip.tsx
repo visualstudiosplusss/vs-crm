@@ -14,11 +14,11 @@ export function WeekStrip({ today, shoots }: { today: Day; shoots: Shoot[] }) {
             <Link
               href={`/calendar?date=${day}`}
               aria-label={`${formatDay(day, { weekday: "long", day: "numeric", month: "long" })}, ${count} shoots`}
-              className={`flex flex-col items-center gap-1 rounded-block py-3 lg:transition-colors ${isToday ? "bg-ink text-white" : "bg-white hover:bg-lilac"}`}
+              className={`flex flex-col items-center gap-1 rounded-block py-4 lg:transition-colors ${isToday ? "bg-ink text-white" : "bg-white hover:bg-lilac"}`}
             >
               <span className="text-tiny opacity-70">{formatDay(day, { weekday: "short" })}</span>
               <span className="text-heading">{Number(day.slice(8))}</span>
-              <span className="flex h-1.5 gap-0.5">
+              <span className="flex h-1.5 gap-1">
                 {Array.from({ length: Math.min(3, count) }, (_, n) => (
                   <span key={n} className={`size-1.5 rounded-full ${isToday ? "bg-lime" : "bg-ink"}`} />
                 ))}

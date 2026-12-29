@@ -8,7 +8,7 @@ export function ShootRow({ shoot, users, today }: { shoot: Shoot; users: User[];
   const days = daysOf(shoot).length;
   return (
     <li>
-      <Link href={`/shoots/${shoot.id}`} className="group grid grid-cols-[3.25rem_1fr_auto] gap-x-3 py-3.5">
+      <Link href={`/shoots/${shoot.id}`} className="group grid grid-cols-[3.25rem_1fr_auto] gap-x-4 py-4">
         <span>
           <span className="block text-title tracking-tight">{formatDay(shoot.date, { day: "2-digit" })}</span>
           <span className="text-tiny text-mute">{formatDay(shoot.date, { weekday: "short" })}, {formatDay(shoot.date, { month: "short" })}</span>

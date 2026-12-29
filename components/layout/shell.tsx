@@ -26,7 +26,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <Sidebar {...nav} />
-      <main className="mx-auto max-w-6xl px-1.5 pt-1.5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:mx-0 lg:ml-56 lg:max-w-none lg:pb-1.5">
+      <main className="mx-auto max-w-6xl px-2 pt-2 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:mx-0 lg:px-4 lg:ml-56 lg:max-w-none lg:pb-4">
         {children}
       </main>
       <BottomBar {...nav} />

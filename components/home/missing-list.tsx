@@ -21,7 +21,7 @@ export function MissingList({ shoots, me }: { shoots: Shoot[]; me: User }) {
       <ul className={list}>
         {gaps.map(({ shoot, what, href }) => (
           <li key={shoot.id + what}>
-            <Link href={href} className="group flex items-baseline justify-between gap-3 py-3">
+            <Link href={href} className="group flex items-baseline justify-between gap-4 py-4">
               <span className="min-w-0">
                 <span className="block font-medium underline-offset-4 group-hover:underline">{shoot.name}</span>
                 <span className="text-small text-mute">{formatDay(shoot.date, { day: "numeric", month: "short" })}</span>

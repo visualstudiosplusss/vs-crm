@@ -19,7 +19,7 @@ export function DayPeople({ users, shoots, day }: Data & { day: Day }) {
             return (
               <li key={user.id}>
                 <Person user={user} detail={shoot && <Link href={`/shoots/${shoot.id}`} className="underline underline-offset-4">{shoot.name}, {shoot.location}</Link>}>
-                  {!shoot && <span className="rounded-full bg-lime px-2.5 py-1 text-tiny font-medium">Free</span>}
+                  {!shoot && <span className="rounded-full bg-lime px-2 py-1 text-tiny font-medium">Free</span>}
                 </Person>
               </li>
             );

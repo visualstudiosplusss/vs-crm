@@ -49,11 +49,11 @@ export function ShootsScreen() {
   return (
     <>
       <PageHeader title="Shoots" sub={`${found.length} found`} />
-      <div className="glass sticky top-[calc(0.375rem+env(safe-area-inset-top))] z-10 mb-1.5 grid gap-2 rounded-block p-2 lg:grid-cols-2 lg:gap-1.5 xl:grid-cols-[1fr_2fr]">
+      <div className="glass sticky top-[calc(0.5rem+env(safe-area-inset-top))] z-10 mb-4 grid gap-2 rounded-block p-2 lg:grid-cols-2 lg:gap-4 xl:grid-cols-[1fr_2fr]">
         <label className="relative block">
           <span className="sr-only">Search shoots</span>
-          <span className="absolute inset-y-0 left-3.5 grid place-items-center text-mute"><Icon name="search" size={20} /></span>
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} onBlur={() => sync(query, filter)} placeholder="Code, client, place or person" className={`${field} pl-11`} />
+          <span className="absolute inset-y-0 left-4 grid place-items-center text-mute"><Icon name="search" size={20} /></span>
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} onBlur={() => sync(query, filter)} placeholder="Code, client, place or person" className={`${field} pl-12`} />
         </label>
         <Segmented label="Filter" options={filters} value={filter} onChange={(next) => { setFilter(next); sync(query, next); }} />
       </div>

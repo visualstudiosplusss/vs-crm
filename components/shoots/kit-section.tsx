@@ -14,7 +14,7 @@ export function KitSection({ shoot, me }: { shoot: Shoot; me: User }) {
       {kit.length ? (
         <ul className={list}>
           {kit.map((item) => (
-            <li key={item.id} className="flex justify-between gap-3 py-2.5">
+            <li key={item.id} className="flex justify-between gap-4 py-2">
               <span className="font-medium">{item.name}</span>
               <span className="text-small text-mute">{item.category}</span>
             </li>

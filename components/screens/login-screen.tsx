@@ -12,7 +12,7 @@ import { list } from "../ui/styles";
 export function LoginScreen() {
   const { users } = useStore();
   return (
-    <main className="mx-auto max-w-lg px-1.5 pt-6 pb-6">
+    <main className="mx-auto max-w-lg px-2 pt-6 pb-6">
       <PageHeader title="VS+" sub="Shoots" />
       <Section title="Choose an account">
         <p className="mb-2 text-small text-mute">Demo sign-in, no password. Each title sees different actions.</p>

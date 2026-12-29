@@ -87,8 +87,8 @@ export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoo
             {input("client", "Client")}
             {input("location", "Location", "text", "Address or place name")}
             {input("code", "Project code")}
-            <div className="grid grid-cols-2 gap-3">{input("date", "First day", "date")}{input("endDate", "Last day", "date")}</div>
-            <div className="grid grid-cols-2 gap-3">{input("call", "Daily start", "time")}{input("wrap", "Daily end", "time")}</div>
+            <div className="grid grid-cols-2 gap-4">{input("date", "First day", "date")}{input("endDate", "Last day", "date")}</div>
+            <div className="grid grid-cols-2 gap-4">{input("call", "Daily start", "time")}{input("wrap", "Daily end", "time")}</div>
           </div>
           {lostKit > 0 && <p className="mt-4 text-small text-alert">Kit already out on these days: {lostKit}. Saving takes it off this shoot.</p>}
         </Section>
@@ -105,7 +105,7 @@ export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoo
         </Section>
       </div>
       <FloatingAction>
-        <p role="alert" className="mb-1.5 rounded-block bg-white p-4 text-alert empty:hidden">{error && <span key={error} className="shake block">{error}</span>}</p>
+        <p role="alert" className="mb-2 rounded-block bg-white p-4 text-alert empty:hidden">{error && <span key={error} className="shake block">{error}</span>}</p>
         <button className={`${button()} w-full`}><Icon name={shoot.id ? "check" : "plus"} size={20} /> {shoot.id ? "Save changes" : "Create shoot"}</button>
       </FloatingAction>
     </form>

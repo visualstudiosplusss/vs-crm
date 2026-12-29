@@ -18,7 +18,7 @@ export function PeopleScreen() {
   return (
     <>
       <PageHeader title="Accounts" sub={`${users.length} people`} />
-      <div className="grid items-start gap-1.5 lg:grid-cols-2 xl:grid-cols-[1fr_2fr]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 xl:grid-cols-[1fr_2fr]">
         <Section title="Add someone"><AddPersonForm /></Section>
         <Section title="Everyone">
           <ul className={list}>

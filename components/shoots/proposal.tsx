@@ -21,7 +21,7 @@ export function Proposal({ shoot }: { shoot: Shoot }) {
         <form onSubmit={(e) => { e.preventDefault(); saveShoot({ ...shoot, proposal: draft.trim() }); setDraft(null); }}>
           <label className="sr-only" htmlFor="proposal">Proposal</label>
           <textarea id="proposal" autoFocus rows={8} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="The idea, the shots, the mood" className={field} />
-          <div className="mt-3 flex gap-2">
+          <div className="mt-4 flex gap-2">
             <button className={`${button()} flex-1`}>Save text</button>
             <button type="button" onClick={() => setDraft(null)} className={button("line")}>Cancel</button>
           </div>

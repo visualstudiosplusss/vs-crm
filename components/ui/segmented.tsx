@@ -23,7 +23,7 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
           type="button"
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
-          className="relative min-h-11 rounded-full px-1 text-small font-medium aria-pressed:text-white sm:px-3"
+          className="relative min-h-11 rounded-full px-0.5 text-small font-medium aria-pressed:text-white sm:px-4"
         >
           {option.label}
         </button>

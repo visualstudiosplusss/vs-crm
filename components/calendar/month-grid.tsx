@@ -9,7 +9,7 @@ export function MonthGrid({ day, until = day, today, shoots, onPick }: { day: Da
       <div aria-hidden className="mt-6 grid grid-cols-7 text-center text-tiny">
         {days.slice(0, 7).map((d) => <span key={d}>{formatDay(d, { weekday: "short" })}</span>)}
       </div>
-      <div className="mt-2 grid grid-cols-7 gap-1 md:gap-1.5">
+      <div className="mt-2 grid grid-cols-7 gap-1 md:gap-2">
         {days.map((date) => (
           <DayCell
             key={date}
@@ -40,7 +40,7 @@ function DayCell({ date, shoots, selected, isToday, dim, onPick }: {
       className={`aria-pressed:settle relative grid aspect-square min-w-0 place-items-center overflow-hidden rounded-full font-medium lg:transition-colors md:flex md:aspect-auto md:h-24 md:flex-col md:items-stretch md:justify-start md:gap-1 md:rounded-xl md:p-2 md:text-left ${look} ${dim ? "opacity-35" : ""}`}
     >
       <span className={isToday ? "underline decoration-2 underline-offset-4" : ""}>{Number(date.slice(8))}</span>
-      <span className={`absolute bottom-1.5 flex gap-0.5 md:hidden ${selected ? "text-ink" : "text-lime"}`}>
+      <span className={`absolute bottom-1.5 flex gap-1 md:hidden ${selected ? "text-ink" : "text-lime"}`}>
         {shoots.slice(0, 3).map((s) => <span key={s.id} className="size-1 rounded-full bg-current" />)}
       </span>
       {shoots.slice(0, 2).map((s) => <span key={s.id} className="hidden truncate text-tiny md:block">{s.name}</span>)}

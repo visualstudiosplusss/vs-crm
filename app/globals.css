@@ -39,7 +39,7 @@
   --text-tiny: 0.75rem;
   --text-tiny--line-height: 1.25;
 
-  --radius-block: 1.375rem;
+  --radius-block: 1.5rem;
 
   /* A lightly damped spring, sampled: quick to leave, slow to settle, about 0.5% overshoot. */
   --ease-spring: linear(0, 0.071, 0.222, 0.393, 0.552, 0.685, 0.789, 0.866, 0.919, 0.956, 0.979, 0.992, 1, 1.004, 1.005, 1.005, 1.004, 1.003, 1.003, 1.002, 1);

@@ -36,7 +36,7 @@ export function ShootScreen({ id }: { id: string }) {
             <TimeLog shoot={shoot} />
             <Proposal shoot={shoot} />
             <CrewSection shoot={shoot} users={users} />
-            <div className="flex flex-col gap-1.5 *:last:grow">
+            <div className="flex flex-col gap-4 *:last:grow">
               <KitSection shoot={shoot} me={me} />
               <LocationSection location={shoot.location} />
             </div>

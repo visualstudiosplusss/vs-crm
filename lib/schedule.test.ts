@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { KIT } from "./kit.ts";
 import {
   addDays, busyPeople, formatDuration, minutesBetween, monthGrid, nextCode,
-  searchShoots, shiftMonth, statusOf, takenKit, dayLabel, moveTo, reschedule, daysOf, runsOn, elapsed, unarchive, canLogTime,
+  searchShoots, shiftMonth, statusOf, takenKit, dayLabel, moveTo, reschedule, daysOf, runsOn, elapsed, unarchive, canLogTime, daysAway, nextDay,
 } from "./schedule.ts";
 import { seed } from "./seed.ts";
 import { upgrade } from "./upgrade.ts";
@@ -116,4 +116,10 @@ test("an archived shoot is read-only and comes back without crew or kit taken si
   assert.deepEqual([statusOf(back, today), back.crew, back.kit], ["upcoming", { creative: "c1" }, ["k1"]]);
   // Days already gone cannot clash.
   assert.deepEqual(unarchive(base, [other], "2027-02-10").crew, base.crew);
+});
+
+test("the next shoot day skips days already worked", () => {
+  const shoot = { ...data.shoots[0], date: "2026-12-29", endDate: "2026-12-31", logs: [{ start: "2026-12-29T09:00", end: "2026-12-29T17:00" }] };
+  assert.equal(nextDay(shoot, today), "2026-12-30");
+  assert.deepEqual([today, "2026-12-30", "2027-01-02"].map((day) => daysAway(day, today)), ["Today", "Tomorrow", "In 4 days"]);
 });

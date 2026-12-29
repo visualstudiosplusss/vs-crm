@@ -4,7 +4,7 @@ import { Icon } from "../ui/icon";
 /** A kit checkbox, locked while another shoot has the item that day. */
 export function KitOption({ item, checked, outWith, onToggle }: { item: KitItem; checked: boolean; outWith?: Shoot; onToggle: () => void }) {
   return (
-    <label className="flex min-h-13 items-center gap-3 has-disabled:cursor-not-allowed">
+    <label className="flex min-h-14 items-center gap-4 has-disabled:cursor-not-allowed">
       <input type="checkbox" checked={checked} disabled={!!outWith && !checked} onChange={onToggle} className="peer sr-only" />
       <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-lg border border-ink text-transparent peer-checked:pop peer-checked:bg-lime peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-disabled:border-line peer-disabled:bg-ground">
         <Icon name="check" size={18} />

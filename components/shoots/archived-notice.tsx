@@ -25,7 +25,7 @@ export function ArchivedNotice({ shoot }: { shoot: Shoot }) {
   };
 
   return (
-    <Section title="Archived" className="mb-1.5">
+    <Section title="Archived" className="mb-4">
       <p className="text-mute">Hidden from the calendar and lists. Its crew and kit are free for other shoots.</p>
       {canManage(me) && (
         <>

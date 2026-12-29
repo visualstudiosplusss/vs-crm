@@ -171,6 +171,15 @@ export function unarchive(shoot: Shoot, shoots: Shoot[], today: Day): Shoot {
   };
 }
 
+/** The next day to shoot: today, or the first day still ahead without times. */
+export const nextDay = (shoot: Shoot, today: Day): Day | undefined =>
+  daysOf(shoot).find((day) => day >= today && !logOn(shoot, day));
+
+export function daysAway(day: Day, today: Day): string {
+  const days = minutesBetween(`${today}T00:00`, `${day}T00:00`) / 1440;
+  return days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
+}
+
 export function searchShoots({ shoots, users }: Data, query: string): Shoot[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return shoots.filter((shoot) => {

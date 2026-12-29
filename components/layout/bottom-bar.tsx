@@ -33,7 +33,7 @@ export function BottomBar({ links, pathname, me }: { links: NavLink[]; pathname:
   return (
     <nav
       aria-label="Main"
-      className="glass bg-line/75! bg-none! fixed inset-x-4 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-md rounded-full p-1 lg:hidden"
+      className="glass bg-line/75! bg-none! fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-md rounded-full p-1 lg:hidden"
     >
       <div className="relative flex">
         {/* The leading edge moves faster than the trailing one, so the glass stretches like a drop. */}
@@ -57,7 +57,7 @@ export function BottomBar({ links, pathname, me }: { links: NavLink[]; pathname:
               aria-label={label}
               aria-current={active ? "page" : undefined}
               onNavigate={() => setTap({ href, from: pathname })}
-              className="relative grid h-13 flex-1 place-items-center rounded-full transition-[scale] duration-500 ease-spring active:scale-88 active:duration-100"
+              className="relative grid h-12 flex-1 place-items-center rounded-full transition-[scale] duration-500 ease-spring active:scale-88 active:duration-100"
             >
               <span className={`grid rounded-full ${active && tap.href === href ? "animate-pop" : ""} ${active && icon === "person" ? "ring-2 ring-ink" : ""}`}>
                 {icon === "person" ? <Avatar user={me} size={28} /> : <Icon name={icon} size={27} active={active} />}
