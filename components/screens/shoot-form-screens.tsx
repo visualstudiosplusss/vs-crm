@@ -5,10 +5,10 @@ import { canManage, isDay, nextCode } from "@/lib/schedule";
 import { useApp } from "@/lib/store";
 import { ShootForm } from "../shoots/shoot-form";
 import { WithShoot } from "../shoots/with-shoot";
-import { BackLink } from "../ui/back-link";
 import { Empty } from "../ui/empty";
 import { PageHeader } from "../ui/page-header";
 import { Section } from "../ui/section";
+import { TopBar } from "../ui/top-bar";
 
 function ManagersOnly({ children }: { children: React.ReactNode }) {
   const { me } = useApp();
@@ -41,7 +41,7 @@ export function EditShootScreen({ id }: { id: string }) {
       <WithShoot id={id}>
         {(shoot) => (
           <>
-            <div className="px-3 py-2"><BackLink href={`/shoots/${id}`}>{shoot.name}</BackLink></div>
+            <TopBar back={`/shoots/${id}`} backLabel={shoot.name} />
             <PageHeader title="Edit shoot" sub={shoot.code} />
             <ShootForm shoot={shoot} />
           </>

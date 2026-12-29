@@ -1,8 +1,7 @@
-import Link from "next/link";
 import { busyPeople, CREW_ROLES, TITLES } from "@/lib/schedule";
 import type { Data, Day } from "@/lib/types";
+import { IconButton } from "../ui/icon-button";
 import { Person } from "../ui/person";
-import { textLink } from "../ui/styles";
 
 export function FreeToday({ users, shoots, today }: Data & { today: Day }) {
   const busy = busyPeople(shoots, today);
@@ -12,7 +11,7 @@ export function FreeToday({ users, shoots, today }: Data & { today: Day }) {
     <section className="rounded-block bg-lilac p-4 sm:p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-heading">Free today</h2>
-        <Link href="/calendar?view=people" className={textLink}>Other days</Link>
+        <IconButton icon="calendar" label="Who is free on other days" href="/calendar?view=people" />
       </div>
       <p className="mt-3 mb-3 text-display">{free.length}<span className="opacity-45">/{crew.length}</span></p>
       <ul>

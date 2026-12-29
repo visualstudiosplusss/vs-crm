@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { byDate, canManage, dayLabel, elapsed, formatDay, isOn, isOpen, statusOf } from "@/lib/schedule";
 import { useApp } from "@/lib/store";
 import { FreeToday } from "../home/free-today";
@@ -9,9 +8,9 @@ import { WeekStrip } from "../home/week-strip";
 import { FolderCard } from "../shoots/folder-card";
 import { ShootRows } from "../shoots/shoot-rows";
 import { Empty } from "../ui/empty";
+import { IconButton } from "../ui/icon-button";
 import { PageHeader } from "../ui/page-header";
 import { Section } from "../ui/section";
-import { textLink } from "../ui/styles";
 
 export function HomeScreen() {
   const { me, users, shoots, now, today } = useApp();
@@ -25,7 +24,7 @@ export function HomeScreen() {
     .sort((a, b) => Number(isLive(b)) - Number(isLive(a)) || byDate(a, b));
   const [lead, ...rest] = open.filter(isMine);
   const others = open.filter((s) => !isMine(s));
-  const allShoots = <Link href="/shoots" className={textLink}>All shoots</Link>;
+  const allShoots = <IconButton icon="right" label="All shoots" href="/shoots" />;
 
   return (
     <>

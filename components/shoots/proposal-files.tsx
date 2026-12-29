@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { getFile, pdfProblem, putFile } from "@/lib/files";
 import type { ProposalFile } from "@/lib/types";
-import { button, list, textLink } from "../ui/styles";
+import { Icon } from "../ui/icon";
+import { IconButton } from "../ui/icon-button";
+import { button, list } from "../ui/styles";
 
 type Change = (files: ProposalFile[]) => ProposalFile[];
 
@@ -34,14 +36,14 @@ export function ProposalFiles({ files, canEdit, onChange }: { files: ProposalFil
             <li key={file.id} className="flex items-center gap-3 py-2">
               <span className="grid h-11 w-9 shrink-0 place-items-center rounded-md bg-ink text-tiny font-medium text-white">PDF</span>
               <FileLink file={file} />
-              {canEdit && <button type="button" onClick={() => onChange((current) => current.filter((f) => f.id !== file.id))} aria-label={`Remove ${file.name}`} className={textLink}>Remove</button>}
+              {canEdit && <IconButton icon="close" label={`Remove ${file.name}`} onClick={() => onChange((current) => current.filter((f) => f.id !== file.id))} />}
             </li>
           ))}
         </ul>
       )}
       {canEdit && (
         <label className={`${button("line")} mt-3 w-full has-focus-visible:outline-2 has-focus-visible:outline-offset-2`}>
-          Add PDF
+          <Icon name="plus" size={20} /> Add PDF
           <input type="file" accept="application/pdf,.pdf" multiple className="sr-only" onChange={(e) => { add([...(e.target.files ?? [])]); e.target.value = ""; }} />
         </label>
       )}

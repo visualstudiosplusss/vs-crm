@@ -7,12 +7,13 @@ import { saveShoot, useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
 import { KitOption } from "../shoots/kit-option";
 import { WithShoot } from "../shoots/with-shoot";
-import { BackLink } from "../ui/back-link";
 import { Empty } from "../ui/empty";
 import { FloatingAction } from "../ui/floating-action";
+import { Icon } from "../ui/icon";
 import { PageHeader } from "../ui/page-header";
 import { Section } from "../ui/section";
 import { button, list } from "../ui/styles";
+import { TopBar } from "../ui/top-bar";
 
 export function KitScreen({ id }: { id: string }) {
   return <WithShoot id={id}>{(shoot) => <KitPicker shoot={shoot} />}</WithShoot>;
@@ -31,7 +32,7 @@ function KitPicker({ shoot }: { shoot: Shoot }) {
 
   return (
     <>
-      <div className="px-3 py-2"><BackLink href={back}>{shoot.name}</BackLink></div>
+      <TopBar back={back} backLabel={shoot.name} />
       <PageHeader title="Kit" sub={`${shoot.kit.length} picked`}>
         <p className="mt-4">For {formatDates(shoot, { weekday: "long", day: "numeric", month: "long" })}. Changes save as you tap.</p>
       </PageHeader>
@@ -46,7 +47,7 @@ function KitPicker({ shoot }: { shoot: Shoot }) {
           </Section>
         ))}
       </div>
-      <FloatingAction><Link href={back} className={`${button()} w-full`}>Done</Link></FloatingAction>
+      <FloatingAction><Link href={back} className={`${button()} w-full`}><Icon name="check" size={20} /> Done</Link></FloatingAction>
     </>
   );
 }

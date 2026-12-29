@@ -1,16 +1,16 @@
-import Link from "next/link";
 import { KIT } from "@/lib/kit";
 import { canPickKit } from "@/lib/schedule";
 import type { Shoot, User } from "@/lib/types";
 import { Empty } from "../ui/empty";
+import { IconButton } from "../ui/icon-button";
 import { Section } from "../ui/section";
-import { list, textLink } from "../ui/styles";
+import { list } from "../ui/styles";
 
 export function KitSection({ shoot, me }: { shoot: Shoot; me: User }) {
   const kit = KIT.filter((item) => shoot.kit.includes(item.id));
   const href = canPickKit(me, shoot) ? `/shoots/${shoot.id}/kit` : undefined;
   return (
-    <Section title={`Kit (${kit.length})`} aside={href && kit.length > 0 && <Link href={href} className={textLink}>Change kit</Link>}>
+    <Section title={`Kit (${kit.length})`} aside={href && kit.length > 0 && <IconButton icon="edit" label="Change kit" href={href} />}>
       {kit.length ? (
         <ul className={list}>
           {kit.map((item) => (

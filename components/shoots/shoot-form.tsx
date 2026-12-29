@@ -6,6 +6,7 @@ import { addDays, busyPeople, CREW_ROLES, dayCount, takenKit } from "@/lib/sched
 import { newId, saveShoot, useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
 import { FloatingAction } from "../ui/floating-action";
+import { Icon } from "../ui/icon";
 import { Labelled } from "../ui/labelled";
 import { Section } from "../ui/section";
 import { button, field } from "../ui/styles";
@@ -108,7 +109,7 @@ export function ShootForm({ shoot }: { shoot: Shoot }) {
       </div>
       <FloatingAction>
         <p role="alert" className="mb-1.5 rounded-block bg-white p-4 text-alert empty:hidden">{error}</p>
-        <button className={`${button()} w-full`}>{shoot.id ? "Save changes" : "Create shoot"}</button>
+        <button className={`${button()} w-full`}><Icon name={shoot.id ? "check" : "plus"} size={20} /> {shoot.id ? "Save changes" : "Create shoot"}</button>
       </FloatingAction>
     </form>
   );

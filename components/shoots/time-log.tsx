@@ -3,6 +3,8 @@
 import { canLogTime, dayLabel, daysOf, elapsed, formatDay, logOn, statusOf } from "@/lib/schedule";
 import { localNow, saveShoot, useApp } from "@/lib/store";
 import type { Day, DayLog, Shoot } from "@/lib/types";
+import { Icon } from "../ui/icon";
+import { IconButton } from "../ui/icon-button";
 import { button, list } from "../ui/styles";
 
 /** Start and end for each shoot day. One day runs at a time, and each day can be started once. */
@@ -40,14 +42,12 @@ export function TimeLog({ shoot }: { shoot: Shoot }) {
 
       {canLogTime(me, shoot) && (
         <>
-          {live && <button onClick={end} className={`${button()} mt-4 w-full`}>End {name(last!.start.slice(0, 10))}</button>}
-          {!live && status !== "done" && (
-            <>
-              <button disabled={!canStart} onClick={start} className={`${button()} mt-4 w-full`}>Start {name(nextDay)}</button>
-              {!canStart && <p className="mt-2 text-small text-mute">You can start on {formatDay(nextDay, { weekday: "long", day: "numeric", month: "long" })}.</p>}
-            </>
-          )}
-          {last && <button onClick={undo} className="mt-2 min-h-11 w-full text-small underline underline-offset-4">Undo {last.end ? "end" : "start"}</button>}
+          <div className="mt-4 flex items-center gap-2">
+            {live && <button onClick={end} className={`${button()} flex-1`}><Icon name="stop" size={18} /> End {name(last!.start.slice(0, 10))}</button>}
+            {!live && status !== "done" && <button disabled={!canStart} onClick={start} className={`${button()} flex-1`}><Icon name="play" size={18} /> Start {name(nextDay)}</button>}
+            {last && <IconButton icon="undo" label={`Undo ${last.end ? "end" : "start"}`} onClick={undo} />}
+          </div>
+          {!live && status !== "done" && !canStart && <p className="mt-2 text-small text-mute">You can start on {formatDay(nextDay, { weekday: "long", day: "numeric", month: "long" })}.</p>}
         </>
       )}
     </section>

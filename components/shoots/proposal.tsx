@@ -5,9 +5,10 @@ import { canWriteProposal, hasProposal } from "@/lib/schedule";
 import { saveShoot, updateShoot, useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
 import { Empty } from "../ui/empty";
+import { IconButton } from "../ui/icon-button";
 import { Section } from "../ui/section";
 import { ProposalFiles } from "./proposal-files";
-import { button, field, textLink } from "../ui/styles";
+import { button, field } from "../ui/styles";
 
 export function Proposal({ shoot }: { shoot: Shoot }) {
   const { me } = useApp();
@@ -29,7 +30,7 @@ export function Proposal({ shoot }: { shoot: Shoot }) {
     );
   }
   return (
-    <Section title="Proposal" aside={writes && <button onClick={() => setDraft(shoot.proposal)} className={textLink}>{shoot.proposal ? "Edit text" : "Write text"}</button>}>
+    <Section title="Proposal" aside={writes && <IconButton icon="edit" label={shoot.proposal ? "Edit text" : "Write text"} onClick={() => setDraft(shoot.proposal)} />}>
       {shoot.proposal && <p className="mb-4 max-w-prose whitespace-pre-line">{shoot.proposal}</p>}
       {!hasProposal(shoot) && <Empty>{writes ? "Write the idea or add a PDF so the crew can prepare." : "The creative has not added one yet."}</Empty>}
       <ProposalFiles files={shoot.files} canEdit={writes} onChange={(change) => updateShoot(shoot.id, (latest) => ({ files: change(latest.files) }))} />

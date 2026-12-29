@@ -1,11 +1,11 @@
+import { IconButton } from "../ui/icon-button";
 import { Section } from "../ui/section";
-import { button } from "../ui/styles";
 
 export function LocationSection({ location }: { location: string }) {
+  const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`;
   return (
-    <Section title="Location">
+    <Section title="Location" aside={<IconButton icon="pin" label="Open in Maps" href={map} />}>
       <p>{location}</p>
-      <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`} target="_blank" rel="noreferrer" className={`${button("line")} mt-4`}>Open in Maps</a>
     </Section>
   );
 }

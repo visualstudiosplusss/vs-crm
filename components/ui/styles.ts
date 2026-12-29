@@ -9,6 +9,8 @@ export const button = (kind: keyof typeof buttons = "ink") =>
 export const field =
   "w-full min-h-12 rounded-xl border border-line bg-white px-3.5 py-2.5 text-body outline-none placeholder:text-mute focus:border-ink focus:ring-1 focus:ring-ink disabled:bg-ground disabled:text-mute";
 
-export const textLink = "inline-block py-2 text-small underline underline-offset-4";
+/** Small actions beside a title or in a row. */
+export const chip =
+  "inline-flex min-h-10 shrink-0 items-center justify-center rounded-full bg-ink/8 px-3.5 text-small font-medium transition active:scale-95 hover:bg-ink hover:text-white";
 
 export const list = "divide-y divide-line";

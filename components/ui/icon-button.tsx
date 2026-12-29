@@ -1,0 +1,29 @@
+import Link from "next/link";
+import { Icon, type IconName } from "./icon";
+
+const looks = {
+  /** Beside a title or in a row. */
+  soft: "size-11 bg-ink/8 hover:bg-ink hover:text-white",
+  /** Floating over the page. */
+  glass: "glass pointer-events-auto size-12",
+};
+
+type Props = {
+  icon: IconName;
+  /** Says what the button does, for screen readers and on hover. */
+  label: string;
+  look?: keyof typeof looks;
+} & ({ href: string; onClick?: never } | { href?: never; onClick: () => void });
+
+/** A round button with an icon and no words. */
+export function IconButton({ icon, label, look = "soft", href, onClick }: Props) {
+  const shared = {
+    "aria-label": label,
+    title: label,
+    className: `grid shrink-0 place-items-center rounded-full transition duration-150 active:scale-90 ${looks[look]}`,
+  };
+  const content = <Icon name={icon} size={look === "glass" ? 23 : 20} />;
+  if (href === undefined) return <button type="button" onClick={onClick} {...shared}>{content}</button>;
+  if (href.startsWith("/")) return <Link href={href} {...shared}>{content}</Link>;
+  return <a href={href} {...(href.startsWith("http") && { target: "_blank", rel: "noreferrer" })} {...shared}>{content}</a>;
+}
