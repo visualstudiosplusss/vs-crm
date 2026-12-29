@@ -3,7 +3,7 @@ export function Headline({ children, sub, size = "text-display", as: Tag = "h1" 
   return (
     <Tag className={`${size} -ml-[0.04em] break-words`}>
       {children}
-      {sub && <span className="block opacity-45">{sub}</span>}
+      {sub && <span className="block opacity-55">{sub}</span>}
     </Tag>
   );
 }

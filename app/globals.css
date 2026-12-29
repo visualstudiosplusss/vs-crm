@@ -59,6 +59,19 @@
   }
   body {
     @apply text-body tabular-nums antialiased;
+    /* Neon glow behind every page. Stays light at the top, where headings sit straight on it.
+       A fixed layer, because iOS does not support background-attachment: fixed. */
+    &::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto;
+      height: 100lvh;
+      z-index: -1;
+      background:
+        radial-gradient(70% 32% at 105% 58%, var(--color-lime), transparent),
+        radial-gradient(90% 38% at -5% 102%, var(--color-lime), transparent),
+        linear-gradient(168deg, var(--color-ground) 18%, var(--color-lilac) 58%, #8b3fe0 100%);
+    }
   }
   h1, h2, h3 {
     text-wrap: balance;
