@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { addDays, formatDay } from "@/lib/schedule";
+import { addDays, formatDay, runsOn } from "@/lib/schedule";
 import type { Day, Shoot } from "@/lib/types";
 
 export function WeekStrip({ today, shoots }: { today: Day; shoots: Shoot[] }) {
@@ -7,7 +7,7 @@ export function WeekStrip({ today, shoots }: { today: Day; shoots: Shoot[] }) {
   return (
     <ul aria-label="Next seven days" className="grid grid-cols-7 gap-1">
       {week.map((day) => {
-        const count = shoots.filter((s) => s.date === day).length;
+        const count = shoots.filter((s) => runsOn(s, day)).length;
         const isToday = day === today;
         return (
           <li key={day}>

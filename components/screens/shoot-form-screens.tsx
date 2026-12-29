@@ -19,6 +19,7 @@ function ManagersOnly({ children }: { children: React.ReactNode }) {
 export function NewShootScreen() {
   const { shoots, today, ready } = useApp();
   const asked = useSearchParams().get("date");
+  const date = isDay(asked) ? asked : today;
   const code = nextCode(shoots);
   return (
     <ManagersOnly>
@@ -26,8 +27,8 @@ export function NewShootScreen() {
       {/* The next free code depends on shoots saved in this browser, so wait for them. */}
       {ready && (
         <ShootForm shoot={{
-          id: "", code, name: "", client: "", location: "", date: isDay(asked) ? asked : today,
-          call: "09:00", wrap: "17:00", crew: {}, proposal: "", kit: [],
+          id: "", code, name: "", client: "", location: "", date, endDate: date,
+          call: "09:00", wrap: "17:00", crew: {}, proposal: "", files: [], kit: [], logs: [],
         }} />
       )}
     </ManagersOnly>

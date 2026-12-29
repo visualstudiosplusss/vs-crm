@@ -1,4 +1,4 @@
-import type { CrewRole, Data, Day, Role, Shoot, ShootStatus, Stamp, User } from "./types";
+import type { CrewRole, Data, Day, DayLog, Role, Shoot, ShootStatus, Stamp, User } from "./types";
 
 export const CREW_ROLES: CrewRole[] = ["creative", "camera", "helper"];
 
@@ -55,10 +55,37 @@ export function formatDuration(minutes: number): string {
 // --- Shoots ---
 
 export function statusOf(shoot: Shoot, today: Day): ShootStatus {
-  if (shoot.endedAt) return "done";
-  if (shoot.startedAt) return "live";
-  return shoot.date < today ? "unlogged" : "upcoming";
+  const last = shoot.logs.at(-1);
+  if (last && !last.end) return "live";
+  if (last && last.start.slice(0, 10) >= shoot.endDate) return "done";
+  if (shoot.endDate < today) return "unlogged";
+  return last ? "between" : "upcoming";
 }
+
+export const isOpen = (shoot: Shoot, today: Day) =>
+  ["live", "between", "upcoming"].includes(statusOf(shoot, today));
+
+export const runsOn = (shoot: Shoot, day: Day) => shoot.date <= day && day <= shoot.endDate;
+
+export const dayCount = (shoot: Shoot) => minutesBetween(`${shoot.date}T00:00`, `${shoot.endDate}T00:00`) / 1440 + 1;
+
+export const daysOf = (shoot: Shoot): Day[] =>
+  Array.from({ length: dayCount(shoot) }, (_, i) => addDays(shoot.date, i));
+
+/** "Day 2 of 4", or nothing for a one-day shoot. */
+export function dayLabel(shoot: Shoot, day: Day): string {
+  const index = daysOf(shoot).indexOf(day);
+  return index >= 0 && shoot.date !== shoot.endDate ? `Day ${index + 1} of ${dayCount(shoot)}` : "";
+}
+
+export const logOn = (shoot: Shoot, day: Day) => shoot.logs.find((log) => log.start.startsWith(day));
+
+export function formatDates(shoot: Shoot, options: Intl.DateTimeFormatOptions): string {
+  const first = formatDay(shoot.date, options);
+  return shoot.date === shoot.endDate ? first : `${first} to ${formatDay(shoot.endDate, options)}`;
+}
+
+export const hasProposal = (shoot: Shoot) => !!shoot.proposal || shoot.files.length > 0;
 
 export const byDate = (a: Shoot, b: Shoot) =>
   `${a.date}${a.call}`.localeCompare(`${b.date}${b.call}`);
@@ -66,11 +93,11 @@ export const byDate = (a: Shoot, b: Shoot) =>
 export const isOn = (shoot: Shoot, userId: string) =>
   CREW_ROLES.some((role) => shoot.crew[role] === userId);
 
-/** Who is taken on a day: user id to the shoot they are on. */
-export function busyPeople(shoots: Shoot[], day: Day, exceptId?: string): Map<string, Shoot> {
+/** Who is taken at any point from `from` to `to`: user id to the shoot they are on. */
+export function busyPeople(shoots: Shoot[], from: Day, to = from, exceptId?: string): Map<string, Shoot> {
   const busy = new Map<string, Shoot>();
   for (const shoot of shoots) {
-    if (shoot.date !== day || shoot.id === exceptId) continue;
+    if (shoot.date > to || shoot.endDate < from || shoot.id === exceptId) continue;
     for (const role of CREW_ROLES) {
       const id = shoot.crew[role];
       if (id) busy.set(id, shoot);
@@ -79,11 +106,11 @@ export function busyPeople(shoots: Shoot[], day: Day, exceptId?: string): Map<st
   return busy;
 }
 
-/** Which kit is out on a day: item id to the shoot that has it. */
-export function takenKit(shoots: Shoot[], day: Day, exceptId?: string): Map<string, Shoot> {
+/** Which kit is out at any point from `from` to `to`: item id to the shoot that has it. */
+export function takenKit(shoots: Shoot[], from: Day, to = from, exceptId?: string): Map<string, Shoot> {
   const taken = new Map<string, Shoot>();
   for (const shoot of shoots) {
-    if (shoot.date !== day || shoot.id === exceptId) continue;
+    if (shoot.date > to || shoot.endDate < from || shoot.id === exceptId) continue;
     for (const id of shoot.kit) taken.set(id, shoot);
   }
   return taken;
@@ -107,7 +134,7 @@ export function nextCode(shoots: Shoot[]): string {
 
 export const canManage = (user: User) => user.role === "admin" || user.role === "manager";
 export const canWriteProposal = (user: User, shoot: Shoot) =>
-  user.role === "admin" || shoot.crew.creative === user.id;
+  canManage(user) || shoot.crew.creative === user.id;
 export const canPickKit = (user: User, shoot: Shoot) =>
   user.role === "admin" || shoot.crew.camera === user.id;
 export const canLogTime = (user: User, shoot: Shoot) =>
@@ -116,5 +143,5 @@ export const canLogTime = (user: User, shoot: Shoot) =>
 export const crewOf = (shoot: Shoot, users: User[]) =>
   CREW_ROLES.flatMap((role) => users.find((user) => user.id === shoot.crew[role]) ?? []);
 
-export const elapsed = (shoot: Shoot, now: Stamp) =>
-  formatDuration(shoot.startedAt ? minutesBetween(shoot.startedAt, shoot.endedAt ?? now) : 0);
+export const elapsed = (logs: DayLog[], now: Stamp) =>
+  formatDuration(logs.reduce((sum, log) => sum + minutesBetween(log.start, log.end ?? now), 0));

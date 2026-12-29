@@ -1,6 +1,6 @@
 "use client";
 
-import { byDate, canManage, isOn, TITLES } from "@/lib/schedule";
+import { byDate, canManage, isOn, isOpen, TITLES } from "@/lib/schedule";
 import { signOut } from "@/lib/session";
 import { resetDemo, useApp } from "@/lib/store";
 import { ShootRows } from "../shoots/shoot-rows";
@@ -13,7 +13,7 @@ import { button } from "../ui/styles";
 export function MeScreen() {
   const { me, shoots, today } = useApp();
   const mine = shoots.filter((s) => isOn(s, me.id)).sort(byDate);
-  const next = mine.filter((s) => !s.endedAt && s.date >= today);
+  const next = mine.filter((s) => isOpen(s, today));
   const past = mine.filter((s) => !next.includes(s)).reverse();
   const reset = () => {
     if (confirm("Reset to the original demo data? Everything added in this browser is removed.")) resetDemo();

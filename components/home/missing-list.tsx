@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { canManage, canPickKit, canWriteProposal, formatDay } from "@/lib/schedule";
+import { canManage, canPickKit, canWriteProposal, formatDay, hasProposal } from "@/lib/schedule";
 import type { Shoot, User } from "@/lib/types";
 import { Section } from "../ui/section";
 import { list } from "../ui/styles";
@@ -10,7 +10,7 @@ export function MissingList({ shoots, me }: { shoots: Shoot[]; me: User }) {
   const gaps = shoots.flatMap((shoot) => {
     const picks = canPickKit(me, shoot);
     return [
-      ...(!shoot.proposal && (manages || canWriteProposal(me, shoot)) ? [{ shoot, what: "No proposal yet", href: `/shoots/${shoot.id}` }] : []),
+      ...(!hasProposal(shoot) && (manages || canWriteProposal(me, shoot)) ? [{ shoot, what: "No proposal yet", href: `/shoots/${shoot.id}` }] : []),
       ...(!shoot.kit.length && (manages || picks) ? [{ shoot, what: "No kit picked", href: `/shoots/${shoot.id}${picks ? "/kit" : ""}` }] : []),
     ];
   });

@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { KIT, KIT_CATEGORIES } from "@/lib/kit";
-import { canPickKit, formatDay, takenKit } from "@/lib/schedule";
+import { canPickKit, formatDates, takenKit } from "@/lib/schedule";
 import { saveShoot, useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
 import { KitOption } from "../shoots/kit-option";
 import { WithShoot } from "../shoots/with-shoot";
 import { BackLink } from "../ui/back-link";
 import { Empty } from "../ui/empty";
+import { FloatingAction } from "../ui/floating-action";
 import { PageHeader } from "../ui/page-header";
 import { Section } from "../ui/section";
 import { button, list } from "../ui/styles";
@@ -24,7 +25,7 @@ function KitPicker({ shoot }: { shoot: Shoot }) {
     return <Section title="Kit"><Empty href={back} action="Back to the shoot">Only the camera person on this shoot can change its kit.</Empty></Section>;
   }
 
-  const taken = takenKit(shoots, shoot.date, shoot.id);
+  const taken = takenKit(shoots, shoot.date, shoot.endDate, shoot.id);
   const toggle = (id: string) =>
     saveShoot({ ...shoot, kit: shoot.kit.includes(id) ? shoot.kit.filter((k) => k !== id) : [...shoot.kit, id] });
 
@@ -32,7 +33,7 @@ function KitPicker({ shoot }: { shoot: Shoot }) {
     <>
       <div className="px-3 py-2"><BackLink href={back}>{shoot.name}</BackLink></div>
       <PageHeader title="Kit" sub={`${shoot.kit.length} picked`}>
-        <p className="mt-4">For {formatDay(shoot.date, { weekday: "long", day: "numeric", month: "long" })}. Changes save as you tap.</p>
+        <p className="mt-4">For {formatDates(shoot, { weekday: "long", day: "numeric", month: "long" })}. Changes save as you tap.</p>
       </PageHeader>
       <div className="grid items-start gap-1.5 md:grid-cols-2">
         {KIT_CATEGORIES.map((category) => (
@@ -45,7 +46,7 @@ function KitPicker({ shoot }: { shoot: Shoot }) {
           </Section>
         ))}
       </div>
-      <Link href={back} className={`${button()} mt-1.5 w-full`}>Done</Link>
+      <FloatingAction><Link href={back} className={`${button()} w-full`}>Done</Link></FloatingAction>
     </>
   );
 }

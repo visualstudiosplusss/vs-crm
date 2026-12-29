@@ -21,23 +21,32 @@ export type Day = string;
 /** Local wall-clock time, "YYYY-MM-DDTHH:MM". */
 export type Stamp = string;
 
+/** One day of shooting. No `end` means it is running. */
+export type DayLog = { start: Stamp; end?: Stamp };
+
+/** A PDF's details. The file itself is stored by id in lib/files.ts. */
+export type ProposalFile = { id: string; name: string; size: number };
+
 export type Shoot = {
   id: string;
   code: string;
   name: string;
   client: string;
   location: string;
+  /** First and last day, the same for a one-day shoot. */
   date: Day;
-  /** Planned times, "HH:MM". */
+  endDate: Day;
+  /** Planned times for each day, "HH:MM". */
   call: string;
   wrap: string;
   crew: Partial<Record<CrewRole, string>>;
   proposal: string;
+  files: ProposalFile[];
   kit: string[];
-  startedAt?: Stamp;
-  endedAt?: Stamp;
+  /** Recorded times, one entry per day worked, oldest first. */
+  logs: DayLog[];
 };
 
-export type ShootStatus = "live" | "upcoming" | "done" | "unlogged";
+export type ShootStatus = "live" | "upcoming" | "between" | "done" | "unlogged";
 
 export type Data = { users: User[]; shoots: Shoot[] };

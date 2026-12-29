@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useContext, useSyncExternalStore } from "react";
+import { clearFiles } from "./files";
+import { upgrade } from "./upgrade";
 import type { Data, Shoot, Stamp, User } from "./types";
 
 // shortcut: dummy data lives in this browser only, replace load/commit with the API when there is a backend.
@@ -19,7 +21,7 @@ const listeners = new Set<() => void>();
 function load(): Data | undefined {
   try {
     const saved = localStorage.getItem(KEY);
-    return saved ? (JSON.parse(saved) as Data) : undefined;
+    return saved ? upgrade(JSON.parse(saved)) : undefined;
   } catch {
     return undefined;
   }
@@ -88,11 +90,18 @@ export function saveShoot(shoot: Shoot) {
   if (data) commit({ ...data, shoots: upsert(data.shoots, shoot) });
 }
 
+/** Changes a shoot from its latest saved state, for work that finishes after a wait. */
+export function updateShoot(id: string, change: (shoot: Shoot) => Partial<Shoot>) {
+  const shoot = data?.shoots.find((s) => s.id === id);
+  if (shoot) saveShoot({ ...shoot, ...change(shoot) });
+}
+
 export function saveUser(user: User) {
   if (data) commit({ ...data, users: upsert(data.users, user) });
 }
 
-export function resetDemo() {
+export async function resetDemo() {
+  await clearFiles().catch(() => {});
   try {
     localStorage.removeItem(KEY);
   } catch {}

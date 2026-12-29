@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { busyPeople, CREW_ROLES, takenKit } from "@/lib/schedule";
+import { addDays, busyPeople, CREW_ROLES, dayCount, takenKit } from "@/lib/schedule";
 import { newId, saveShoot, useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
+import { FloatingAction } from "../ui/floating-action";
 import { Labelled } from "../ui/labelled";
 import { Section } from "../ui/section";
 import { button, field } from "../ui/styles";
+import { ProposalFiles } from "./proposal-files";
 import { CrewPicker } from "./crew-picker";
 
 /** Creates a shoot, or edits one when `shoot.id` is set. */
@@ -17,8 +19,8 @@ export function ShootForm({ shoot }: { shoot: Shoot }) {
   const [draft, setDraft] = useState(shoot);
   const [error, setError] = useState("");
 
-  const busy = busyPeople(shoots, draft.date, shoot.id);
-  const taken = takenKit(shoots, draft.date, shoot.id);
+  const busy = busyPeople(shoots, draft.date, draft.endDate, shoot.id);
+  const taken = takenKit(shoots, draft.date, draft.endDate, shoot.id);
   const lostKit = draft.kit.filter((id) => taken.has(id)).length;
   // Someone picked earlier drops out if the new date clashes for them.
   const crew: Shoot["crew"] = {};
@@ -27,10 +29,15 @@ export function ShootForm({ shoot }: { shoot: Shoot }) {
     if (user) crew[role] = user.id;
   }
 
+  const started = shoot.logs.at(-1)?.start.slice(0, 10);
+
   const set = (change: Partial<Shoot>) => {
-    setDraft({ ...draft, ...change });
+    setDraft((current) => ({ ...current, ...change }));
     setError("");
   };
+
+  // A new first day moves the last day with it, so the length stays the same.
+  const moveTo = (date: string) => ({ date, endDate: addDays(date, Math.max(1, dayCount(draft)) - 1) });
 
   function save(event: React.SubmitEvent) {
     event.preventDefault();
@@ -41,29 +48,33 @@ export function ShootForm({ shoot }: { shoot: Shoot }) {
       name: draft.name.trim(),
       client: draft.client.trim(),
       location: draft.location.trim(),
+      proposal: draft.proposal.trim(),
       crew,
       kit: draft.kit.filter((id) => !taken.has(id)),
     };
     if (!next.code || !next.name || !next.client || !next.location) return setError("Fill in the name, client, location and code.");
     if (shoots.some((s) => s.code === next.code && s.id !== shoot.id)) return setError(`${next.code} is already used. Choose another code.`);
+    if (next.endDate < next.date) return setError("The last day must be on or after the first day.");
+    if (dayCount(next) > 31) return setError("A shoot can last up to 31 days.");
+    if (started && next.endDate < started) return setError("The last day cannot be before a day that already has times.");
     // shortcut: planned times stay within one day, add an end date if overnight shoots need planning.
     if (next.wrap <= next.call) return setError("The end time must be after the start time.");
-    if (!crew.creative) return setError("Choose a creative who is free that day.");
-    if (!crew.camera) return setError("Choose a camera person who is free that day.");
+    if (!crew.creative) return setError("Choose a creative who is free on every day.");
+    if (!crew.camera) return setError("Choose a camera person who is free on every day.");
     saveShoot(next);
     router.push(`/shoots/${next.id}`);
   }
 
-  const input = (key: "name" | "client" | "location" | "code" | "date" | "call" | "wrap", label: string, type = "text", placeholder?: string) => (
+  const input = (key: "name" | "client" | "location" | "code" | "date" | "endDate" | "call" | "wrap", label: string, type = "text", placeholder?: string) => (
     <Labelled label={label}>
       <input
         required
         type={type}
         value={draft[key]}
         placeholder={placeholder}
-        disabled={key === "date" && !!shoot.startedAt}
+        disabled={key === "date" && !!started}
         // Clearing a date or time gives "", which the schedule cannot use.
-        onChange={(e) => (type === "text" || e.target.value) && set({ [key]: e.target.value })}
+        onChange={(e) => (type === "text" || e.target.value) && set(key === "date" ? moveTo(e.target.value) : { [key]: e.target.value })}
         className={field}
       />
     </Labelled>
@@ -78,17 +89,27 @@ export function ShootForm({ shoot }: { shoot: Shoot }) {
             {input("client", "Client")}
             {input("location", "Location", "text", "Address or place name")}
             {input("code", "Project code")}
-            {input("date", "Date", "date")}
-            <div className="grid grid-cols-2 gap-3">{input("call", "Start", "time")}{input("wrap", "End", "time")}</div>
+            <div className="grid grid-cols-2 gap-3">{input("date", "First day", "date")}{input("endDate", "Last day", "date")}</div>
+            <div className="grid grid-cols-2 gap-3">{input("call", "Daily start", "time")}{input("wrap", "Daily end", "time")}</div>
           </div>
-          {lostKit > 0 && <p className="mt-4 text-small text-alert">Kit already out that day: {lostKit}. Saving takes it off this shoot.</p>}
+          {lostKit > 0 && <p className="mt-4 text-small text-alert">Kit already out on these days: {lostKit}. Saving takes it off this shoot.</p>}
         </Section>
-        <Section title="Crew">
+        <Section title="Proposal" className="lg:col-start-1">
+          <div className="space-y-4">
+            <Labelled label="Idea (optional)">
+              <textarea rows={4} value={draft.proposal} onChange={(e) => set({ proposal: e.target.value })} placeholder="The idea, the shots, the mood" className={field} />
+            </Labelled>
+            <ProposalFiles files={draft.files} canEdit onChange={(change) => setDraft((current) => ({ ...current, files: change(current.files) }))} />
+          </div>
+        </Section>
+        <Section title="Crew" className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <CrewPicker users={users} busy={busy} crew={crew} onPick={(role, id) => set({ crew: { ...draft.crew, [role]: id } })} />
         </Section>
       </div>
-      <p role="alert" className="text-alert not-empty:mt-1.5 not-empty:rounded-block not-empty:bg-white not-empty:p-4">{error}</p>
-      <button className={`${button()} mt-1.5 w-full`}>{shoot.id ? "Save changes" : "Create shoot"}</button>
+      <FloatingAction>
+        <p role="alert" className="mb-1.5 rounded-block bg-white p-4 text-alert empty:hidden">{error}</p>
+        <button className={`${button()} w-full`}>{shoot.id ? "Save changes" : "Create shoot"}</button>
+      </FloatingAction>
     </form>
   );
 }

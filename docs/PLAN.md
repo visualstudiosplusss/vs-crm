@@ -16,6 +16,6 @@ Mobile first. Floating glass bar on phones (Home, Calendar, New, Shoots, Me), le
 
 ## Rules
 
-- A person or a kit item can be on one shoot per day.
-- The assigned creative writes the proposal. The assigned camera person picks the kit.
-- Anyone assigned to the shoot can record its start and end.
+- A person or a kit item can be on one shoot per day. A shoot over several days books them for all of it.
+- The assigned creative, managers and admins write the proposal and attach PDFs. Everyone can open them. The assigned camera person picks the kit.
+- Anyone assigned to the shoot can record its start and end, once per day. Ending the last day wraps the shoot.

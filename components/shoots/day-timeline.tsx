@@ -1,66 +1,86 @@
 import Link from "next/link";
-import { minutesBetween } from "@/lib/schedule";
-import type { Shoot, Stamp, User } from "@/lib/types";
+import { dayLabel, logOn, minutesBetween } from "@/lib/schedule";
+import type { Day, Shoot, Stamp, User } from "@/lib/types";
 import { CrewStack } from "./crew-stack";
 
-/** One day on an hour ruler: outline is the plan, solid is what was recorded. */
-export function DayTimeline({ shoots, users, now }: { shoots: Shoot[]; users: User[]; now: Stamp }) {
-  const date = shoots[0].date;
-  const minute = (stamp: Stamp) => Math.min(1440, minutesBetween(`${date}T00:00`, stamp));
-  const times = shoots.flatMap((s) => [
-    minute(`${date}T${s.call}`), minute(`${date}T${s.wrap}`),
-    ...(s.startedAt ? [minute(s.startedAt), minute(s.endedAt ?? now)] : []),
-  ]);
-  const from = Math.floor(Math.min(480, ...times) / 60);
-  const to = Math.ceil(Math.max(1080, ...times) / 60);
-  const hours = Array.from({ length: to - from + 1 }, (_, i) => from + i);
-  const at = (min: number) => ((min / 60 - from) / (to - from)) * 100;
-  const span = (start: number, end: number) => ({ left: `${at(start)}%`, width: `${Math.max(1, at(end) - at(start))}%` });
-  const nowAt = now.slice(0, 10) === date ? at(minute(now)) : -1;
+type Props = { date: Day; shoots: Shoot[]; users: User[]; now: Stamp };
 
+/** One day of shoots: a chart of planned against recorded hours, then the details. */
+export function DayTimeline({ date, shoots, users, now }: Props) {
   return (
-    <div>
-      <div aria-hidden className="relative mb-4 h-8 text-tiny text-mute">
-        {hours.map((hour, i) => {
-          const labelled = i % 4 === 0 && at(hour * 60) < 96;
-          return (
-            <span key={hour} className="absolute bottom-0" style={{ left: `${at(hour * 60)}%` }}>
-              {labelled && <span className="absolute bottom-3.5 left-0">{String(hour).padStart(2, "0")}</span>}
-              <span className={`block w-px bg-ink ${labelled ? "h-3" : "h-1.5"}`} />
-            </span>
-          );
-        })}
-      </div>
-      <ul className="space-y-5">
+    <>
+      <HourChart date={date} shoots={shoots} now={now} />
+      <ul className="mt-4 divide-y divide-line border-t border-line">
         {shoots.map((shoot) => {
-          const live = shoot.startedAt && !shoot.endedAt;
+          const log = logOn(shoot, date);
+          const label = dayLabel(shoot, date);
           return (
             <li key={shoot.id}>
-              <Link href={`/shoots/${shoot.id}`} className="group block">
-                <span aria-hidden className="relative block h-11">
-                  <span className="absolute inset-y-0 rounded-xl border border-ink" style={span(minute(`${date}T${shoot.call}`), minute(`${date}T${shoot.wrap}`))} />
-                  {shoot.startedAt && (
-                    <span className={`absolute inset-y-1.5 rounded-lg ${live ? "bg-lime" : "bg-ink"}`} style={span(minute(shoot.startedAt), minute(shoot.endedAt ?? now))} />
-                  )}
-                  {nowAt >= 0 && nowAt <= 100 && <span className="absolute -inset-y-1.5 w-0.5 bg-ink" style={{ left: `${nowAt}%` }} />}
+              <Link href={`/shoots/${shoot.id}`} className="group flex items-start justify-between gap-3 py-3.5">
+                <span className="min-w-0">
+                  <span className="block font-medium underline-offset-4 group-hover:underline">{shoot.name}</span>
+                  <span className="block text-small text-mute">{shoot.code}{label && `, ${label.toLowerCase()}`}, {shoot.location}</span>
+                  <span className="mt-1.5 block text-small">Planned {shoot.call} to {shoot.wrap}</span>
+                  {log && <span className="block text-small">Recorded {log.start.slice(11)} to {log.end?.slice(11) ?? "now"}</span>}
                 </span>
-                <span className="mt-2 flex items-start justify-between gap-3">
-                  <span className="min-w-0">
-                    <span className="block font-medium underline-offset-4 group-hover:underline">{shoot.name}</span>
-                    <span className="block text-small text-mute">{shoot.location}</span>
-                    <span className="block text-small text-mute">
-                      Planned {shoot.call} to {shoot.wrap}
-                      {shoot.startedAt && `. Started ${shoot.startedAt.slice(11)}`}
-                      {shoot.endedAt && `, ended ${shoot.endedAt.slice(11)}`}
-                    </span>
-                  </span>
-                  <CrewStack shoot={shoot} users={users} />
-                </span>
+                <CrewStack shoot={shoot} users={users} />
               </Link>
             </li>
           );
         })}
       </ul>
+    </>
+  );
+}
+
+/** Decorative: the list below it says the same in words. */
+function HourChart({ date, shoots, now }: Omit<Props, "users">) {
+  const minute = (stamp: Stamp) => Math.min(1440, minutesBetween(`${date}T00:00`, stamp));
+  const rows = shoots.map((shoot) => {
+    const log = logOn(shoot, date);
+    return {
+      shoot,
+      plan: [minute(`${date}T${shoot.call}`), minute(`${date}T${shoot.wrap}`)],
+      actual: log && [minute(log.start), minute(log.end ?? now)],
+      live: log && !log.end,
+    };
+  });
+  const times = rows.flatMap((row) => [...row.plan, ...(row.actual ?? [])]);
+  const from = Math.floor(Math.min(480, ...times) / 60);
+  const to = Math.ceil(Math.max(1080, ...times) / 60);
+  const step = to - from > 12 ? 4 : 2;
+  const hours = Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
+  const at = (min: number) => ((min / 60 - from) / (to - from)) * 100;
+  const span = ([start, end]: number[]) => ({ left: `${at(start)}%`, width: `${at(end) - at(start)}%` });
+  const nowAt = now.startsWith(date) ? at(minute(now)) : -1;
+  const showNow = nowAt >= 0 && nowAt <= 100;
+
+  return (
+    <div aria-hidden>
+      <div className="relative mx-2 pt-12 pb-1">
+        {hours.map((hour) => (
+          <span key={hour} className="absolute top-6 bottom-0 w-px bg-line" style={{ left: `${at(hour * 60)}%` }}>
+            <span className="absolute top-0 left-1/2 -translate-x-1/2 bg-white px-0.5 pb-1 text-tiny text-mute">{String(hour).padStart(2, "0")}</span>
+          </span>
+        ))}
+        {rows.map(({ shoot, plan, actual, live }) => (
+          <div key={shoot.id} className="relative mb-3 h-11">
+            <span className="absolute top-0 flex h-7 items-center rounded-lg bg-ink/12 px-2 text-tiny font-medium whitespace-nowrap" style={span(plan)}>{shoot.code}</span>
+            {actual && <span className={`absolute bottom-0 h-3 min-w-3 rounded-full border border-ink ${live ? "bg-lime" : "bg-ink"}`} style={span(actual)} />}
+          </div>
+        ))}
+        {showNow && (
+          <>
+            <span className="absolute top-5 bottom-0 w-0.5 -translate-x-1/2 bg-ink" style={{ left: `${nowAt}%` }} />
+            <span className="absolute top-0 -translate-x-1/2 rounded-full bg-ink px-2 py-0.5 text-tiny font-medium text-white" style={{ left: `clamp(1rem, ${nowAt}%, 100% - 1rem)` }}>{now.slice(11)}</span>
+          </>
+        )}
+      </div>
+      <p className="mt-2 flex gap-4 text-tiny text-mute">
+        <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded bg-ink/12" /> Planned</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-5 rounded-full border border-ink bg-lime" /> Shooting now</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-5 rounded-full bg-ink" /> Recorded</span>
+      </p>
     </div>
   );
 }

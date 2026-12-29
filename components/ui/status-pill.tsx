@@ -3,6 +3,7 @@ import type { ShootStatus } from "@/lib/types";
 export const STATUS_LABEL: Record<ShootStatus, string> = {
   live: "Live",
   upcoming: "Upcoming",
+  between: "Between days",
   done: "Wrapped",
   unlogged: "Times missing",
 };
@@ -11,6 +12,7 @@ export function StatusPill({ status }: { status: ShootStatus }) {
   const look = {
     live: "border border-ink bg-lime text-ink",
     upcoming: "border border-current",
+    between: "border border-current",
     done: "bg-ink/8",
     unlogged: "border border-alert text-alert",
   }[status];

@@ -36,10 +36,20 @@
   --text-tiny--line-height: 1.25;
 
   --radius-block: 1.375rem;
+
+  --ease-spring: cubic-bezier(0.3, 1.25, 0.5, 1);
+  --animate-pop: pop 0.4s var(--ease-spring);
+  @keyframes pop {
+    0% { scale: 0.8; }
+    45% { scale: 1.14; }
+    100% { scale: 1; }
+  }
 }
 
 @layer base {
   html {
+    /* Keeps the floating bars the same width on pages too short to scroll. */
+    scrollbar-gutter: stable;
     background: var(--color-ground);
     color: var(--color-ink);
     -webkit-tap-highlight-color: transparent;
@@ -82,5 +92,14 @@
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+    animation: none !important;
   }
+}
+
+/* Floating bars: content stays visible, blurred, behind them. */
+@utility glass {
+  border: 1px solid rgb(255 255 255 / 0.7);
+  background: rgb(255 255 255 / 0.65);
+  box-shadow: 0 8px 28px rgb(14 14 14 / 0.16);
+  backdrop-filter: blur(24px) saturate(1.5);
 }

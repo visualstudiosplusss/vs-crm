@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatDay, statusOf } from "@/lib/schedule";
+import { formatDates, statusOf } from "@/lib/schedule";
 import type { Shoot, Stamp, User } from "@/lib/types";
 import { Icon } from "../ui/icon";
 import { StatusPill } from "../ui/status-pill";
@@ -25,7 +25,7 @@ export function FolderCard({ shoot, users, now, href, tone = "ink", heading: Hea
         <div className="mt-8 flex items-end justify-between gap-4">
           <dl className="min-w-0 text-small">
             <dt className="sr-only">Date and time</dt>
-            <dd className="font-medium">{formatDay(shoot.date, { weekday: "short", day: "numeric", month: "short" })}, {shoot.call} to {shoot.wrap}</dd>
+            <dd className="font-medium">{formatDates(shoot, { weekday: "short", day: "numeric", month: "short" })}<span className="block">{shoot.call} to {shoot.wrap}{shoot.date !== shoot.endDate && " each day"}</span></dd>
             <dt className="sr-only">Location</dt>
             <dd className="mt-0.5 flex items-center gap-1"><Icon name="pin" size={15} />{shoot.location}</dd>
           </dl>

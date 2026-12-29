@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { canWriteProposal } from "@/lib/schedule";
-import { saveShoot, useApp } from "@/lib/store";
+import { canWriteProposal, hasProposal } from "@/lib/schedule";
+import { saveShoot, updateShoot, useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
 import { Empty } from "../ui/empty";
 import { Section } from "../ui/section";
+import { ProposalFiles } from "./proposal-files";
 import { button, field, textLink } from "../ui/styles";
 
 export function Proposal({ shoot }: { shoot: Shoot }) {
@@ -20,7 +21,7 @@ export function Proposal({ shoot }: { shoot: Shoot }) {
           <label className="sr-only" htmlFor="proposal">Proposal</label>
           <textarea id="proposal" autoFocus rows={8} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="The idea, the shots, the mood" className={field} />
           <div className="mt-3 flex gap-2">
-            <button className={`${button()} flex-1`}>Save proposal</button>
+            <button className={`${button()} flex-1`}>Save text</button>
             <button type="button" onClick={() => setDraft(null)} className={button("line")}>Cancel</button>
           </div>
         </form>
@@ -28,8 +29,10 @@ export function Proposal({ shoot }: { shoot: Shoot }) {
     );
   }
   return (
-    <Section title="Proposal" aside={writes && <button onClick={() => setDraft(shoot.proposal)} className={textLink}>{shoot.proposal ? "Edit proposal" : "Write proposal"}</button>}>
-      {shoot.proposal ? <p className="max-w-prose whitespace-pre-line">{shoot.proposal}</p> : <Empty>{writes ? "Write the idea so the crew can prepare." : "The creative has not written one yet."}</Empty>}
+    <Section title="Proposal" aside={writes && <button onClick={() => setDraft(shoot.proposal)} className={textLink}>{shoot.proposal ? "Edit text" : "Write text"}</button>}>
+      {shoot.proposal && <p className="mb-4 max-w-prose whitespace-pre-line">{shoot.proposal}</p>}
+      {!hasProposal(shoot) && <Empty>{writes ? "Write the idea or add a PDF so the crew can prepare." : "The creative has not added one yet."}</Empty>}
+      <ProposalFiles files={shoot.files} canEdit={writes} onChange={(change) => updateShoot(shoot.id, (latest) => ({ files: change(latest.files) }))} />
     </Section>
   );
 }

@@ -38,6 +38,7 @@ export function ShootsScreen() {
     if (filter === "all") return true;
     if (filter === "mine") return isOn(shoot, me.id);
     if (filter === "past") return status === "done" || status === "unlogged";
+    if (filter === "upcoming") return status === "upcoming" || status === "between";
     return status === filter;
   };
   const found = searchShoots({ shoots, users }, query).filter(matches).sort((a, b) => byDate(b, a));
@@ -46,7 +47,7 @@ export function ShootsScreen() {
   return (
     <>
       <PageHeader title="Shoots" sub={`${found.length} found`} />
-      <div className="mb-1.5 space-y-2 rounded-block bg-white p-2">
+      <div className="glass sticky top-[calc(0.375rem+env(safe-area-inset-top))] z-10 mb-1.5 space-y-2 rounded-block p-2">
         <label className="relative block">
           <span className="sr-only">Search shoots</span>
           <span className="absolute inset-y-0 left-3.5 grid place-items-center text-mute"><Icon name="search" size={20} /></span>
