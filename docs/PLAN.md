@@ -1,0 +1,21 @@
+# Shoot planner: pages and layouts
+
+Mobile first. Bottom bar on phones (Home, Calendar, New, Shoots, Me), left sidebar from 1024px.
+
+| Route | What it holds | Who |
+|---|---|---|
+| `/login` | Choose a demo account | Everyone |
+| `/` | Today, your live or next shoot, next up, who is free, shoots missing something | Everyone; free crew and gaps for admin + manager |
+| `/calendar?date=&view=` | Month, then one day as Shoots (timeline), People, Kit | Everyone; People for admin + manager |
+| `/shoots?q=&status=` | Search and filter all shoots, past included | Everyone |
+| `/shoots/[id]` | Details, start/end times, crew, proposal, kit | Everyone views; see rules |
+| `/shoots/new`, `/shoots/[id]/edit` | Code, date, times, location, crew | Admin + manager |
+| `/shoots/[id]/kit` | Kit checklist for that day | Assigned camera person, admin |
+| `/me` | Profile, my shoots, sign out | Everyone |
+| `/people` | Add accounts, assign titles | Admin |
+
+## Rules
+
+- A person or a kit item can be on one shoot per day.
+- The assigned creative writes the proposal. The assigned camera person picks the kit.
+- Anyone assigned to the shoot can record its start and end.
