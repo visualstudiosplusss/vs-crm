@@ -112,3 +112,9 @@ export const canPickKit = (user: User, shoot: Shoot) =>
   user.role === "admin" || shoot.crew.camera === user.id;
 export const canLogTime = (user: User, shoot: Shoot) =>
   user.role === "admin" || isOn(shoot, user.id);
+
+export const crewOf = (shoot: Shoot, users: User[]) =>
+  CREW_ROLES.flatMap((role) => users.find((user) => user.id === shoot.crew[role]) ?? []);
+
+export const elapsed = (shoot: Shoot, now: Stamp) =>
+  formatDuration(shoot.startedAt ? minutesBetween(shoot.startedAt, shoot.endedAt ?? now) : 0);

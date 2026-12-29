@@ -1,6 +1,6 @@
 # Shoot planner: pages and layouts
 
-Mobile first. Bottom bar on phones (Home, Calendar, New, Shoots, Me), left sidebar from 1024px.
+Mobile first. Floating glass bar on phones (Home, Calendar, New, Shoots, Me), left sidebar from 1024px.
 
 | Route | What it holds | Who |
 |---|---|---|
