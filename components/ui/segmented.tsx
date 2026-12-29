@@ -7,19 +7,28 @@ type Props<T extends string> = {
 
 /** One choice out of a few, shown as a row of pills. */
 export function Segmented<T extends string>({ label, options, value, onChange }: Props<T>) {
+  const chosen = options.findIndex((option) => option.value === value);
   return (
-    <div role="group" aria-label={label} className="flex gap-1 overflow-x-auto rounded-full bg-ground p-1 [scrollbar-width:none]">
+    <div role="group" aria-label={label} className="overflow-x-auto rounded-full bg-ground p-1 [scrollbar-width:none]">
+      {/* Equal widths let the highlight slide by whole steps. */}
+      <div className="relative grid min-w-max auto-cols-fr grid-flow-col">
+      <span
+        aria-hidden
+        className="absolute inset-y-0 left-0 rounded-full bg-ink transition-[translate] duration-500 ease-spring lg:transition-none"
+        style={{ width: `${100 / options.length}%`, translate: `${chosen * 100}%` }}
+      />
       {options.map((option) => (
         <button
           key={option.value}
           type="button"
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
-          className="min-h-11 shrink-0 grow rounded-full px-3 text-small font-medium aria-pressed:bg-ink aria-pressed:text-white"
+          className="relative min-h-11 rounded-full px-1 text-small font-medium aria-pressed:text-white sm:px-3"
         >
           {option.label}
         </button>
       ))}
+      </div>
     </div>
   );
 }

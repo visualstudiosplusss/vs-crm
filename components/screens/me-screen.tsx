@@ -8,7 +8,7 @@ import { BlockLink } from "../ui/block-link";
 import { Empty } from "../ui/empty";
 import { PageHeader } from "../ui/page-header";
 import { Section } from "../ui/section";
-import { button } from "../ui/styles";
+import { button, modules } from "../ui/styles";
 
 export function MeScreen() {
   const { me, shoots, today } = useApp();
@@ -21,8 +21,8 @@ export function MeScreen() {
 
   return (
     <>
-      <PageHeader title={me.name.split(" ")[0]} sub={TITLES[me.role]}><p className="mt-4">{me.name}, {me.email}</p></PageHeader>
-      <div className="grid items-start gap-1.5 lg:grid-cols-2">
+      <PageHeader title={me.name.split(" ")[0]} sub={TITLES[me.role]}><p className="mt-4 lg:mt-0">{me.name}, {me.email}</p></PageHeader>
+      <div className={modules}>
         {me.role === "admin" && <BlockLink href="/people" tone="bg-lilac">Accounts and titles</BlockLink>}
         {canManage(me) && <BlockLink href="/calendar?view=people">Who is free</BlockLink>}
         {!canManage(me) && <Section title="Your shoots">{next.length ? <ShootRows shoots={next} /> : <Empty>Nothing assigned yet.</Empty>}</Section>}

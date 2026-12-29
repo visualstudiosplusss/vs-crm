@@ -66,7 +66,7 @@ function HourChart({ date, shoots, now }: Omit<Props, "users">) {
         {rows.map(({ shoot, plan, actual, live }) => (
           <div key={shoot.id} className="relative mb-3 h-11">
             <span className="absolute top-0 flex h-7 items-center rounded-lg bg-ink/12 px-2 text-tiny font-medium whitespace-nowrap" style={span(plan)}>{shoot.code}</span>
-            {actual && <span className={`absolute bottom-0 h-3 min-w-3 rounded-full border border-ink ${live ? "bg-lime" : "bg-ink"}`} style={span(actual)} />}
+            {actual && <span className={`grow absolute bottom-0 h-3 min-w-3 rounded-full border border-ink ${live ? "bg-lime" : "bg-ink"}`} style={span(actual)} />}
           </div>
         ))}
         {showNow && (

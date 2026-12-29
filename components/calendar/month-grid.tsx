@@ -37,7 +37,7 @@ function DayCell({ date, shoots, selected, isToday, dim, onPick }: {
       aria-pressed={selected}
       aria-current={isToday ? "date" : undefined}
       aria-label={`${formatDay(date, { weekday: "long", day: "numeric", month: "long" })}, ${shoots.length} shoots`}
-      className={`relative grid aspect-square min-w-0 place-items-center overflow-hidden rounded-full font-medium transition-colors md:flex md:aspect-auto md:h-24 md:flex-col md:items-stretch md:justify-start md:gap-1 md:rounded-xl md:p-2 md:text-left ${look} ${dim ? "opacity-35" : ""}`}
+      className={`aria-pressed:settle relative grid aspect-square min-w-0 place-items-center overflow-hidden rounded-full font-medium lg:transition-colors md:flex md:aspect-auto md:h-24 md:flex-col md:items-stretch md:justify-start md:gap-1 md:rounded-xl md:p-2 md:text-left ${look} ${dim ? "opacity-35" : ""}`}
     >
       <span className={isToday ? "underline decoration-2 underline-offset-4" : ""}>{Number(date.slice(8))}</span>
       <span className={`absolute bottom-1.5 flex gap-0.5 md:hidden ${selected ? "text-ink" : "text-lime"}`}>

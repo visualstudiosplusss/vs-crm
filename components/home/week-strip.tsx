@@ -14,7 +14,7 @@ export function WeekStrip({ today, shoots }: { today: Day; shoots: Shoot[] }) {
             <Link
               href={`/calendar?date=${day}`}
               aria-label={`${formatDay(day, { weekday: "long", day: "numeric", month: "long" })}, ${count} shoots`}
-              className={`flex flex-col items-center gap-1 rounded-block py-3 transition-colors ${isToday ? "bg-ink text-white" : "bg-white hover:bg-lilac"}`}
+              className={`flex flex-col items-center gap-1 rounded-block py-3 lg:transition-colors ${isToday ? "bg-ink text-white" : "bg-white hover:bg-lilac"}`}
             >
               <span className="text-tiny opacity-70">{formatDay(day, { weekday: "short" })}</span>
               <span className="text-heading">{Number(day.slice(8))}</span>

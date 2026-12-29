@@ -11,7 +11,7 @@ import { Icon } from "../ui/icon";
 import { PageHeader } from "../ui/page-header";
 import { Section } from "../ui/section";
 import { Segmented } from "../ui/segmented";
-import { field } from "../ui/styles";
+import { field, modules } from "../ui/styles";
 
 const FILTERS = [
   { value: "all", label: "All" },
@@ -47,7 +47,7 @@ export function ShootsScreen() {
   return (
     <>
       <PageHeader title="Shoots" sub={`${found.length} found`} />
-      <div className="glass sticky top-[calc(0.375rem+env(safe-area-inset-top))] z-10 mb-1.5 space-y-2 rounded-block p-2">
+      <div className="glass sticky top-[calc(0.375rem+env(safe-area-inset-top))] z-10 mb-1.5 grid gap-2 rounded-block p-2 lg:grid-cols-2 lg:gap-1.5 xl:grid-cols-[1fr_2fr]">
         <label className="relative block">
           <span className="sr-only">Search shoots</span>
           <span className="absolute inset-y-0 left-3.5 grid place-items-center text-mute"><Icon name="search" size={20} /></span>
@@ -55,7 +55,7 @@ export function ShootsScreen() {
         </label>
         <Segmented label="Filter" options={filters} value={filter} onChange={(next) => { setFilter(next); sync(query, next); }} />
       </div>
-      <div className="grid items-start gap-1.5 xl:grid-cols-2">
+      <div className={modules}>
         {months.map((month) => (
           <Section key={month} title={formatDay(`${month}-01`, { month: "long", year: "numeric" })}>
             <ShootRows shoots={found.filter((s) => s.date.startsWith(month))} />

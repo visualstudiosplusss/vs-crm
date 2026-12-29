@@ -61,14 +61,12 @@ function Reschedule({ shoot }: { shoot: Shoot }) {
     <>
       <TopBar back={back} backLabel={shoot.name} />
       <PageHeader title="Reschedule" sub={shoot.code}>
-        <p className="mt-4">{left.extra ? `Every planned day of ${shoot.name} is used. Pick a day to add.` : `${shoot.name}, ${started ? "days left" : "now"} ${formatDates(left, long)}, ${shoot.call} to ${shoot.wrap}.`}</p>
+        <p className="mt-4 lg:mt-0">{left.extra ? `Every planned day of ${shoot.name} is used. Pick a day to add.` : `${shoot.name}, ${started ? "days left" : "now"} ${formatDates(left, long)}, ${shoot.call} to ${shoot.wrap}.`}</p>
         {started && <p className="mt-1 text-small text-mute">Days already shot keep their recorded times.</p>}
+        <p className="mt-1 text-small text-mute">On black days, someone in this crew is on another shoot.</p>
       </PageHeader>
-      <div className="grid items-start gap-1.5 lg:grid-cols-2">
-        <div>
-          <MonthCard day={draft.date} until={draft.endDate} today={today} shoots={crewShoots} onPick={(date) => setDraft({ ...draft, ...pickDates(reschedule(shoot, date, today)) })} />
-          <p className="px-3 py-3 text-small text-mute">On black days, someone in this crew is on another shoot.</p>
-        </div>
+      <div className="grid gap-1.5 lg:grid-cols-2">
+        <MonthCard day={draft.date} until={draft.endDate} today={today} shoots={crewShoots} onPick={(date) => setDraft({ ...draft, ...pickDates(reschedule(shoot, date, today)) })} />
         <Section title={formatDates(draft, long)}>
           <div className="grid grid-cols-2 gap-3">{time("call", "Daily start")}{time("wrap", "Daily end")}</div>
           {problem && <p role="alert" className="mt-4 text-small text-alert">{problem}</p>}

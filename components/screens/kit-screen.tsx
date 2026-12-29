@@ -12,7 +12,7 @@ import { FloatingAction } from "../ui/floating-action";
 import { Icon } from "../ui/icon";
 import { PageHeader } from "../ui/page-header";
 import { Section } from "../ui/section";
-import { button, list } from "../ui/styles";
+import { button, list, modules } from "../ui/styles";
 import { TopBar } from "../ui/top-bar";
 
 export function KitScreen({ id }: { id: string }) {
@@ -34,9 +34,9 @@ function KitPicker({ shoot }: { shoot: Shoot }) {
     <>
       <TopBar back={back} backLabel={shoot.name} />
       <PageHeader title="Kit" sub={`${shoot.kit.length} picked`}>
-        <p className="mt-4">For {formatDates(shoot, { weekday: "long", day: "numeric", month: "long" })}. Changes save as you tap.</p>
+        <p className="mt-4 lg:mt-0">For {formatDates(shoot, { weekday: "long", day: "numeric", month: "long" })}. Changes save as you tap.</p>
       </PageHeader>
-      <div className="grid items-start gap-1.5 md:grid-cols-2">
+      <div className={`${modules} md:grid-cols-2`}>
         {KIT_CATEGORIES.map((category) => (
           <Section key={category} title={category}>
             <div className={list}>

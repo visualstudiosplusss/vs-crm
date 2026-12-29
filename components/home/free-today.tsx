@@ -9,7 +9,7 @@ export function FreeToday({ users, shoots, today }: Data & { today: Day }) {
   const free = crew.filter((user) => !busy.has(user.id));
   return (
     <section className="rounded-block bg-lilac p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 lg:min-h-14 lg:border-b lg:border-ink lg:pb-3">
         <h2 className="text-heading">Free today</h2>
         <IconButton icon="calendar" label="Who is free on other days" href="/calendar?view=people" />
       </div>

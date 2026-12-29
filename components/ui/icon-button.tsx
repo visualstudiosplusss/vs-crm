@@ -20,7 +20,7 @@ export function IconButton({ icon, label, look = "soft", href, onClick }: Props)
   const shared = {
     "aria-label": label,
     title: label,
-    className: `grid shrink-0 place-items-center rounded-full transition duration-150 active:scale-90 ${looks[look]}`,
+    className: `grid shrink-0 place-items-center rounded-full transition duration-500 ease-spring active:scale-90 active:duration-100 lg:duration-150 ${looks[look]}`,
   };
   const content = <Icon name={icon} size={look === "glass" ? 23 : 20} />;
   if (href === undefined) return <button type="button" onClick={onClick} {...shared}>{content}</button>;

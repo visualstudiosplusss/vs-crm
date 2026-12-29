@@ -18,6 +18,7 @@ export function StatusPill({ status }: { status: ShootStatus }) {
   }[status];
   return (
     <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-tiny font-medium ${look}`}>
+      {status === "live" && <span aria-hidden className="blink mr-1.5 size-1.5 rounded-full bg-ink lg:hidden" />}
       {STATUS_LABEL[status]}
     </span>
   );

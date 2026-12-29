@@ -35,8 +35,8 @@ export function TimeLog({ shoot }: { shoot: Shoot }) {
 
   return (
     <section className={`rounded-block p-4 sm:p-5 ${live ? "bg-lime" : "bg-white"}`}>
-      <h2 className="text-heading">{heading}</h2>
-      {last && <p className="mt-4 text-display">{elapsed(live ? [last] : shoot.logs, now)}</p>}
+      <h2 key={heading} className="rise text-heading">{heading}</h2>
+      {last && <p key={status} className="rise mt-4 text-display">{elapsed(live ? [last] : shoot.logs, now)}</p>}
       {live && shoot.logs.length > 1 && <p className="mt-2">{elapsed(shoot.logs, now)} in total</p>}
       {many ? <DayRows shoot={shoot} now={now} /> : <StartEnd shoot={shoot} log={last} />}
 

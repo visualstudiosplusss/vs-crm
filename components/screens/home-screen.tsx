@@ -30,8 +30,9 @@ export function HomeScreen() {
     <>
       <PageHeader before={`Hello, ${me.name.split(" ")[0]}`} title={formatDay(today, { weekday: "long" })} sub={formatDay(today, { day: "numeric", month: "long" })} />
       <WeekStrip today={today} shoots={shoots.filter(isMine)} />
-      <div className="mt-1.5 grid gap-1.5 lg:grid-cols-[3fr_2fr]">
-        <div className="space-y-1.5">
+      <div className="mt-1.5 grid grid-flow-row-dense gap-1.5 lg:grid-cols-2 xl:grid-cols-[2fr_1fr]">
+        {/* On desktop both columns share one grid, so their rows line up. */}
+        <div className="max-lg:space-y-1.5 lg:contents *:lg:col-start-1">
           {lead ? (
             <FolderCard shoot={lead} users={users} now={now} href={`/shoots/${lead.id}`} tone={isLive(lead) ? "lime" : "ink"}>
               {isLive(lead) && (
@@ -50,7 +51,7 @@ export function HomeScreen() {
           )}
           {rest.length > 0 && <Section title={manages ? "Next up" : "Also yours"} aside={allShoots}><ShootRows shoots={rest.slice(0, 5)} /></Section>}
         </div>
-        <div className="space-y-1.5">
+        <div className="max-lg:space-y-1.5 lg:contents *:lg:col-start-2">
           {manages && <FreeToday users={users} shoots={shoots} today={today} />}
           <MissingList shoots={open} me={me} />
           {others.length > 0 && <Section title="Other shoots" aside={allShoots}><ShootRows shoots={others.slice(0, 5)} /></Section>}

@@ -10,6 +10,7 @@ import { Proposal } from "../shoots/proposal";
 import { TimeLog } from "../shoots/time-log";
 import { WithShoot } from "../shoots/with-shoot";
 import { IconButton } from "../ui/icon-button";
+import { modules } from "../ui/styles";
 import { TopBar } from "../ui/top-bar";
 
 export function ShootScreen({ id }: { id: string }) {
@@ -26,14 +27,12 @@ export function ShootScreen({ id }: { id: string }) {
               </div>
             )}
           </TopBar>
-          <div className="grid items-start gap-1.5 lg:grid-cols-[3fr_2fr]">
-            <div className="space-y-1.5">
-              <FolderCard shoot={shoot} users={users} now={now} heading="h1" />
-              <TimeLog shoot={shoot} />
-              <Proposal shoot={shoot} />
-            </div>
-            <div className="space-y-1.5">
-              <CrewSection shoot={shoot} users={users} />
+          <div className={modules}>
+            <div className="xl:col-span-2 *:lg:h-full"><FolderCard shoot={shoot} users={users} now={now} heading="h1" /></div>
+            <TimeLog shoot={shoot} />
+            <Proposal shoot={shoot} />
+            <CrewSection shoot={shoot} users={users} />
+            <div className="flex flex-col gap-1.5 *:last:grow">
               <KitSection shoot={shoot} me={me} />
               <LocationSection location={shoot.location} />
             </div>

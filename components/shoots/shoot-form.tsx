@@ -9,7 +9,7 @@ import { FloatingAction } from "../ui/floating-action";
 import { Icon } from "../ui/icon";
 import { Labelled } from "../ui/labelled";
 import { Section } from "../ui/section";
-import { button, field } from "../ui/styles";
+import { button, field, modules } from "../ui/styles";
 import { ProposalFiles } from "./proposal-files";
 import { CrewPicker } from "./crew-picker";
 
@@ -80,7 +80,7 @@ export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoo
 
   return (
     <form onSubmit={save}>
-      <div className="grid items-start gap-1.5 lg:grid-cols-2">
+      <div className={modules}>
         <Section title="Shoot">
           <div className="space-y-4">
             {input("name", "Name", "text", "Spring menu")}
@@ -92,7 +92,7 @@ export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoo
           </div>
           {lostKit > 0 && <p className="mt-4 text-small text-alert">Kit already out on these days: {lostKit}. Saving takes it off this shoot.</p>}
         </Section>
-        <Section title="Proposal" className="lg:col-start-1">
+        <Section title="Proposal" className="lg:max-xl:col-start-1">
           <div className="space-y-4">
             <Labelled label="Idea (optional)">
               <textarea rows={4} value={draft.proposal} onChange={(e) => set({ proposal: e.target.value })} placeholder="The idea, the shots, the mood" className={field} />
@@ -100,12 +100,12 @@ export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoo
             <ProposalFiles files={draft.files} canEdit onChange={(change) => setDraft((current) => ({ ...current, files: change(current.files) }))} />
           </div>
         </Section>
-        <Section title="Crew" className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <Section title="Crew" className="lg:max-xl:col-start-2 lg:max-xl:row-span-2 lg:max-xl:row-start-1">
           <CrewPicker users={users} busy={busy} crew={crew} onPick={(role, id) => set({ crew: { ...draft.crew, [role]: id } })} />
         </Section>
       </div>
       <FloatingAction>
-        <p role="alert" className="mb-1.5 rounded-block bg-white p-4 text-alert empty:hidden">{error}</p>
+        <p role="alert" className="mb-1.5 rounded-block bg-white p-4 text-alert empty:hidden">{error && <span key={error} className="shake block">{error}</span>}</p>
         <button className={`${button()} w-full`}><Icon name={shoot.id ? "check" : "plus"} size={20} /> {shoot.id ? "Save changes" : "Create shoot"}</button>
       </FloatingAction>
     </form>
