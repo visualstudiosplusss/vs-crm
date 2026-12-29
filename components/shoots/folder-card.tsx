@@ -6,10 +6,10 @@ import { StatusPill } from "../ui/status-pill";
 import { CrewStack } from "./crew-stack";
 
 /** A shoot as a project folder: code on the tab, name and crew on the card, then its times. */
-export function FolderCard({ shoot, users, now, href, tone = "ink", heading: Heading = "h2" }: {
-  shoot: Shoot; users: User[]; now: Stamp; href?: string; tone?: "ink" | "lime"; heading?: "h1" | "h2";
+export function FolderCard({ shoot, users, now, href, tone = "white", heading: Heading = "h2" }: {
+  shoot: Shoot; users: User[]; now: Stamp; href?: string; tone?: "white" | "lime"; heading?: "h1" | "h2";
 }) {
-  const look = tone === "ink" ? "bg-ink text-white" : "bg-lime text-ink";
+  const look = tone === "white" ? "bg-white" : "bg-lime";
   const page = Heading === "h1";
   const today = now.slice(0, 10);
   const status = statusOf(shoot, today);
