@@ -19,7 +19,7 @@ export function DayKit({ shoots, day }: { shoots: Shoot[]; day: Day }) {
               return (
                 <li key={item.id} className="flex min-h-13 items-center justify-between gap-3">
                   <span className={shoot ? "text-mute line-through" : "font-medium"}>{item.name}</span>
-                  {shoot && <Link href={`/shoots/${shoot.id}`} className={chip}>{shoot.code}</Link>}
+                  {shoot && <Link href={`/shoots/${shoot.id}`} className={chip}>{shoot.name}</Link>}
                 </li>
               );
             })}

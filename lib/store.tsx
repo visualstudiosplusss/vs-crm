@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useSyncExternalStore } from "react";
-import { clearFiles } from "./files";
+import { clearFiles, deleteFile } from "./files";
 import { upgrade } from "./upgrade";
 import type { Data, Shoot, Stamp, User } from "./types";
 
@@ -73,7 +73,15 @@ export function useStore() {
   /** False on the server and first paint, when shoots saved in this browser are not loaded yet. */
   const ready = useSyncExternalStore(never, () => true, () => false);
   const me = users.find((user) => user.id === context.userId);
-  return { users, shoots, now, today: now.slice(0, 10), ready, me };
+  return {
+    users,
+    shoots: shoots.filter((shoot) => !shoot.archived),
+    archive: shoots.filter((shoot) => shoot.archived),
+    now,
+    today: now.slice(0, 10),
+    ready,
+    me,
+  };
 }
 
 /** For screens inside the signed-in layout, which only renders them once there is a user. */
@@ -94,6 +102,13 @@ export function saveShoot(shoot: Shoot) {
 export function updateShoot(id: string, change: (shoot: Shoot) => Partial<Shoot>) {
   const shoot = data?.shoots.find((s) => s.id === id);
   if (shoot) saveShoot({ ...shoot, ...change(shoot) });
+}
+
+export function deleteShoot({ id, files }: Shoot) {
+  if (!data) return;
+  commit({ ...data, shoots: data.shoots.filter((s) => s.id !== id) });
+  // A PDF that fails to go is out of reach anyway, and "Reset demo data" clears it.
+  for (const file of files) deleteFile(file.id).catch(() => {});
 }
 
 export function saveUser(user: User) {

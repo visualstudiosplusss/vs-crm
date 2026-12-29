@@ -12,6 +12,8 @@ const paths = {
   edit: <path d="M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4" />,
   reschedule: <path d="M20.5 11V5h-17v16H11M3.5 10h17M8 2.5V7M16 2.5V7M14 17.5h7.5M18 14l3.5 3.5L18 21" />,
   mail: <path d="M3 5.5h18v13H3zM3 6l9 7 9-7" />,
+  archive: <path d="M3 4h18v5H3zM4.5 9v11h15V9M9.5 13h5" />,
+  trash: <path d="M4 6.5h16M9 6.5V3.5h6v3M6 6.5 7 21h10l1-14.5M10 10.5v6.5M14 10.5v6.5" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
   undo: <path d="M8 4 3.5 8.5 8 13M4 8.5h10a5.5 5.5 0 0 1 0 11H8" />,
   play: <path fill="currentColor" d="M7 4.5v15l12-7.5z" />,

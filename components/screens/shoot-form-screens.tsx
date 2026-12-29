@@ -18,10 +18,10 @@ export function ManagersOnly({ children }: { children: React.ReactNode }) {
 }
 
 export function NewShootScreen() {
-  const { shoots, today, ready } = useApp();
+  const { shoots, archive, today, ready } = useApp();
   const asked = useSearchParams().get("date");
   const date = isDay(asked) ? asked : today;
-  const code = nextCode(shoots);
+  const code = nextCode([...shoots, ...archive]);
   return (
     <ManagersOnly>
       <PageHeader title="New shoot" sub={code} />
@@ -47,11 +47,11 @@ export function EditShootScreen({ id }: { id: string }) {
       : shoot;
   return (
     <ManagersOnly>
-      <WithShoot id={id}>
+      <WithShoot id={id} editing>
         {(shoot) => (
           <>
             <TopBar back={`/shoots/${id}`} backLabel={shoot.name} />
-            <PageHeader title="Edit shoot" sub={shoot.code} />
+            <PageHeader title="Edit shoot" sub={shoot.name} />
             <ShootForm shoot={shoot} start={planned(shoot)} />
           </>
         )}

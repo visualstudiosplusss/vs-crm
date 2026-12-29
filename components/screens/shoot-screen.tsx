@@ -1,7 +1,8 @@
 "use client";
 
-import { canManage } from "@/lib/schedule";
-import { useApp } from "@/lib/store";
+import { canManage, statusOf } from "@/lib/schedule";
+import { saveShoot, useApp } from "@/lib/store";
+import { ArchivedNotice } from "../shoots/archived-notice";
 import { CrewSection } from "../shoots/crew-section";
 import { FolderCard } from "../shoots/folder-card";
 import { KitSection } from "../shoots/kit-section";
@@ -14,19 +15,22 @@ import { modules } from "../ui/styles";
 import { TopBar } from "../ui/top-bar";
 
 export function ShootScreen({ id }: { id: string }) {
-  const { me, users, now } = useApp();
+  const { me, users, now, today } = useApp();
   return (
     <WithShoot id={id}>
       {(shoot) => (
         <>
           <TopBar back="/shoots" backLabel="shoots">
-            {canManage(me) && (
+            {canManage(me) && !shoot.archived && (
               <div className="flex gap-2">
+                {/* A running shoot would keep counting hours out of sight, so its day ends first. */}
+                {statusOf(shoot, today) !== "live" && <IconButton look="glass" icon="archive" label="Archive shoot" onClick={() => { saveShoot({ ...shoot, archived: true }); scrollTo(0, 0); }} />}
                 <IconButton look="glass" icon="reschedule" label="Reschedule" href={`/shoots/${shoot.id}/reschedule`} />
                 <IconButton look="glass" icon="edit" label="Edit shoot" href={`/shoots/${shoot.id}/edit`} />
               </div>
             )}
           </TopBar>
+          {shoot.archived && <ArchivedNotice shoot={shoot} />}
           <div className={modules}>
             <div className="xl:col-span-2 *:lg:h-full"><FolderCard shoot={shoot} users={users} now={now} heading="h1" /></div>
             <TimeLog shoot={shoot} />

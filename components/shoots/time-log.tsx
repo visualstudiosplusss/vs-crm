@@ -19,6 +19,7 @@ export function TimeLog({ shoot }: { shoot: Shoot }) {
     live: liveDay ? `Shooting now, ${liveDay.toLowerCase()}` : "Shooting now",
     between: "Between days",
     done: "Shoot time",
+    archived: "Shoot time",
     upcoming: "Not started",
     unlogged: "Times missing",
   }[status];

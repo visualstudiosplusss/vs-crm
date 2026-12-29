@@ -16,7 +16,7 @@ import { button, list, modules } from "../ui/styles";
 import { TopBar } from "../ui/top-bar";
 
 export function KitScreen({ id }: { id: string }) {
-  return <WithShoot id={id}>{(shoot) => <KitPicker shoot={shoot} />}</WithShoot>;
+  return <WithShoot id={id} editing>{(shoot) => <KitPicker shoot={shoot} />}</WithShoot>;
 }
 
 function KitPicker({ shoot }: { shoot: Shoot }) {

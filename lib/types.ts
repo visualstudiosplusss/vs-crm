@@ -47,8 +47,10 @@ export type Shoot = {
   kit: string[];
   /** Recorded times, one entry per day worked, oldest first. */
   logs: DayLog[];
+  /** Hidden everywhere but the archive, and holds no crew or kit. */
+  archived?: boolean;
 };
 
-export type ShootStatus = "live" | "upcoming" | "between" | "done" | "unlogged";
+export type ShootStatus = "live" | "upcoming" | "between" | "done" | "unlogged" | "archived";
 
 export type Data = { users: User[]; shoots: Shoot[] };

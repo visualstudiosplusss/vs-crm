@@ -16,6 +16,7 @@ function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRe
 
 export const putFile = (id: string, file: Blob) => run("readwrite", (store) => store.put(file, id));
 export const getFile = (id: string) => run<Blob | undefined>("readonly", (store) => store.get(id));
+export const deleteFile = (id: string) => run("readwrite", (store) => store.delete(id));
 export const clearFiles = () => run("readwrite", (store) => store.clear());
 
 const MAX_MB = 25;

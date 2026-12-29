@@ -24,7 +24,7 @@ export function MissingList({ shoots, me }: { shoots: Shoot[]; me: User }) {
             <Link href={href} className="group flex items-baseline justify-between gap-3 py-3">
               <span className="min-w-0">
                 <span className="block font-medium underline-offset-4 group-hover:underline">{shoot.name}</span>
-                <span className="text-small text-mute">{shoot.code}, {formatDay(shoot.date, { day: "numeric", month: "short" })}</span>
+                <span className="text-small text-mute">{formatDay(shoot.date, { day: "numeric", month: "short" })}</span>
               </span>
               <span className="shrink-0 text-small text-alert">{what}</span>
             </Link>

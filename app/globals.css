@@ -12,6 +12,10 @@
   --color-lime: #cbf73e;
   --color-lilac: #c184f6;
   --color-lilac-deep: #ad6be6;
+  /* Status labels only: green live, orange upcoming, blue between days, alert times missing. */
+  --color-green: #34c759;
+  --color-orange: #ff9f0a;
+  --color-blue: #1f66d6;
   --color-alert: #c42a0c;
 
   /* Type: one family, six sizes. Size alone sets hierarchy, so weights stay at 400 and 500. */

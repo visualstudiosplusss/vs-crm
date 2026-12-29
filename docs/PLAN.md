@@ -11,6 +11,7 @@ Mobile first. Floating glass bar on phones (Home, Calendar, New, Shoots, Me), le
 | `/shoots/[id]` | Details, start/end times, crew, proposal, kit | Everyone views; see rules |
 | `/shoots/new`, `/shoots/[id]/edit` | Code, date, times, location, crew | Admin + manager |
 | `/shoots/[id]/reschedule` | New day and times, with crew and kit clashes | Admin + manager, any shoot. Days already shot keep their times and only the rest moves; a wrapped shoot gets an extra day |
+| Archive and delete (on `/shoots/[id]`) | Archive hides a shoot and frees its crew and kit. Archived shoots can be restored or deleted for good | Admin + manager, once no day is running |
 | `/shoots/[id]/kit` | Kit checklist for that day | Assigned camera person, admin |
 | `/me` | Profile, my shoots, sign out | Everyone |
 | `/people` | Add accounts, assign titles | Admin |

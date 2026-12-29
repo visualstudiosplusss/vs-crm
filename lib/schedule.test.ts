@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { KIT } from "./kit.ts";
 import {
   addDays, busyPeople, formatDuration, minutesBetween, monthGrid, nextCode,
-  searchShoots, shiftMonth, statusOf, takenKit, dayLabel, moveTo, reschedule, daysOf, runsOn, elapsed,
+  searchShoots, shiftMonth, statusOf, takenKit, dayLabel, moveTo, reschedule, daysOf, runsOn, elapsed, unarchive, canLogTime,
 } from "./schedule.ts";
 import { seed } from "./seed.ts";
 import { upgrade } from "./upgrade.ts";
@@ -105,4 +105,15 @@ test("rescheduling a wrapped shoot adds a day", () => {
   const shoot = { ...data.shoots[0], date: "2026-12-05", endDate: "2026-12-05", movedFrom: undefined, logs: [{ start: "2026-12-05T09:00", end: "2026-12-05T17:00" }] };
   const again = reschedule(shoot, "2027-01-10", "2026-12-29");
   assert.deepEqual([daysOf(again), again.movedFrom, statusOf(again, "2026-12-29")], [["2026-12-05", "2027-01-10"], undefined, "between"]);
+});
+
+test("an archived shoot is read-only and comes back without crew or kit taken since", () => {
+  const base = { ...data.shoots[0], id: "a", date: "2027-02-01", endDate: "2027-02-02", logs: [], crew: { creative: "c1", camera: "c2" }, kit: ["k1", "k2"], archived: true };
+  const other = { ...base, id: "b", archived: undefined, date: "2027-02-02", crew: { camera: "c2" }, kit: ["k2"] };
+  assert.equal(statusOf(base, today), "archived");
+  assert.equal(canLogTime(data.users.find((u) => u.role === "admin")!, base), false);
+  const back = unarchive(base, [other], today);
+  assert.deepEqual([statusOf(back, today), back.crew, back.kit], ["upcoming", { creative: "c1" }, ["k1"]]);
+  // Days already gone cannot clash.
+  assert.deepEqual(unarchive(base, [other], "2027-02-10").crew, base.crew);
 });

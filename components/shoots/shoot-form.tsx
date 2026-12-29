@@ -15,7 +15,7 @@ import { CrewPicker } from "./crew-picker";
 
 /** Creates a shoot, or edits one when `shoot.id` is set. `start` fills the form with other values than the saved ones. */
 export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoot }) {
-  const { users, shoots } = useApp();
+  const { users, shoots, archive } = useApp();
   const router = useRouter();
   const [draft, setDraft] = useState(start);
   const [error, setError] = useState("");
@@ -51,7 +51,7 @@ export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoo
       kit: draft.kit.filter((id) => !taken.has(id)),
     };
     if (!next.code || !next.name || !next.client || !next.location) return setError("Fill in the name, client, location and code.");
-    if (shoots.some((s) => s.code === next.code && s.id !== shoot.id)) return setError(`${next.code} is already used. Choose another code.`);
+    if ([...shoots, ...archive].some((s) => s.code === next.code && s.id !== shoot.id)) return setError(`${next.code} is already used. Choose another code.`);
     if (next.endDate < next.date) return setError("The last day must be on or after the first day.");
     if (dayCount(next) > 31) return setError("A shoot can last up to 31 days.");
     if (started && next.endDate < started) return setError("The last day cannot be before a day that already has times.");

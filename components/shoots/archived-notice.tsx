@@ -1,0 +1,42 @@
+import { useRouter } from "next/navigation";
+import { canManage, crewOf, unarchive } from "@/lib/schedule";
+import { deleteShoot, saveShoot, useApp } from "@/lib/store";
+import type { Shoot } from "@/lib/types";
+import { Icon } from "../ui/icon";
+import { Section } from "../ui/section";
+import { button } from "../ui/styles";
+
+/** Shown on an archived shoot. Managers can bring it back or delete it for good. */
+export function ArchivedNotice({ shoot }: { shoot: Shoot }) {
+  const { me, users, shoots, today } = useApp();
+  const router = useRouter();
+  const back = unarchive(shoot, shoots, today);
+  const lostCrew = crewOf(shoot, users).filter((user) => !crewOf(back, users).includes(user));
+  const lostKit = shoot.kit.length - back.kit.length;
+
+  const restore = () => {
+    saveShoot(back);
+    if (lostCrew.length) router.push(`/shoots/${shoot.id}/edit`);
+  };
+  const remove = () => {
+    if (!confirm(`Delete ${shoot.name} for good? Its proposal, PDFs and recorded times go too. This cannot be undone.`)) return;
+    router.replace("/shoots");
+    deleteShoot(shoot);
+  };
+
+  return (
+    <Section title="Archived" className="mb-1.5">
+      <p className="text-mute">Hidden from the calendar and lists. Its crew and kit are free for other shoots.</p>
+      {canManage(me) && (
+        <>
+          {lostCrew.length > 0 && <p className="mt-2 text-small text-alert">Now on another shoot, so you will need to pick someone else: {lostCrew.map((user) => user.name).join(", ")}.</p>}
+          {lostKit > 0 && <p className="mt-2 text-small text-alert">{lostKit} kit {lostKit === 1 ? "item is" : "items are"} now out with another shoot and will come off this one.</p>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button onClick={restore} className={button()}><Icon name="undo" size={20} /> Restore</button>
+            <button onClick={remove} className={`${button("line")} text-alert`}><Icon name="trash" size={20} /> Delete</button>
+          </div>
+        </>
+      )}
+    </Section>
+  );
+}

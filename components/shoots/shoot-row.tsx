@@ -5,6 +5,7 @@ import { StatusPill } from "../ui/status-pill";
 import { CrewStack } from "./crew-stack";
 
 export function ShootRow({ shoot, users, today }: { shoot: Shoot; users: User[]; today: Day }) {
+  const days = daysOf(shoot).length;
   return (
     <li>
       <Link href={`/shoots/${shoot.id}`} className="group grid grid-cols-[3.25rem_1fr_auto] gap-x-3 py-3.5">
@@ -15,7 +16,7 @@ export function ShootRow({ shoot, users, today }: { shoot: Shoot; users: User[];
         <span className="min-w-0">
           <span className="block font-medium break-words underline-offset-4 group-hover:underline">{shoot.name}</span>
           <span className="block text-small text-mute">{shoot.call}, {shoot.location}</span>
-          <span className="block text-small text-mute">{shoot.code}{daysOf(shoot).length > 1 && `, ${daysOf(shoot).length} days`}</span>
+          {days > 1 && <span className="block text-small text-mute">{days} days</span>}
         </span>
         <span className="flex flex-col items-end justify-between gap-2">
           <StatusPill status={statusOf(shoot, today)} />

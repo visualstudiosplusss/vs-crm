@@ -55,6 +55,7 @@ export function formatDuration(minutes: number): string {
 // --- Shoots ---
 
 export function statusOf(shoot: Shoot, today: Day): ShootStatus {
+  if (shoot.archived) return "archived";
   const last = shoot.logs.at(-1);
   if (last && !last.end) return "live";
   if (last && last.start.slice(0, 10) >= shoot.endDate) return "done";
@@ -156,6 +157,20 @@ export function takenKit(shoots: Shoot[], from: Day, to = from, exceptId?: strin
   return taken;
 }
 
+/** The shoot out of the archive, without crew or kit that other shoots took from today on. */
+export function unarchive(shoot: Shoot, shoots: Shoot[], today: Day): Shoot {
+  const from = shoot.date > today ? shoot.date : today;
+  const back = { ...shoot, archived: undefined };
+  if (from > shoot.endDate) return back;
+  const busy = busyPeople(shoots, from, shoot.endDate, shoot.id);
+  const taken = takenKit(shoots, from, shoot.endDate, shoot.id);
+  return {
+    ...back,
+    crew: Object.fromEntries(Object.entries(shoot.crew).filter(([, id]) => !busy.has(id))),
+    kit: shoot.kit.filter((id) => !taken.has(id)),
+  };
+}
+
 export function searchShoots({ shoots, users }: Data, query: string): Shoot[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return shoots.filter((shoot) => {
@@ -174,11 +189,11 @@ export function nextCode(shoots: Shoot[]): string {
 
 export const canManage = (user: User) => user.role === "admin" || user.role === "manager";
 export const canWriteProposal = (user: User, shoot: Shoot) =>
-  canManage(user) || shoot.crew.creative === user.id;
+  !shoot.archived && (canManage(user) || shoot.crew.creative === user.id);
 export const canPickKit = (user: User, shoot: Shoot) =>
-  user.role === "admin" || shoot.crew.camera === user.id;
+  !shoot.archived && (user.role === "admin" || shoot.crew.camera === user.id);
 export const canLogTime = (user: User, shoot: Shoot) =>
-  user.role === "admin" || isOn(shoot, user.id);
+  !shoot.archived && (user.role === "admin" || isOn(shoot, user.id));
 
 export const crewOf = (shoot: Shoot, users: User[]) =>
   CREW_ROLES.flatMap((role) => users.find((user) => user.id === shoot.crew[role]) ?? []);

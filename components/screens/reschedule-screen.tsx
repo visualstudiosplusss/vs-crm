@@ -23,7 +23,7 @@ const pickDates = ({ date, endDate }: Shoot) => ({ date, endDate });
 const long = { weekday: "short", day: "numeric", month: "short" } as const;
 
 export function RescheduleScreen({ id }: { id: string }) {
-  return <ManagersOnly><WithShoot id={id}>{(shoot) => <Reschedule shoot={shoot} />}</WithShoot></ManagersOnly>;
+  return <ManagersOnly><WithShoot id={id} editing>{(shoot) => <Reschedule shoot={shoot} />}</WithShoot></ManagersOnly>;
 }
 
 function Reschedule({ shoot }: { shoot: Shoot }) {
@@ -60,7 +60,7 @@ function Reschedule({ shoot }: { shoot: Shoot }) {
   return (
     <>
       <TopBar back={back} backLabel={shoot.name} />
-      <PageHeader title="Reschedule" sub={shoot.code}>
+      <PageHeader title="Reschedule" sub={shoot.name}>
         <p className="mt-4 lg:mt-0">{left.extra ? `Every planned day of ${shoot.name} is used. Pick a day to add.` : `${shoot.name}, ${started ? "days left" : "now"} ${formatDates(left, long)}, ${shoot.call} to ${shoot.wrap}.`}</p>
         {started && <p className="mt-1 text-small text-mute">Days already shot keep their recorded times.</p>}
         <p className="mt-1 text-small text-mute">On black days, someone in this crew is on another shoot.</p>

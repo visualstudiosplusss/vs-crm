@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { byDate, formatDay, isOn, searchShoots, statusOf } from "@/lib/schedule";
+import { byDate, canManage, formatDay, isOn, searchShoots, statusOf } from "@/lib/schedule";
 import { useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
 import { ShootRows } from "../shoots/shoot-rows";
@@ -19,15 +19,17 @@ const FILTERS = [
   { value: "live", label: "Live" },
   { value: "upcoming", label: "Upcoming" },
   { value: "past", label: "Past" },
+  { value: "archived", label: "Archived" },
 ] as const;
 type Filter = (typeof FILTERS)[number]["value"];
 
 export function ShootsScreen() {
-  const { me, users, shoots, today } = useApp();
+  const { me, users, shoots, archive, today } = useApp();
   const params = useSearchParams();
   const [query, setQuery] = useState(params.get("q") ?? "");
   const [filter, setFilter] = useState<Filter>(FILTERS.find((f) => f.value === params.get("status"))?.value ?? "all");
-  const filters = FILTERS.filter((f) => f.value !== "mine" || shoots.some((s) => isOn(s, me.id)));
+  const filters = FILTERS.filter((f) =>
+    f.value === "mine" ? shoots.some((s) => isOn(s, me.id)) : f.value !== "archived" || canManage(me));
 
   // Written on blur, not per key: Safari limits how often the URL may change.
   const sync = (q: string, status: Filter) =>
@@ -41,7 +43,7 @@ export function ShootsScreen() {
     if (filter === "upcoming") return status === "upcoming" || status === "between";
     return status === filter;
   };
-  const found = searchShoots({ shoots, users }, query).filter(matches).sort((a, b) => byDate(b, a));
+  const found = searchShoots({ shoots: filter === "archived" && canManage(me) ? archive : shoots, users }, query).filter(matches).sort((a, b) => byDate(b, a));
   const months = [...new Set(found.map((s) => s.date.slice(0, 7)))];
 
   return (
@@ -62,7 +64,7 @@ export function ShootsScreen() {
           </Section>
         ))}
       </div>
-      {!found.length && <Section title="Nothing found"><Empty>Try a shorter search or another filter.</Empty></Section>}
+      {!found.length && <Section title="Nothing found"><Empty>{filter === "archived" && !query ? "Archived shoots are kept here." : "Try a shorter search or another filter."}</Empty></Section>}
     </>
   );
 }

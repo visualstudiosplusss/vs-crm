@@ -10,7 +10,7 @@ export function KitOption({ item, checked, outWith, onToggle }: { item: KitItem;
         <Icon name="check" size={18} />
       </span>
       <span className="flex-1 font-medium peer-disabled:font-normal peer-disabled:text-mute">{item.name}</span>
-      {outWith && <span className="text-right text-small text-mute">Out with {outWith.code}</span>}
+      {outWith && <span className="text-right text-small text-mute">Out with {outWith.name}</span>}
     </label>
   );
 }
