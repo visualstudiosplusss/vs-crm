@@ -2,7 +2,7 @@ import { formatDay, monthGrid, runsOn } from "@/lib/schedule";
 import type { Day, Shoot } from "@/lib/types";
 
 /** Round cells on phones, cells with shoot names from tablet width. */
-export function MonthGrid({ day, today, shoots, onPick }: { day: Day; today: Day; shoots: Shoot[]; onPick: (day: Day) => void }) {
+export function MonthGrid({ day, until = day, today, shoots, onPick }: { day: Day; until?: Day; today: Day; shoots: Shoot[]; onPick: (day: Day) => void }) {
   const days = monthGrid(day);
   return (
     <>
@@ -15,7 +15,7 @@ export function MonthGrid({ day, today, shoots, onPick }: { day: Day; today: Day
             key={date}
             date={date}
             shoots={shoots.filter((s) => runsOn(s, date))}
-            selected={date === day}
+            selected={date >= day && date <= until}
             isToday={date === today}
             dim={date.slice(0, 7) !== day.slice(0, 7)}
             onPick={onPick}

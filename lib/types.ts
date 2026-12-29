@@ -36,6 +36,8 @@ export type Shoot = {
   /** First and last day, the same for a one-day shoot. */
   date: Day;
   endDate: Day;
+  /** The first day before the last reschedule. */
+  movedFrom?: Day;
   /** Planned times for each day, "HH:MM". */
   call: string;
   wrap: string;

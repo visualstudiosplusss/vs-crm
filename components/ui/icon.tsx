@@ -10,6 +10,7 @@ const paths = {
   right: <path d="M4 12h16M13 5l7 7-7 7" />,
   check: <path d="m4 12.5 5.5 5.5L20 6.5" />,
   edit: <path d="M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4" />,
+  reschedule: <path d="M20.5 11V5h-17v16H11M3.5 10h17M8 2.5V7M16 2.5V7M14 17.5h7.5M18 14l3.5 3.5L18 21" />,
   mail: <path d="M3 5.5h18v13H3zM3 6l9 7 9-7" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
   undo: <path d="M8 4 3.5 8.5 8 13M4 8.5h10a5.5 5.5 0 0 1 0 11H8" />,

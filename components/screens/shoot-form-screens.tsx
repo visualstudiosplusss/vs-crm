@@ -1,8 +1,9 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { canManage, isDay, nextCode } from "@/lib/schedule";
+import { canManage, earliestMove, isDay, nextCode, reschedule } from "@/lib/schedule";
 import { useApp } from "@/lib/store";
+import type { Shoot } from "@/lib/types";
 import { ShootForm } from "../shoots/shoot-form";
 import { WithShoot } from "../shoots/with-shoot";
 import { Empty } from "../ui/empty";
@@ -10,7 +11,7 @@ import { PageHeader } from "../ui/page-header";
 import { Section } from "../ui/section";
 import { TopBar } from "../ui/top-bar";
 
-function ManagersOnly({ children }: { children: React.ReactNode }) {
+export function ManagersOnly({ children }: { children: React.ReactNode }) {
   const { me } = useApp();
   if (canManage(me)) return children;
   return <Section title="Plan a shoot"><Empty href="/" action="Home">Only project managers and admins can plan shoots.</Empty></Section>;
@@ -36,6 +37,14 @@ export function NewShootScreen() {
 }
 
 export function EditShootScreen({ id }: { id: string }) {
+  const { today } = useApp();
+  const params = useSearchParams();
+  const date = params.get("date");
+  // Dates and times handed over by the reschedule page.
+  const planned = (shoot: Shoot): Shoot =>
+    isDay(date) && date >= earliestMove(shoot, today)
+      ? { ...reschedule(shoot, date, today), call: params.get("call") ?? shoot.call, wrap: params.get("wrap") ?? shoot.wrap }
+      : shoot;
   return (
     <ManagersOnly>
       <WithShoot id={id}>
@@ -43,7 +52,7 @@ export function EditShootScreen({ id }: { id: string }) {
           <>
             <TopBar back={`/shoots/${id}`} backLabel={shoot.name} />
             <PageHeader title="Edit shoot" sub={shoot.code} />
-            <ShootForm shoot={shoot} />
+            <ShootForm shoot={shoot} start={planned(shoot)} />
           </>
         )}
       </WithShoot>

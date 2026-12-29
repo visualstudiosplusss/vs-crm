@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { KIT } from "./kit.ts";
 import {
   addDays, busyPeople, formatDuration, minutesBetween, monthGrid, nextCode,
-  searchShoots, shiftMonth, statusOf, takenKit, dayLabel, elapsed,
+  searchShoots, shiftMonth, statusOf, takenKit, dayLabel, moveTo, reschedule, daysOf, runsOn, elapsed,
 } from "./schedule.ts";
 import { seed } from "./seed.ts";
 import { upgrade } from "./upgrade.ts";
@@ -80,4 +80,29 @@ test("data saved before multi-day shoots still loads with its times", () => {
   const saved = { users: data.users, shoots: [{ ...old, startedAt: logs[0].start, endedAt: logs[0].end }] };
   assert.deepEqual(upgrade(saved).shoots[0], { ...old, endDate, files, logs });
   assert.deepEqual(upgrade(data), data);
+});
+
+test("moving a shoot keeps its length and remembers the old day", () => {
+  const shoot = { ...data.shoots[0], date: "2026-12-30", endDate: "2027-01-01" };
+  const moved = moveTo(shoot, "2027-01-30");
+  assert.deepEqual([moved.date, moved.endDate, moved.movedFrom], ["2027-01-30", "2027-02-01", "2026-12-30"]);
+  assert.equal(moveTo(shoot, "2026-12-30", moved).movedFrom, undefined);
+  assert.equal(moveTo({ ...shoot, id: "" }, "2027-01-30").movedFrom, undefined);
+});
+
+test("rescheduling a started shoot moves only the days left", () => {
+  const log = (day: string) => ({ start: `${day}T09:00`, end: `${day}T17:00` });
+  const shoot = { ...data.shoots[0], date: "2026-12-28", endDate: "2026-12-30", logs: [log("2026-12-28")] };
+  const moved = reschedule(shoot, "2027-01-10", "2026-12-29");
+  assert.deepEqual(daysOf(moved), ["2026-12-28", "2027-01-10", "2027-01-11"]);
+  assert.deepEqual([moved.movedFrom, moved.logs.length, dayLabel(moved, "2027-01-10")], ["2026-12-29", 1, "Day 2 of 3"]);
+  assert.deepEqual([runsOn(moved, "2026-12-28"), runsOn(moved, "2026-12-29")], [true, false]);
+  assert.equal(statusOf(moved, "2026-12-29"), "between");
+  assert.deepEqual(daysOf(reschedule(moved, "2027-01-20", "2026-12-29")), ["2026-12-28", "2027-01-20", "2027-01-21"]);
+});
+
+test("rescheduling a wrapped shoot adds a day", () => {
+  const shoot = { ...data.shoots[0], date: "2026-12-05", endDate: "2026-12-05", movedFrom: undefined, logs: [{ start: "2026-12-05T09:00", end: "2026-12-05T17:00" }] };
+  const again = reschedule(shoot, "2027-01-10", "2026-12-29");
+  assert.deepEqual([daysOf(again), again.movedFrom, statusOf(again, "2026-12-29")], [["2026-12-05", "2027-01-10"], undefined, "between"]);
 });

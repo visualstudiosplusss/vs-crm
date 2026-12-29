@@ -19,7 +19,12 @@ export function ShootScreen({ id }: { id: string }) {
       {(shoot) => (
         <>
           <TopBar back="/shoots" backLabel="shoots">
-            {canManage(me) && <IconButton look="glass" icon="edit" label="Edit shoot" href={`/shoots/${shoot.id}/edit`} />}
+            {canManage(me) && (
+              <div className="flex gap-2">
+                <IconButton look="glass" icon="reschedule" label="Reschedule" href={`/shoots/${shoot.id}/reschedule`} />
+                <IconButton look="glass" icon="edit" label="Edit shoot" href={`/shoots/${shoot.id}/edit`} />
+              </div>
+            )}
           </TopBar>
           <div className="grid items-start gap-1.5 lg:grid-cols-[3fr_2fr]">
             <div className="space-y-1.5">

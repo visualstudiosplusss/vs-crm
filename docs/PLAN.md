@@ -10,6 +10,7 @@ Mobile first. Floating glass bar on phones (Home, Calendar, New, Shoots, Me), le
 | `/shoots?q=&status=` | Search and filter all shoots, past included | Everyone |
 | `/shoots/[id]` | Details, start/end times, crew, proposal, kit | Everyone views; see rules |
 | `/shoots/new`, `/shoots/[id]/edit` | Code, date, times, location, crew | Admin + manager |
+| `/shoots/[id]/reschedule` | New day and times, with crew and kit clashes | Admin + manager, any shoot. Days already shot keep their times and only the rest moves; a wrapped shoot gets an extra day |
 | `/shoots/[id]/kit` | Kit checklist for that day | Assigned camera person, admin |
 | `/me` | Profile, my shoots, sign out | Everyone |
 | `/people` | Add accounts, assign titles | Admin |

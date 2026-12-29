@@ -1,0 +1,99 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { busyPeople, crewOf, daysLeft, earliestMove, formatDates, formatDay, reschedule, takenKit } from "@/lib/schedule";
+import { KIT } from "@/lib/kit";
+import { saveShoot, useApp } from "@/lib/store";
+import type { Shoot } from "@/lib/types";
+import { MonthCard } from "../calendar/month-card";
+import { WithShoot } from "../shoots/with-shoot";
+import { FloatingAction } from "../ui/floating-action";
+import { Icon } from "../ui/icon";
+import { Labelled } from "../ui/labelled";
+import { PageHeader } from "../ui/page-header";
+import { Person } from "../ui/person";
+import { Section } from "../ui/section";
+import { button, field, list } from "../ui/styles";
+import { TopBar } from "../ui/top-bar";
+import { ManagersOnly } from "./shoot-form-screens";
+
+const pickDates = ({ date, endDate }: Shoot) => ({ date, endDate });
+const long = { weekday: "short", day: "numeric", month: "short" } as const;
+
+export function RescheduleScreen({ id }: { id: string }) {
+  return <ManagersOnly><WithShoot id={id}>{(shoot) => <Reschedule shoot={shoot} />}</WithShoot></ManagersOnly>;
+}
+
+function Reschedule({ shoot }: { shoot: Shoot }) {
+  const { users, shoots, today } = useApp();
+  const router = useRouter();
+  const [draft, setDraft] = useState<Shoot>(() => daysLeft(shoot, today));
+  const back = `/shoots/${shoot.id}`;
+
+  const left = daysLeft(shoot, today);
+  const started = shoot.logs.length > 0;
+  const earliest = earliestMove(shoot, today);
+
+  const crew = crewOf(shoot, users);
+  const busy = busyPeople(shoots, draft.date, draft.endDate, shoot.id);
+  const taken = takenKit(shoots, draft.date, draft.endDate, shoot.id);
+  const clashes = crew.filter((user) => busy.has(user.id));
+  const lostKit = KIT.filter((item) => shoot.kit.includes(item.id) && taken.has(item.id));
+  // Black days in the month: someone on this crew is on another shoot.
+  const crewShoots = shoots.filter((s) => s.id !== shoot.id && crew.some((user) => busyPeople([s], s.date).has(user.id)));
+
+  const same = !left.extra && draft.date === left.date && draft.call === shoot.call && draft.wrap === shoot.wrap;
+  const problem = same ? "" : draft.date < earliest ? `Pick ${formatDay(earliest, long)} or a later day.` : draft.wrap <= draft.call ? "The end time must be after the start time." : "";
+
+  const move = () => {
+    saveShoot({ ...reschedule(shoot, draft.date, today), call: draft.call, wrap: draft.wrap, kit: shoot.kit.filter((id) => !taken.has(id)) });
+    router.push(back);
+  };
+  const time = (key: "call" | "wrap", label: string) => (
+    <Labelled label={label}>
+      <input type="time" value={draft[key]} onChange={(e) => e.target.value && setDraft({ ...draft, [key]: e.target.value })} className={field} />
+    </Labelled>
+  );
+
+  return (
+    <>
+      <TopBar back={back} backLabel={shoot.name} />
+      <PageHeader title="Reschedule" sub={shoot.code}>
+        <p className="mt-4">{left.extra ? `Every planned day of ${shoot.name} is used. Pick a day to add.` : `${shoot.name}, ${started ? "days left" : "now"} ${formatDates(left, long)}, ${shoot.call} to ${shoot.wrap}.`}</p>
+        {started && <p className="mt-1 text-small text-mute">Days already shot keep their recorded times.</p>}
+      </PageHeader>
+      <div className="grid items-start gap-1.5 lg:grid-cols-2">
+        <div>
+          <MonthCard day={draft.date} until={draft.endDate} today={today} shoots={crewShoots} onPick={(date) => setDraft({ ...draft, ...pickDates(reschedule(shoot, date, today)) })} />
+          <p className="px-3 py-3 text-small text-mute">On black days, someone in this crew is on another shoot.</p>
+        </div>
+        <Section title={formatDates(draft, long)}>
+          <div className="grid grid-cols-2 gap-3">{time("call", "Daily start")}{time("wrap", "Daily end")}</div>
+          {problem && <p role="alert" className="mt-4 text-small text-alert">{problem}</p>}
+          <ul className={`mt-4 ${list}`}>
+            {crew.map((user) => {
+              const other = busy.get(user.id);
+              return (
+                <li key={user.id}>
+                  <Person user={user} detail={other && `On ${other.name}, ${formatDates(other, { day: "numeric", month: "short" })}`}>
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-tiny font-medium ${other ? "border border-alert text-alert" : "bg-lime"}`}>{other ? "Busy" : "Free"}</span>
+                  </Person>
+                </li>
+              );
+            })}
+          </ul>
+          {lostKit.length > 0 && <p className="mt-3 text-small text-alert">Already out on these days, so it comes off this shoot: {lostKit.map((item) => item.name).join(", ")}.</p>}
+        </Section>
+      </div>
+      <FloatingAction>
+        {clashes.length > 0 && !same && !problem ? (
+          <Link href={`${back}/edit?${new URLSearchParams({ date: draft.date, call: draft.call, wrap: draft.wrap })}`} className={`${button()} w-full`}><Icon name="people" size={20} /> Change crew for these dates</Link>
+        ) : (
+          <button disabled={same || !!problem} onClick={move} className={`${button()} w-full disabled:bg-coal disabled:opacity-100 disabled:text-white/60`}><Icon name="reschedule" size={20} /> {same ? "Pick a new day" : left.extra ? "Add shoot day" : started ? "Move days left" : "Move shoot"}</button>
+        )}
+      </FloatingAction>
+    </>
+  );
+}

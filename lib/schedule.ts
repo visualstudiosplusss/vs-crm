@@ -65,17 +65,57 @@ export function statusOf(shoot: Shoot, today: Day): ShootStatus {
 export const isOpen = (shoot: Shoot, today: Day) =>
   ["live", "between", "upcoming"].includes(statusOf(shoot, today));
 
-export const runsOn = (shoot: Shoot, day: Day) => shoot.date <= day && day <= shoot.endDate;
+const lastWorked = (shoot: Shoot): Day | undefined => shoot.logs.at(-1)?.start.slice(0, 10);
 
+/** Planned or already worked at any point from `from` to `to`. */
+export const overlaps = (shoot: Shoot, from: Day, to: Day) =>
+  (shoot.date <= to && from <= shoot.endDate) ||
+  shoot.logs.some(({ start }) => from <= start.slice(0, 10) && start.slice(0, 10) <= to);
+
+export const runsOn = (shoot: Shoot, day: Day) => overlaps(shoot, day, day);
+
+/** How many days are planned from `date` to `endDate`. */
 export const dayCount = (shoot: Shoot) => minutesBetween(`${shoot.date}T00:00`, `${shoot.endDate}T00:00`) / 1440 + 1;
 
-export const daysOf = (shoot: Shoot): Day[] =>
-  Array.from({ length: dayCount(shoot) }, (_, i) => addDays(shoot.date, i));
+/** `draft` starting on another day, with the same length. Remembers where `shoot` was planned before. */
+export function moveTo(shoot: Shoot, date: Day, draft = shoot): Shoot {
+  const endDate = addDays(date, Math.max(1, dayCount(draft)) - 1);
+  return { ...draft, date, endDate, movedFrom: shoot.id && date !== shoot.date ? shoot.date : shoot.movedFrom };
+}
+
+/** The first day a shoot can move to: today, or the day after the last one worked. */
+export function earliestMove(shoot: Shoot, today: Day): Day {
+  const worked = lastWorked(shoot);
+  return worked && worked >= today ? addDays(worked, 1) : today;
+}
+
+/** The part of a shoot that can still move. When every day is worked, that is one extra day. */
+export function daysLeft(shoot: Shoot, today: Day): Shoot & { extra?: boolean } {
+  const worked = lastWorked(shoot);
+  if (!worked || worked < shoot.date) return shoot;
+  if (worked < shoot.endDate) return { ...shoot, date: addDays(worked, 1) };
+  const date = earliestMove(shoot, today);
+  return { ...shoot, date, endDate: date, extra: true };
+}
+
+/** Moves what is left of a shoot to start on `date`. Days already worked keep their times. */
+export function reschedule(shoot: Shoot, date: Day, today: Day): Shoot {
+  const { extra, ...left } = daysLeft(shoot, today);
+  const moved = moveTo(left, date);
+  return extra ? { ...moved, movedFrom: shoot.movedFrom } : moved;
+}
+
+/** Days worked before the current plan (the rest was rescheduled), then the planned days. */
+export const daysOf = (shoot: Shoot): Day[] => [
+  ...shoot.logs.map((log) => log.start.slice(0, 10)).filter((day) => day < shoot.date),
+  ...Array.from({ length: dayCount(shoot) }, (_, i) => addDays(shoot.date, i)),
+];
 
 /** "Day 2 of 4", or nothing for a one-day shoot. */
 export function dayLabel(shoot: Shoot, day: Day): string {
-  const index = daysOf(shoot).indexOf(day);
-  return index >= 0 && shoot.date !== shoot.endDate ? `Day ${index + 1} of ${dayCount(shoot)}` : "";
+  const days = daysOf(shoot);
+  const index = days.indexOf(day);
+  return index >= 0 && days.length > 1 ? `Day ${index + 1} of ${days.length}` : "";
 }
 
 export const logOn = (shoot: Shoot, day: Day) => shoot.logs.find((log) => log.start.startsWith(day));
@@ -97,7 +137,7 @@ export const isOn = (shoot: Shoot, userId: string) =>
 export function busyPeople(shoots: Shoot[], from: Day, to = from, exceptId?: string): Map<string, Shoot> {
   const busy = new Map<string, Shoot>();
   for (const shoot of shoots) {
-    if (shoot.date > to || shoot.endDate < from || shoot.id === exceptId) continue;
+    if (!overlaps(shoot, from, to) || shoot.id === exceptId) continue;
     for (const role of CREW_ROLES) {
       const id = shoot.crew[role];
       if (id) busy.set(id, shoot);
@@ -110,7 +150,7 @@ export function busyPeople(shoots: Shoot[], from: Day, to = from, exceptId?: str
 export function takenKit(shoots: Shoot[], from: Day, to = from, exceptId?: string): Map<string, Shoot> {
   const taken = new Map<string, Shoot>();
   for (const shoot of shoots) {
-    if (shoot.date > to || shoot.endDate < from || shoot.id === exceptId) continue;
+    if (!overlaps(shoot, from, to) || shoot.id === exceptId) continue;
     for (const id of shoot.kit) taken.set(id, shoot);
   }
   return taken;

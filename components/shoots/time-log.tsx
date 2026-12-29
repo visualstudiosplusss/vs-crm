@@ -13,7 +13,7 @@ export function TimeLog({ shoot }: { shoot: Shoot }) {
   const status = statusOf(shoot, today);
   const last = shoot.logs.at(-1);
   const live = status === "live";
-  const many = shoot.date !== shoot.endDate;
+  const many = daysOf(shoot).length > 1;
   const liveDay = live && last ? dayLabel(shoot, last.start.slice(0, 10)) : "";
   const heading = {
     live: liveDay ? `Shooting now, ${liveDay.toLowerCase()}` : "Shooting now",

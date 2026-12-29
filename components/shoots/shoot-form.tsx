@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { addDays, busyPeople, CREW_ROLES, dayCount, takenKit } from "@/lib/schedule";
+import { busyPeople, CREW_ROLES, dayCount, moveTo, takenKit } from "@/lib/schedule";
 import { newId, saveShoot, useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
 import { FloatingAction } from "../ui/floating-action";
@@ -13,11 +13,11 @@ import { button, field } from "../ui/styles";
 import { ProposalFiles } from "./proposal-files";
 import { CrewPicker } from "./crew-picker";
 
-/** Creates a shoot, or edits one when `shoot.id` is set. */
-export function ShootForm({ shoot }: { shoot: Shoot }) {
+/** Creates a shoot, or edits one when `shoot.id` is set. `start` fills the form with other values than the saved ones. */
+export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoot }) {
   const { users, shoots } = useApp();
   const router = useRouter();
-  const [draft, setDraft] = useState(shoot);
+  const [draft, setDraft] = useState(start);
   const [error, setError] = useState("");
 
   const busy = busyPeople(shoots, draft.date, draft.endDate, shoot.id);
@@ -36,9 +36,6 @@ export function ShootForm({ shoot }: { shoot: Shoot }) {
     setDraft((current) => ({ ...current, ...change }));
     setError("");
   };
-
-  // A new first day moves the last day with it, so the length stays the same.
-  const moveTo = (date: string) => ({ date, endDate: addDays(date, Math.max(1, dayCount(draft)) - 1) });
 
   function save(event: React.SubmitEvent) {
     event.preventDefault();
@@ -75,7 +72,7 @@ export function ShootForm({ shoot }: { shoot: Shoot }) {
         placeholder={placeholder}
         disabled={key === "date" && !!started}
         // Clearing a date or time gives "", which the schedule cannot use.
-        onChange={(e) => (type === "text" || e.target.value) && set(key === "date" ? moveTo(e.target.value) : { [key]: e.target.value })}
+        onChange={(e) => (type === "text" || e.target.value) && set(key === "date" ? moveTo(shoot, e.target.value, draft) : { [key]: e.target.value })}
         className={field}
       />
     </Labelled>
