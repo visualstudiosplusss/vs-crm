@@ -27,7 +27,7 @@ export function NewShootScreen() {
       <PageHeader title="New shoot" sub={code} />
       <ShootForm shoot={{
         id: "", code, name: "", client: "", location: "", date, endDate: date,
-        call: "09:00", wrap: "17:00", crew: {}, proposal: "", files: [], kit: [], logs: [],
+        call: "09:00", wrap: "17:00", crew: {}, proposal: "", files: [], kit: [], logs: [], stages: [], tasks: [],
       }} />
     </ManagersOnly>
   );

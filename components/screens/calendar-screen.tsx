@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { byDate, canManage, daysOf, formatDay, isDay, runsOn } from "@/lib/schedule";
 import { useApp } from "@/lib/store";
+import { openTasks } from "@/lib/tasks";
 import { DayKit } from "../calendar/day-kit";
 import { DayPeople } from "../calendar/day-people";
 import { MonthCard } from "../calendar/month-card";
+import { TaskRows } from "../project/task-rows";
 import { DayTimeline } from "../shoots/day-timeline";
 import { Empty } from "../ui/empty";
 import { FloatingAction } from "../ui/floating-action";
@@ -33,6 +35,8 @@ export function CalendarScreen() {
   const monthShoots = shoots.filter((s) => daysOf(s).some((d) => d.startsWith(day.slice(0, 7)))).length;
   const dayShoots = shoots.filter((s) => runsOn(s, day)).sort(byDate);
 
+  const due = openTasks(shoots, (task) => task.due === day);
+
   // The day lives in the URL, so a link to it can be shared and Back works.
   const go = (date: string, next: View = view) =>
     window.history.replaceState(null, "", `/calendar?date=${date}&view=${next}`);
@@ -53,6 +57,7 @@ export function CalendarScreen() {
           <div className="my-6"><Segmented label="Show" options={views} value={view} onChange={(next) => go(day, next)} /></div>
           <div key={`${day}${view}`} className="rise">
           {view === "shoots" && (dayShoots.length ? <DayTimeline date={day} shoots={dayShoots} users={users} now={now} /> : <Empty>No shoots on this day. Everyone and all kit is free.</Empty>)}
+          {view === "shoots" && due.length > 0 && <div className="mt-6"><h3 className="text-small text-mute">Due this day</h3><TaskRows tasks={due} /></div>}
           {view === "people" && <DayPeople users={users} shoots={shoots} day={day} />}
           {view === "kit" && <DayKit shoots={shoots} day={day} />}
           </div>

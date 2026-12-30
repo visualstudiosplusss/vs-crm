@@ -15,6 +15,7 @@ enum Role {
   creative
   camera
   helper
+  editor
 
   @@map("role")
 }
@@ -38,19 +39,35 @@ enum KitCategory {
   @@map("kit_category")
 }
 
+/// Titles an admin made up. The standard ones are the roles themselves.
+model Title {
+  id    String @id @default(uuid(7)) @db.Uuid
+  name  String
+  role  Role
+  users User[]
+
+  @@unique([id, role])
+  @@map("titles")
+}
+
 model User {
   id        String   @id @default(uuid(7)) @db.Uuid
   name      String
   /// Always lower case.
   email     String   @unique
   role      Role
+  titleId   String?  @map("title_id") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  /// Both columns, so a title always comes with the role it stands for.
+  title    Title?         @relation(fields: [titleId, role], references: [id, role], onDelete: Restrict)
   password Password?
   crew     ShootCrew[]
   files    ProposalFile[]
   history  History[]
+  tasks    Task[]
+  comments TaskComment[]
 
   @@map("users")
 }
@@ -101,12 +118,14 @@ model Shoot {
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  client   Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  location Location @relation(fields: [locationId], references: [id], onDelete: Restrict)
-  crew   ShootCrew[]
-  kit    ShootKit[]
-  logs   DayLog[]
-  files  ProposalFile[]
+  client   Client         @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  location Location       @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  crew     ShootCrew[]
+  kit      ShootKit[]
+  logs     DayLog[]
+  files    ProposalFile[]
+  stages   Stage[]
+  tasks    Task[]
 
   @@index([clientId])
   @@index([locationId])
@@ -190,8 +209,78 @@ enum Subject {
   shoot
   user
   kit
+  task
+  title
 
   @@map("subject")
+}
+
+/// A column on a project's board. One per project is marked done.
+model Stage {
+  id       String  @id @default(uuid(7)) @db.Uuid
+  shootId  String  @map("shoot_id") @db.Uuid
+  name     String
+  position Int
+  done     Boolean @default(false)
+
+  shoot Shoot  @relation(fields: [shootId], references: [id], onDelete: Cascade)
+  tasks Task[]
+
+  @@unique([id, shootId])
+  @@index([shootId, position])
+  @@map("stages")
+}
+
+enum Priority {
+  urgent
+  high
+  low
+
+  @@map("priority")
+}
+
+/// One piece of work on a project's board. `position` orders the whole board, all columns together.
+model Task {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  shootId    String    @map("shoot_id") @db.Uuid
+  title      String
+  stageId    String    @map("stage_id") @db.Uuid
+  position   Int
+  assigneeId String?   @map("assignee_id") @db.Uuid
+  startDate  DateTime? @map("start_date") @db.Date
+  dueDate    DateTime? @map("due_date") @db.Date
+  link       String?
+  details    String?
+  /// Empty means normal.
+  priority   Priority?
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  shoot    Shoot         @relation(fields: [shootId], references: [id], onDelete: Cascade)
+  /// Both columns, so a task can only be in a stage of its own project.
+  stage    Stage         @relation(fields: [stageId, shootId], references: [id, shootId], onDelete: NoAction)
+  assignee User?         @relation(fields: [assigneeId], references: [id], onDelete: Restrict)
+  comments TaskComment[]
+
+  @@index([shootId, position])
+  @@index([stageId])
+  @@index([assigneeId])
+  @@map("tasks")
+}
+
+model TaskComment {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  taskId    String   @map("task_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([taskId, createdAt])
+  @@index([authorId])
+  @@map("task_comments")
 }
 
 /// Who changed what. Only ever added to, and kept when the subject is deleted, so there is no link to it.

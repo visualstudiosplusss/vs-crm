@@ -17,6 +17,12 @@
   --color-orange: #ff9f0a;
   --color-blue: #1f66d6;
   --color-alert: #c42a0c;
+  /* Board columns: the stage colours, pale enough for cards to stand out. */
+  --color-mute-soft: #ebebea;
+  --color-lilac-soft: #f0e3fd;
+  --color-orange-soft: #ffe9cb;
+  --color-blue-soft: #d9e5fa;
+  --color-green-soft: #d5f3dc;
 
   /* Type: one family, six sizes. Size alone sets hierarchy, so weights stay at 400 and 500. */
   --font-sans: var(--font-grotesk), "Helvetica Neue", Arial, sans-serif;

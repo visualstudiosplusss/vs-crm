@@ -11,6 +11,9 @@ export function linksFor(user: User): NavLink[] {
     { href: "/calendar", label: "Calendar", icon: "calendar", phone: true },
     canManage(user) && { href: "/shoots/new", label: "New shoot", icon: "create", phone: true },
     { href: "/shoots", label: "Shoots", icon: "search", phone: true },
+    // On phones these open from Me, because the bar is full.
+    canManage(user) && { href: "/overview", label: "Overview", icon: "chart", phone: false },
+    canManage(user) && { href: "/team", label: "Team tasks", icon: "board", phone: false },
     // Admins already have five tabs, so on phones they reach it from Me.
     canEditInventory(user) && { href: "/kit", label: "Inventory", icon: "camera", phone: user.role === "camera" },
     user.role === "admin" && { href: "/people", label: "Accounts", icon: "people", phone: false },

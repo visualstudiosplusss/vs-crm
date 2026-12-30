@@ -1,5 +1,6 @@
 import { KIT } from "./kit.ts";
 import { addDays } from "./schedule.ts";
+import { withSteps } from "./tasks.ts";
 import type { Data, Shoot, Stamp, User } from "./types";
 
 const users: User[] = (
@@ -15,6 +16,8 @@ const users: User[] = (
     ["omar", "Omar Nazeer", "camera"],
     ["sahan", "Sahan Weera", "helper"],
     ["priya", "Priya Nair", "helper"],
+    ["eva", "Eva Mendis", "editor"],
+    ["ravi", "Ravi Kumar", "editor"],
   ] as const
 ).map(([id, name, role]) => ({ id, name, role, email: `${id}@example.com` }));
 
@@ -63,7 +66,13 @@ export function seed(now: Stamp): Data {
       logs: live
         ? [{ start: `${date}T09:10`, end: `${date}T16:25` }, { start: `${today}T${pad(liveCall)}:00` }]
         : started ? [{ start: `${date}T${started}`, end: `${date}T${ended}` }] : [],
+      stages: [],
+      tasks: [],
     };
   });
-  return { users, shoots, kit: KIT };
+  // One project in the middle of its edit.
+  const at = shoots.findIndex((shoot) => shoot.name === "Sunset campaign");
+  const edit = withSteps(shoots[at]);
+  shoots[at] = { ...edit, tasks: edit.tasks.map((task, i) => ({ ...task, assignee: i % 3 === 0 ? "kasun" : "eva", stage: edit.stages[[3, 2, 1][i] ?? 0].id })) };
+  return { users, shoots, kit: KIT, titles: [] };
 }

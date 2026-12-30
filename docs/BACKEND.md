@@ -26,6 +26,10 @@ Postgres on Neon (pooled)        tables, constraints, history
 | `clients`, `locations` | Name | Unique, ignoring capitals. Shoots point to them, so each is stored once |
 | `shoots` | Code, name, first and last day, call and wrap times, proposal text, archived time | Code is unique. Last day is not before the first |
 | `shoot_crew` | Which person has which job on a shoot | One person per job per shoot |
+| `titles` | Titles an admin added, and the standard title each one works like | Name is unique, ignoring capitals |
+| `stages` | The columns of a project's board, in order | One per project is marked done. Name is unique in its project |
+| `tasks` | Title, stage, person, start, deadline, priority, link, description, place on the board | Only in a stage of its own project. Deadline is not before the start |
+| `task_comments` | Who said what about a task, and when | Go when the task goes |
 | `kit_items` | Name, type, removed time | Name is unique, ignoring capitals |
 | `shoot_kit` | Which kit is on which shoot | Each item once per shoot |
 | `day_logs` | Start and end time of each day worked | One per shoot per day. End is not before start |
@@ -59,6 +63,7 @@ Every change writes its history row in the same transaction, so there is never a
 - Indexes on what is searched: shoot dates, crew by person, kit by item, history by shoot and time.
 - Finished and archived shoots can be loaded in pages when there are thousands. Not needed at the start.
 - Tests never touch Neon.
+- `next dev` uses the Neon branch in `.env.development.local` when that file exists, a copy that is safe to change. Without it, it uses the live database in `.env.local`.
 
 ## Limits, so serverless can't run away
 

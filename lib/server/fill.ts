@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "../generated/prisma/client.ts";
 import type { CrewRole, Data } from "../types.ts";
-import { fromDay, fromStamp, fromTime } from "./data.ts";
+import { fromDay, fromStamp, fromTime, stageRow, taskRow } from "./data.ts";
 
 /** Puts sample data into empty tables. `known` keeps the ids of the same people, kit and shoots from an earlier fill. */
-export async function fillDatabase(db: PrismaClient, { users, kit, shoots }: Data, known?: Data) {
+export async function fillDatabase(db: PrismaClient, { users, kit, shoots }: Omit<Data, "titles">, known?: Data) {
   const ids = new Map<string, string>();
   for (const user of users) ids.set(user.id, known?.users.find((u) => u.name === user.name)?.id ?? randomUUID());
   for (const item of kit) ids.set(item.id, known?.kit.find((k) => k.name === item.name)?.id ?? randomUUID());
@@ -16,7 +16,7 @@ export async function fillDatabase(db: PrismaClient, { users, kit, shoots }: Dat
   const locations = named(shoots.map((s) => s.location));
 
   await db.$transaction([
-    db.user.createMany({ data: users.map((user) => ({ ...user, id: id(user.id) })) }),
+    db.user.createMany({ data: users.map(({ name, email, role, ...user }) => ({ name, email, role, id: id(user.id) })) }),
     db.kitItem.createMany({ data: kit.map((item) => ({ id: id(item.id), name: item.name, category: item.category })) }),
     db.client.createMany({ data: rows(clients) }),
     db.location.createMany({ data: rows(locations) }),
@@ -31,5 +31,7 @@ export async function fillDatabase(db: PrismaClient, { users, kit, shoots }: Dat
     db.dayLog.createMany({
       data: shoots.flatMap((s) => s.logs.map(({ start, end }) => ({ shootId: id(s.id), day: fromDay(start.slice(0, 10)), startedAt: fromStamp(start), endedAt: end ? fromStamp(end) : null }))),
     }),
+    db.stage.createMany({ data: shoots.flatMap((s) => s.stages.map((stage, i) => stageRow(id(s.id), stage, i))) }),
+    db.task.createMany({ data: shoots.flatMap((s) => s.tasks.map((task, i) => taskRow(id(s.id), { ...task, assignee: task.assignee && id(task.assignee) }, i))) }),
   ]);
 }

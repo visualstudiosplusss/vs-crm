@@ -2,8 +2,9 @@ import {
   busyPeople, canEditInventory, canLogTime, canManage, canPickKit, canWriteProposal, CREW_ROLES, dayCount, daysLeft,
   earliestMove, formatDay, logOn, nextDay, reschedule, statusOf, takenKit, TITLES, unarchive, withoutKit,
 } from "./schedule.ts";
-import type { Change } from "./server/input.ts";
-import type { Data, Day, ProposalFile, Shoot, Stamp, User } from "./types.ts";
+import type { Change, TaskInput } from "./server/input.ts";
+import { canComment, canMoveTask, placeBefore, withStages, withSteps } from "./tasks.ts";
+import type { Data, Day, ProposalFile, Role, Shoot, Stage, Stamp, Task, User } from "./types.ts";
 
 /** A change that is not allowed. The message is for the person who tried it. */
 export class Refused extends Error {}
@@ -80,10 +81,39 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
     return file;
   };
 
+  const taskOf = (shoot: Shoot, taskId: string) => {
+    const task = shoot.tasks.find((t) => t.id === taskId);
+    must(task, "This task no longer exists.");
+    return task;
+  };
+  const putTask = (shoot: Shoot, task: Task) => put({ ...shoot, tasks: shoot.tasks.map((t) => (t.id === task.id ? task : t)) });
+  const fill = (task: Task, fields: TaskInput): Task => {
+    // Null clears a field.
+    const next = Object.fromEntries(Object.entries({ ...task, ...fields }).filter(([, value]) => value !== null && value !== undefined)) as Task;
+    must(!next.start || !next.due || next.due >= next.start, "The deadline must be on or after the start day.");
+    must(!fields.assignee || data.users.some((u) => u.id === fields.assignee), "This person no longer has an account.");
+    return next;
+  };
+  const checkName = (shoot: Shoot, name: string, except?: Stage) =>
+    must(!shoot.stages.some((s) => s !== except && s.name.toLowerCase() === name.toLowerCase()), `This project already has a stage called ${name}.`);
+  const stageOf = (shoot: Shoot, stageId: string) => {
+    const stage = shoot.stages.find((s) => s.id === stageId);
+    must(stage, "This stage no longer exists.");
+    return stage;
+  };
+  /** The title someone gets, if it is not one of the standard ones. */
+  const titleFor = (role: Role, titleId?: string) => {
+    if (!titleId) return undefined;
+    const title = data.titles.find((t) => t.id === titleId);
+    must(title && title.role === role, "This title no longer exists. Choose another.");
+    return title;
+  };
+  const say = (task: Task, text: string): Task => ({ ...task, comments: [...task.comments, { id, by: me.id, at: now, text }] });
+
   switch (change.do) {
     case "createShoot": {
       must(canManage(me), NOT_YOURS);
-      return put(checkPlan({ ...change.shoot, id, files: change.shoot.files.map(upload), kit: [], logs: [] }));
+      return put(checkPlan({ ...change.shoot, id, files: change.shoot.files.map(upload), kit: [], logs: [], stages: [], tasks: [] }));
     }
     case "editShoot": {
       const shoot = open(change.id, canManage);
@@ -157,7 +187,9 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       const shoot = open(change.id, canLogTime);
       const last = shoot.logs.at(-1);
       must(last && !last.end, `${shoot.name} is not running.`);
-      return put({ ...shoot, logs: [...shoot.logs.slice(0, -1), { ...last, end: now > last.start ? now : last.start }] });
+      const next: Shoot = { ...shoot, logs: [...shoot.logs.slice(0, -1), { ...last, end: now > last.start ? now : last.start }] };
+      // The work after the shoot starts here. Only the server has an id to give, so the browser waits for its answer.
+      return put(id && !shoot.tasks.length && statusOf(next, today) === "done" ? withSteps(next) : next);
     }
     case "undoDay": {
       const shoot = open(change.id, canLogTime);
@@ -166,16 +198,92 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       return put({ ...shoot, logs: [...shoot.logs.slice(0, -1), ...(last.end ? [{ start: last.start }] : [])] });
     }
 
+    case "addTask": {
+      const shoot = withStages(open(change.id, canManage));
+      must(shoot.tasks.length < 200, "A project can have up to 200 tasks.");
+      return put({ ...shoot, tasks: [...shoot.tasks, fill({ id, title: change.task.title, stage: change.stage ? stageOf(shoot, change.stage).id : shoot.stages[0].id, comments: [] }, change.task)] });
+    }
+    case "addSteps": {
+      const shoot = open(change.id, canManage);
+      must(!shoot.tasks.length, `${shoot.name} already has tasks.`);
+      return put(withSteps(shoot));
+    }
+    case "editTask": {
+      // Whoever does the work can say where to watch it. The rest is planning.
+      const linkOnly = Object.keys(change.fields).every((key) => key === "link");
+      const shoot = open(change.id, (user, s) => canManage(user) || (linkOnly && s.tasks.some((t) => t.id === change.task && t.assignee === user.id)));
+      return putTask(shoot, fill(taskOf(shoot, change.task), change.fields));
+    }
+    case "moveTask": {
+      const shoot = open(change.id, () => true);
+      const task = taskOf(shoot, change.task);
+      must(canMoveTask(me, shoot, task), "Only the person assigned to this task or a project manager can move it.");
+      const next = { ...task, stage: stageOf(shoot, change.stage).id };
+      return put({ ...shoot, tasks: placeBefore(shoot.tasks, next, change.before) });
+    }
+    case "commentTask": {
+      const shoot = open(change.id, canComment);
+      return putTask(shoot, say(taskOf(shoot, change.task), change.text));
+    }
+    case "deleteTask": {
+      const shoot = open(change.id, canManage);
+      const task = taskOf(shoot, change.task);
+      return put({ ...shoot, tasks: shoot.tasks.filter((t) => t !== task) });
+    }
+
+    case "addStage": {
+      const shoot = withStages(open(change.id, canManage));
+      must(shoot.stages.length < 12, "A project can have up to 12 stages.");
+      checkName(shoot, change.name);
+      // Before the finished ones, because that is where work still happens.
+      return put({ ...shoot, stages: placeBefore(shoot.stages, { id, name: change.name }, shoot.stages.find((s) => s.done)?.id) });
+    }
+    case "renameStage": {
+      const shoot = open(change.id, canManage);
+      const stage = stageOf(shoot, change.stage);
+      checkName(shoot, change.name, stage);
+      return put({ ...shoot, stages: shoot.stages.map((s) => (s === stage ? { ...s, name: change.name } : s)) });
+    }
+    case "moveStage": {
+      const shoot = open(change.id, canManage);
+      const stage = stageOf(shoot, change.stage);
+      must(!stage.done, `${stage.name} is always the last stage.`);
+      return put({ ...shoot, stages: placeBefore(shoot.stages, stage, stageOf(shoot, change.before).id) });
+    }
+    case "deleteStage": {
+      const shoot = open(change.id, canManage);
+      const stage = stageOf(shoot, change.stage);
+      must(!stage.done, `${stage.name} stays, because it is how the app knows a task is finished. You can rename it.`);
+      must(shoot.stages.length > 2, "A project needs at least one stage before the last one.");
+      must(!shoot.tasks.some((t) => t.stage === stage.id), `Move the tasks out of ${stage.name} first.`);
+      return put({ ...shoot, stages: shoot.stages.filter((s) => s !== stage) });
+    }
+
+    case "addTitle": {
+      must(me.role === "admin", NOT_YOURS);
+      must(![...Object.values(TITLES), ...data.titles.map((t) => t.name)].some((name) => name.toLowerCase() === change.name.toLowerCase()), `${change.name} already exists.`);
+      return { ...data, titles: [...data.titles, { id, name: change.name, role: change.role }] };
+    }
+    case "removeTitle": {
+      must(me.role === "admin", NOT_YOURS);
+      const title = data.titles.find((t) => t.id === change.id);
+      must(title, "This title no longer exists.");
+      const holder = data.users.find((u) => u.title?.id === title.id);
+      must(!holder, `${holder?.name} is still a ${title.name}. Give them another title first.`);
+      return { ...data, titles: data.titles.filter((t) => t !== title) };
+    }
+
     case "addUser": {
       must(me.role === "admin", NOT_YOURS);
       must(!data.users.some((u) => u.email === change.email), `${change.email} already has an account.`);
-      return { ...data, users: [...data.users, { id, name: change.name, email: change.email, role: change.role }] };
+      return { ...data, users: [...data.users, { id, name: change.name, email: change.email, role: change.role, title: titleFor(change.role, change.title) }] };
     }
     case "setRole": {
       must(me.role === "admin", NOT_YOURS);
       must(change.id !== me.id, "Another admin has to change your title.");
       must(data.users.some((u) => u.id === change.id), "This account no longer exists.");
-      return { ...data, users: data.users.map((u) => (u.id === change.id ? { ...u, role: change.role } : u)) };
+      const title = titleFor(change.role, change.title);
+      return { ...data, users: data.users.map((u) => (u.id === change.id ? { ...u, role: change.role, title } : u)) };
     }
 
     case "setPassword": {

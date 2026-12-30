@@ -2,14 +2,13 @@
 
 import { useState } from "react";
 import { newPassword } from "@/lib/new-password";
-import { TITLES } from "@/lib/schedule";
 import { save, useApp } from "@/lib/store";
 import { Labelled } from "../ui/labelled";
 import { button, field } from "../ui/styles";
-import { ROLES, TitleOptions } from "./title-select";
+import { readTitle, TitleOptions } from "./title-select";
 
 export function AddPersonForm() {
-  const { users } = useApp();
+  const { users, titles } = useApp();
   const [message, setMessage] = useState({ text: "", bad: false });
 
   async function add(event: React.SubmitEvent<HTMLFormElement>) {
@@ -19,12 +18,12 @@ export function AddPersonForm() {
     const name = String(values.get("name")).trim();
     const email = String(values.get("email")).trim().toLowerCase();
     const password = String(values.get("password"));
-    const role = ROLES.find((r) => r === values.get("role"));
-    if (!name || !role) return setMessage({ text: "Fill in the name and title.", bad: true });
+    const title = readTitle(String(values.get("role")), titles);
+    if (!name || !title) return setMessage({ text: "Fill in the name and title.", bad: true });
     if (users.some((u) => u.email.toLowerCase() === email)) return setMessage({ text: `${email} already has an account.`, bad: true });
-    const { error } = await save({ do: "addUser", name, email, role, password });
+    const { error } = await save({ do: "addUser", name, email, ...title, password });
     if (error) return setMessage({ text: error, bad: true });
-    setMessage({ text: `${name} added as ${TITLES[role].toLowerCase()}. Give them this password: ${password}`, bad: false });
+    setMessage({ text: `${name} added. Give them this password: ${password}`, bad: false });
     form.reset();
   }
 
@@ -35,7 +34,7 @@ export function AddPersonForm() {
       <Labelled label="Title">
         <select name="role" required defaultValue="" className={field}>
           <option value="" disabled>Choose a title</option>
-          <TitleOptions />
+          <TitleOptions titles={titles} />
         </select>
       </Labelled>
       <Labelled label="Password to give them">

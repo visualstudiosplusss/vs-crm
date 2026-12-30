@@ -1,6 +1,6 @@
 "use client";
 
-import { byDate, canManage, isOn, isOpen, TITLES } from "@/lib/schedule";
+import { byDate, canManage, isOn, isOpen, titleOf } from "@/lib/schedule";
 import { signOut } from "@/lib/session";
 import { useApp } from "@/lib/store";
 import { ShootRows } from "../shoots/shoot-rows";
@@ -18,12 +18,14 @@ export function MeScreen() {
 
   return (
     <>
-      <PageHeader title={me.name.split(" ")[0]} sub={TITLES[me.role]}><p className="mt-4 lg:mt-0">{me.name}, {me.email}</p></PageHeader>
+      <PageHeader title={me.name.split(" ")[0]} sub={titleOf(me)}><p className="mt-4 lg:mt-0">{me.name}, {me.email}</p></PageHeader>
       <div className={modules}>
         {me.role === "admin" && <BlockLink href="/people" tone="bg-lilac">Accounts and titles</BlockLink>}
         {me.role === "admin" && <BlockLink href="/kit">Kit inventory</BlockLink>}
+        {canManage(me) && <BlockLink href="/overview" tone="bg-lime">Overview</BlockLink>}
+        {canManage(me) && <BlockLink href="/team">Team tasks</BlockLink>}
         {canManage(me) && <BlockLink href="/calendar?view=people">Who is free</BlockLink>}
-        {!canManage(me) && <Section title="Your shoots">{next.length ? <ShootRows shoots={next} /> : <Empty>Nothing assigned yet.</Empty>}</Section>}
+        {!canManage(me) && me.role !== "editor" && <Section title="Your shoots">{next.length ? <ShootRows shoots={next} /> : <Empty>Nothing assigned yet.</Empty>}</Section>}
         {past.length > 0 && <Section title="Past shoots"><ShootRows shoots={past} /></Section>}
         <Section title="Account">
           <form action={signOut}><button className={button()}>Sign out</button></form>

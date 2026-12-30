@@ -19,7 +19,7 @@ let data: Data;
 before(async () => { pg = await startTestDb(); });
 after(() => pg?.stop());
 beforeEach(async () => {
-  await pg.sql("truncate users, clients, locations, shoots, kit_items, history, rate_limits cascade");
+  await pg.sql("truncate users, clients, locations, shoots, kit_items, titles, history, rate_limits cascade");
   await fillDatabase(pg.db, seed(now));
   await refresh();
 });
@@ -90,7 +90,7 @@ test("only admins see everyone's email", async () => {
 // --- Who may do what ---
 
 test("every action allows only the right people", async () => {
-  const everyone: [string, Role][] = [["Nadia", "admin"], ["Ruwan", "manager"], ["Dilan", "creative"], ["Leah", "camera"], ["Sahan", "helper"]];
+  const everyone: [string, Role][] = [["Nadia", "admin"], ["Ruwan", "manager"], ["Dilan", "creative"], ["Leah", "camera"], ["Sahan", "helper"], ["Eva", "editor"]];
   // Showroom reveal has Dilan, Leah and Sahan. Mina, Omar and Priya hold the same titles but are not on it.
   const outsiders = ["Mina", "Omar", "Priya"];
   const id = shoot("Showroom reveal").id;
@@ -105,6 +105,7 @@ test("every action allows only the right people", async () => {
     [{ do: "addUser", name: "New", email: "new@example.com", role: "helper", password: "long enough 1" }, ["Nadia"]],
     [{ do: "setPassword", id: user("Priya"), password: "long enough 1" }, ["Nadia"]],
     [{ do: "setRole", id: user("Priya"), role: "camera" }, ["Nadia"]],
+    [{ do: "addTitle", name: "Photographer", role: "camera" }, ["Nadia"]],
     [{ do: "addKit", name: "Gimbal", category: "Support" }, ["Nadia", "Leah", "Omar"]],
     [{ do: "removeKit", id: kit("Slider") }, ["Nadia", "Leah", "Omar"]],
   ];
@@ -116,7 +117,7 @@ test("every action allows only the right people", async () => {
       const work = makeChange(pg.db, user(first), change, at);
       if (!allowed.includes(first)) { await refused(work); continue; }
       await work;
-      await pg.sql("truncate users, clients, locations, shoots, kit_items, history cascade");
+      await pg.sql("truncate users, clients, locations, shoots, kit_items, titles, history cascade");
       const ids = data;
       await fillDatabase(pg.db, start, ids);
     }

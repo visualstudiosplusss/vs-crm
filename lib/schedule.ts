@@ -8,15 +8,18 @@ export const TITLES: Record<Role, string> = {
   creative: "Creative",
   camera: "Camera",
   helper: "Helper",
+  editor: "Editor",
 };
+
+export const titleOf = (user: User) => user.title?.name ?? TITLES[user.role];
 
 export const MAX_PDF_MB = 25;
 
 // --- Dates ---
 
 /** The studio's time now. The same on every server and phone, wherever they are. */
-export const localNow = (): Stamp =>
-  new Date().toLocaleString("sv-SE", { timeZone: "Asia/Colombo" }).slice(0, 16).replace(" ", "T");
+export const localNow = (moment = new Date()): Stamp =>
+  moment.toLocaleString("sv-SE", { timeZone: "Asia/Colombo" }).slice(0, 16).replace(" ", "T");
 
 const utc = (day: Day) => new Date(`${day}T00:00Z`);
 
@@ -220,6 +223,9 @@ export const canPickKit = (user: User, shoot: Shoot) =>
 export const canEditInventory = (user: User) => user.role === "admin" || user.role === "camera";
 export const canLogTime = (user: User, shoot: Shoot) =>
   !shoot.archived && (user.role === "admin" || isOn(shoot, user.id));
+
+/** Editors first, because most tasks are theirs. */
+export const byWork = (a: User, b: User) => Number(b.role === "editor") - Number(a.role === "editor") || a.name.localeCompare(b.name);
 
 export const crewOf = (shoot: Shoot, users: User[]) =>
   CREW_ROLES.flatMap((role) => users.find((user) => user.id === shoot.crew[role]) ?? []);

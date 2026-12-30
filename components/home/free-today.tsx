@@ -1,4 +1,4 @@
-import { busyPeople, CREW_ROLES, TITLES } from "@/lib/schedule";
+import { busyPeople, CREW_ROLES, titleOf } from "@/lib/schedule";
 import type { Data, Day } from "@/lib/types";
 import { IconButton } from "../ui/icon-button";
 import { Person } from "../ui/person";
@@ -16,7 +16,7 @@ export function FreeToday({ users, shoots, today }: Pick<Data, "users" | "shoots
       <p className="mt-4 mb-4 text-display">{free.length}<span className="opacity-45">/{crew.length}</span></p>
       <ul>
         {free.map((user) => (
-          <li key={user.id} className="-my-1"><Person user={user}><span className="text-small">{TITLES[user.role]}</span></Person></li>
+          <li key={user.id} className="-my-1"><Person user={user}><span className="text-small">{titleOf(user)}</span></Person></li>
         ))}
       </ul>
     </section>

@@ -2,6 +2,7 @@
 
 import { canManage, statusOf } from "@/lib/schedule";
 import { tap, useApp } from "@/lib/store";
+import { ProjectSection } from "../project/project-section";
 import { ArchivedNotice } from "../shoots/archived-notice";
 import { CrewSection } from "../shoots/crew-section";
 import { FolderCard } from "../shoots/folder-card";
@@ -40,6 +41,7 @@ export function ShootScreen({ id }: { id: string }) {
               <KitSection shoot={shoot} me={me} />
               <LocationSection location={shoot.location} />
             </div>
+            <ProjectSection shoot={shoot} />
           </div>
         </>
       )}
