@@ -100,4 +100,4 @@ Over the limit, the person sees "Too many changes, try again in a minute", and n
 4. Functions run in Singapore (`vercel.json`), next to the database.
 5. After a change to the tables, run `npm run db:migrate` before the new version goes live.
 6. Remove the sample accounts, or give them new passwords.
-7. Pushing does not deploy for now. When you are ready, remove the `git` line from `vercel.json` and push.
+7. Every push to `master` goes live, so run the tests first.
