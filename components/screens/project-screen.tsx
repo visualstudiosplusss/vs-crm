@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { canShoot, hasProposal, STEP_NAMES, stepNeeds, yourTurn } from "@/lib/projects";
-import { byDate, canManage } from "@/lib/schedule";
+import { byDate, can } from "@/lib/schedule";
 import { save, setNotice, tap, useApp } from "@/lib/store";
 import type { Project, Stage } from "@/lib/types";
 import { Board } from "../project/board";
@@ -53,20 +53,20 @@ export function ProjectScreen({ id }: { id: string }) {
     <WithProject id={id}>
       {(project) => {
         const open = project.tasks.find((task) => task.id === params.get("task"));
-        const plans = canManage(me) && !project.archived;
+        const plans = !project.archived && can(me, "tasks"), edits = !project.archived && can(me, "projects");
         const pinned = !!me.pins?.includes(id);
         const archive = async () => { if (confirm(`Archive ${project.name}? Its shoots are archived too, which frees their crew and kit.`)) setNotice((await save({ do: "archiveProject", id })).error ?? ""); };
         return (
           <>
             <TopBar back="/projects" backLabel="projects">
               {plans && project.stages.length > 0 && <button onClick={() => setAdding(true)} className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-small font-medium text-white sm:hidden"><Icon name="plus" size={16} /> Add task</button>}
-              {!project.archived && <span className={plans ? "max-sm:hidden" : ""}><IconButton look="glass" icon="tack" active={pinned} label={pinned ? "Unpin project" : "Pin project"} onClick={() => tap({ do: "pinProject", id, on: !pinned })} /></span>}
-              {plans && <Menu items={[
+              {!project.archived && <span className={plans || edits ? "max-sm:hidden" : ""}><IconButton look="glass" icon="tack" active={pinned} label={pinned ? "Unpin project" : "Pin project"} onClick={() => tap({ do: "pinProject", id, on: !pinned })} /></span>}
+              {(plans || edits) && <Menu items={[
                 { label: pinned ? "Unpin project" : "Pin project", icon: "tack", onClick: () => tap({ do: "pinProject", id, on: !pinned }) },
-                { label: "Edit project", icon: "edit", href: `${page}/edit` },
-                ...(project.stages.length ? [{ label: "Add a stage", icon: "plus" as const, onClick: () => { if (view !== "board") go("board"); setStage({}); } }] : []),
-                { label: "See the numbers", icon: "chart", href: `/overview?project=${id}` },
-                { label: "Archive project", icon: "archive", onClick: archive },
+                ...(edits ? [{ label: "Edit project", icon: "edit" as const, href: `${page}/edit` }] : []),
+                ...(plans && project.stages.length ? [{ label: "Add a stage", icon: "plus" as const, onClick: () => { if (view !== "board") go("board"); setStage({}); } }] : []),
+                ...(can(me, "see") ? [{ label: "See the numbers", icon: "chart" as const, href: `/overview?project=${id}` }] : []),
+                ...(edits ? [{ label: "Archive project", icon: "archive" as const, onClick: archive }] : []),
               ]} />}
             </TopBar>
             <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-2 pt-1 md:px-0">
@@ -114,7 +114,7 @@ function NextUp({ project }: { project: Project }) {
 
 function Overview({ project }: { project: Project }) {
   const { me, shoots, archive } = useApp();
-  const plans = canManage(me) && !project.archived;
+  const edits = can(me, "projects") && !project.archived, books = can(me, "shoots") && canShoot(project);
   const own = (project.archived ? archive : shoots).filter((shoot) => shoot.project === project.id).sort(byDate);
   const asksClient = project.steps.includes("proposal") || project.steps.includes("approval");
   return (
@@ -127,9 +127,9 @@ function Overview({ project }: { project: Project }) {
           {(asksClient || hasProposal(project)) && <Proposal project={project} />}
         </div>
         <div className="grid min-w-0 gap-4">
-      {(project.scope || plans) && <Section title="Brief">{project.scope ? <p className="break-words whitespace-pre-line">{project.scope}</p> : <Link href={`/projects/${project.id}/edit`} className="flex min-h-10 items-center gap-2 text-small text-mute hover:text-ink"><Icon name="plus" size={16} /> Write what the client asked for</Link>}</Section>}
+      {(project.scope || edits) && <Section title="Brief">{project.scope ? <p className="break-words whitespace-pre-line">{project.scope}</p> : <Link href={`/projects/${project.id}/edit`} className="flex min-h-10 items-center gap-2 text-small text-mute hover:text-ink"><Icon name="plus" size={16} /> Write what the client asked for</Link>}</Section>}
       {project.steps.includes("shooting") && (
-        <Section title="Shoots" aside={plans && canShoot(project) && <Link href={`/shoots/new?project=${project.id}`} className={chip}>Book dates</Link>}>
+        <Section title="Shoots" aside={books && <Link href={`/shoots/new?project=${project.id}`} className={chip}>Book dates</Link>}>
           {own.length ? <ShootRows shoots={own} /> : <Empty>{canShoot(project) ? "Nothing planned yet. A project can have as many shoots as it needs, on any days." : "Shoots are planned after the client approves."}</Empty>}
         </Section>
       )}
@@ -150,7 +150,7 @@ function Archived({ project }: { project: Project }) {
   return (
     <Section title="Archived" className="mb-4">
       <p className="text-mute">Hidden from every list. Restoring brings all of its shoots back, without people or kit that are on another shoot by then.</p>
-      {canManage(me) && (
+      {can(me, "projects") && (
         <div className="mt-4 flex flex-wrap gap-2">
           <button onClick={() => run("restoreProject")} className={button()}><Icon name="undo" size={20} /> Restore</button>
           <button onClick={() => { if (confirm(`Delete ${project.name} for good? Its proposal, PDFs, shoots, recorded times and tasks go too. This cannot be undone.`)) run("deleteProject"); }} className={`${button("line")} text-red`}><Icon name="trash" size={20} /> Delete</button>

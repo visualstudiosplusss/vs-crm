@@ -1,11 +1,11 @@
 import {
-  busyPeople, canEditInventory, canLinkShoot, canLogTime, canManage, canPickKit, CREW_ROLES, WORK_ROLES, dayCount, daysLeft,
+  busyPeople, canEditInventory, canLinkShoot, canLogTime, can, canPickKit, CREW_ROLES, WORK_ROLES, dayCount, daysLeft,
   earliestMove, formatDay, logOn, nextDay, reschedule, statusOf, takenKit, TITLES, unarchive, withoutKit, withoutUser,
 } from "./schedule.ts";
 import { canFinishStep, columnsOf, canShoot, canWriteProposal, EDITS, inOrder, nextStep, stepBefore, stepNeeds } from "./projects.ts";
 import type { Change, TaskInput } from "./server/input.ts";
 import { canComment, canMoveTask, canMoveTo, newStages, placeBefore } from "./tasks.ts";
-import type { Data, Day, Project, ProposalFile, Role, Shoot, Stage, Stamp, Task, User, WorkRole } from "./types.ts";
+import type { Data, Day, Project, ProposalFile, Role, Rule, Shoot, Stage, Stamp, Task, User, WorkRole } from "./types.ts";
 
 /** A change that is not allowed. The message is for the person who tried it. */
 export class Refused extends Error {}
@@ -25,7 +25,8 @@ type Context = {
   uploads?: ProposalFile[];
 };
 
-const NOT_YOURS = "Your title does not allow this.";
+const NOT_YOURS = "Your role does not allow this.";
+const may = (rule: Rule) => (user: User) => can(user, rule);
 const longDay = (day: Day) => formatDay(day, { weekday: "long", day: "numeric", month: "long" });
 
 /** Every rule for changing data, in one place. The server decides with it, and the browser uses it to show a change at once. */
@@ -133,25 +134,28 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
   const titleFor = (role: Role, titleId?: string) => {
     if (!titleId) return undefined;
     const title = data.titles.find((t) => t.id === titleId);
-    must(title && title.role === role, "This title no longer exists. Choose another.");
+    must(title && title.role === role, "This role no longer exists. Choose another.");
     return title;
   };
   const say = (task: Task, text: string): Task => ({ ...task, comments: [...task.comments, { id, by: me.id, at: now, text }] });
 
+  const checkTitle = (name: string, except?: string) =>
+    must(![...Object.values(TITLES), ...data.titles.filter((t) => t.id !== except).map((t) => t.name)].some((other) => other.toLowerCase() === name.toLowerCase()), `${name} already exists.`);
+
   switch (change.do) {
     case "addSpace": {
-      must(canManage(me), NOT_YOURS);
+      must(can(me, "projects"), NOT_YOURS);
       checkSpace(change.name);
       return { ...data, spaces: [...data.spaces, { id, name: change.name }] };
     }
     case "renameSpace": {
-      must(canManage(me), NOT_YOURS);
+      must(can(me, "projects"), NOT_YOURS);
       must(data.spaces.some((s) => s.id === change.id), "This space no longer exists.");
       checkSpace(change.name, change.id);
       return { ...data, spaces: data.spaces.map((s) => (s.id === change.id ? { ...s, name: change.name } : s)) };
     }
     case "deleteSpace": {
-      must(canManage(me), NOT_YOURS);
+      must(can(me, "projects"), NOT_YOURS);
       const space = data.spaces.find((s) => s.id === change.id);
       must(space, "This space no longer exists.");
       must(!data.projects.some((p) => p.space === space.id), `Move the projects out of ${space.name} first, archived ones too.`);
@@ -166,7 +170,7 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       return { ...data, users: data.users.map((user) => (user.id === me.id ? { ...user, pins: change.on ? [...others, project.id] : others } : user)) };
     }
     case "createProject": {
-      must(canManage(me), NOT_YOURS);
+      must(can(me, "projects"), NOT_YOURS);
       const { creative, ...fields } = change.project;
       const steps = inOrder(fields.steps);
       const stages = newStages(steps.includes("editing") ? EDITS.filter((name) => change.edits.includes(name)) : []);
@@ -176,7 +180,7 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       }));
     }
     case "editProject": {
-      const project = openProject(change.id, canManage);
+      const project = openProject(change.id, may("projects"));
       const next = { ...project, ...change.project, creative: (change.project.creative === undefined ? project.creative : change.project.creative) ?? undefined };
       next.steps = inOrder(next.steps);
       must(next.steps.includes("shooting") || !data.shoots.some((s) => s.project === project.id), "Shooting stays ticked, because this project has shoots.");
@@ -193,33 +197,33 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       must(!needs, needs);
       const step = nextStep(project), { editor } = change;
       if (!editor) return putProject({ ...project, step });
-      must(canManage(me) && step === "editing", NOT_YOURS);
+      must(can(me, "tasks") && step === "editing", NOT_YOURS);
       must(hasAccount(data, editor), "This person no longer has an account.");
       return putProject({ ...project, step, tasks: project.tasks.map((task) => (task.assignee ? task : { ...task, assignee: editor })) });
     }
     case "stepBack": {
-      const project = openProject(change.id, canManage);
+      const project = openProject(change.id, may("projects"));
       must(project.step === change.step, "Someone just moved this project on. See where it is now.");
       const before = stepBefore(project);
       must(before, `${project.name} is at its first step.`);
       return putProject({ ...project, step: before });
     }
     case "reviewProposal": {
-      const project = openProject(change.id, canManage);
+      const project = openProject(change.id, may("projects"));
       must(project.step === "approval", "This project is not waiting for the client.");
       must(change.approved || change.text, "Write down what the client wants changed.");
       const reviews = [...project.reviews, { id, by: me.id, at: now, approved: change.approved, text: change.text }];
       return putProject({ ...project, reviews, step: change.approved ? nextStep(project) : stepBefore(project) ?? "approval" });
     }
     case "archiveProject": {
-      const project = openProject(change.id, canManage);
+      const project = openProject(change.id, may("projects"));
       const own = data.shoots.filter((s) => s.project === project.id);
       const live = own.find((s) => statusOf(s, today) === "live");
       must(!live, `${live?.name} is running. End the day before you archive this project.`);
       return { ...putProject({ ...project, archived: true }), shoots: data.shoots.map((s) => (own.includes(s) && !s.archived ? { ...s, archived: true } : s)) };
     }
     case "restoreProject": {
-      must(canManage(me), NOT_YOURS);
+      must(can(me, "projects"), NOT_YOURS);
       const project = findProject(change.id);
       must(project.archived, `${project.name} is not archived.`);
       // One at a time, so two of its own shoots cannot both take the same person back.
@@ -228,20 +232,20 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       return { ...putProject({ ...project, archived: undefined }), shoots };
     }
     case "deleteProject": {
-      must(canManage(me), NOT_YOURS);
+      must(can(me, "projects"), NOT_YOURS);
       const project = findProject(change.id);
       must(project.archived, `Archive ${project.name} before you delete it.`);
       return { ...data, projects: data.projects.filter((p) => p !== project), shoots: data.shoots.filter((s) => s.project !== project.id) };
     }
 
     case "createShoot": {
-      const project = openProject(change.shoot.project, canManage);
+      const project = openProject(change.shoot.project, may("shoots"));
       must(project.steps.includes("shooting"), `Tick Shooting in the scope of ${project.name} first.`);
       must(canShoot(project), project.step === "published" ? `${project.name} is published. Take it back a step first.` : "Shoots are planned after the client approves the proposal.");
       return put(checkPlan({ ...change.shoot, id, client: project.client, kit: [], logs: [] }));
     }
     case "editShoot": {
-      const shoot = open(change.id, canManage);
+      const shoot = open(change.id, may("shoots"));
       const next: Shoot = { ...shoot, ...change.shoot };
       if (next.date !== shoot.date) {
         const { extra, date: from } = daysLeft(shoot, today);
@@ -252,26 +256,26 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       return put(checkPlan(next));
     }
     case "reschedule": {
-      const shoot = open(change.id, canManage);
+      const shoot = open(change.id, may("shoots"));
       const earliest = earliestMove(shoot, today);
       must(change.date >= earliest, `Pick ${longDay(earliest)} or a later day.`);
       checkTimes(change);
       return put(book({ ...reschedule(shoot, change.date, today), call: change.call, wrap: change.wrap }));
     }
     case "archive": {
-      const shoot = open(change.id, canManage);
+      const shoot = open(change.id, may("shoots"));
       must(statusOf(shoot, today) !== "live", `${shoot.name} is running. End the day before you archive it.`);
       return put({ ...shoot, archived: true });
     }
     case "restore": {
-      must(canManage(me), NOT_YOURS);
+      must(can(me, "shoots"), NOT_YOURS);
       const shoot = find(change.id);
       must(shoot.archived, `${shoot.name} is not archived.`);
       must(!findProject(shoot.project).archived, "Restore its project first.");
       return put(unarchive(shoot, active, today));
     }
     case "deleteShoot": {
-      must(canManage(me), NOT_YOURS);
+      must(can(me, "shoots"), NOT_YOURS);
       const shoot = find(change.id);
       must(shoot.archived, `Archive ${shoot.name} before you delete it.`);
       return { ...data, shoots: data.shoots.filter((s) => s !== shoot) };
@@ -324,14 +328,14 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       return put({ ...open(change.id, canLinkShoot), link: change.link ?? undefined });
 
     case "addTask": {
-      const project = openProject(change.id, canManage);
+      const project = openProject(change.id, may("tasks"));
       must(project.tasks.length < 200, "A project can have up to 200 tasks.");
       return putProject({ ...project, tasks: [...project.tasks, fill({ id, title: change.task.title, stage: change.stage ? stageOf(project, change.stage).id : project.stages[0].id, todos: [], comments: [] }, change.task)] });
     }
     case "editTask": {
       // Whoever does the work can say where to watch it. The rest is planning.
       const linkOnly = Object.keys(change.fields).every((key) => key === "link");
-      const project = openProject(change.id, (user, p) => canManage(user) || (linkOnly && p.tasks.some((t) => t.id === change.task && t.assignee === user.id)));
+      const project = openProject(change.id, (user, p) => can(user, "tasks") || (linkOnly && p.tasks.some((t) => t.id === change.task && t.assignee === user.id)));
       return putTask(project, fill(taskOf(project, change.task), change.fields));
     }
     case "moveTask": {
@@ -347,7 +351,7 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       return putTask(project, say(taskOf(project, change.task), change.text));
     }
     case "reviewTask": {
-      const project = openProject(change.id, canManage);
+      const project = openProject(change.id, may("tasks"));
       const task = taskOf(project, change.task);
       const at = project.stages.findIndex((stage) => stage.id === task.stage);
       must(task.stage === change.stage, "Someone just moved this task. See where it is now.");
@@ -365,7 +369,7 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       return putProject({ ...project, tasks: placeBefore(project.tasks, next, null) });
     }
     case "addTodo": {
-      const project = openProject(change.id, canManage);
+      const project = openProject(change.id, may("tasks"));
       const task = taskOf(project, change.task);
       must(task.todos.length < 50, "A task can have up to 50 to-dos.");
       return putTask(project, { ...task, todos: [...task.todos, { id, text: change.text, done: false }] });
@@ -378,32 +382,32 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       return putTask(project, { ...task, todos: task.todos.map((t) => (t.id === change.todo ? { ...t, done: change.done } : t)) });
     }
     case "removeTodo": {
-      const project = openProject(change.id, canManage);
+      const project = openProject(change.id, may("tasks"));
       const task = taskOf(project, change.task);
       must(task.todos.some((t) => t.id === change.todo), "This to-do no longer exists.");
       return putTask(project, { ...task, todos: task.todos.filter((t) => t.id !== change.todo) });
     }
     case "deleteTask": {
-      const project = openProject(change.id, canManage);
+      const project = openProject(change.id, may("tasks"));
       const task = taskOf(project, change.task);
       return putProject({ ...project, tasks: project.tasks.filter((t) => t !== task) });
     }
 
     case "addStage": {
-      const project = openProject(change.id, canManage);
+      const project = openProject(change.id, may("tasks"));
       must(project.stages.length < 12, "A project can have up to 12 stages.");
       checkName(project, change.name);
       // Before the finished ones, because that is where work still happens.
       return putProject({ ...project, stages: placeBefore(project.stages, { id, name: change.name, ...(change.review && { review: true }), ...(change.locked && { locked: true }) }, project.stages.find((s) => s.done)?.id) });
     }
     case "editStage": {
-      const project = openProject(change.id, canManage);
+      const project = openProject(change.id, may("tasks"));
       const stage = stageOf(project, change.stage);
       checkName(project, change.name, stage);
       return putProject({ ...project, stages: project.stages.map((s) => (s === stage ? { ...s, name: change.name, review: (change.review && !s.done) || undefined, locked: change.locked || undefined } : s)) });
     }
     case "moveColumn": {
-      const project = openProject(change.id, canManage);
+      const project = openProject(change.id, may("tasks"));
       const all = columnsOf(project), done = project.stages.find((stage) => stage.done);
       must([change.column, change.before].every((column) => all.includes(column)), "This column no longer exists.");
       must(change.column !== done?.id, `${done?.name} is always the last column.`);
@@ -412,7 +416,7 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       return putProject({ ...project, columns, stages: project.stages.toSorted((x, y) => columns.indexOf(x.id) - columns.indexOf(y.id)) });
     }
     case "deleteStage": {
-      const project = openProject(change.id, canManage);
+      const project = openProject(change.id, may("tasks"));
       const stage = stageOf(project, change.stage);
       must(!stage.done, `${stage.name} stays, because it is how the app knows a task is finished. You can rename it.`);
       must(project.stages.length > 2, "A project needs at least one stage before the last one.");
@@ -422,15 +426,23 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
 
     case "addTitle": {
       must(me.role === "admin", NOT_YOURS);
-      must(![...Object.values(TITLES), ...data.titles.map((t) => t.name)].some((name) => name.toLowerCase() === change.name.toLowerCase()), `${change.name} already exists.`);
-      return { ...data, titles: [...data.titles, { id, name: change.name, role: change.role }] };
+      checkTitle(change.name);
+      return { ...data, titles: [...data.titles, { id, name: change.name, role: change.role, rules: [...new Set(change.rules)] }] };
+    }
+    case "editTitle": {
+      must(me.role === "admin", NOT_YOURS);
+      const old = data.titles.find((t) => t.id === change.id);
+      must(old, "This role no longer exists.");
+      checkTitle(change.name, old.id);
+      const title = { ...old, name: change.name, rules: [...new Set(change.rules)] };
+      return { ...data, titles: data.titles.map((t) => (t === old ? title : t)), users: data.users.map((user) => (user.title?.id === title.id ? { ...user, title } : user)) };
     }
     case "removeTitle": {
       must(me.role === "admin", NOT_YOURS);
       const title = data.titles.find((t) => t.id === change.id);
-      must(title, "This title no longer exists.");
+      must(title, "This role no longer exists.");
       const holder = data.users.find((u) => u.title?.id === title.id);
-      must(!holder, `${holder?.name} is still a ${title.name}. Give them another title first.`);
+      must(!holder, `${holder?.name} is still a ${title.name}. Give them another role first.`);
       return { ...data, titles: data.titles.filter((t) => t !== title) };
     }
 

@@ -39,11 +39,27 @@ enum KitCategory {
   @@map("kit_category")
 }
 
-/// Titles an admin made up. The standard ones are the roles themselves.
+/// What a role may do beyond a person's own work. lib/schedule.ts says what each one means.
+enum Rule {
+  see
+  projects
+  proposals
+  tasks
+  shoots
+  pick
+  time
+  kit
+
+  @@map("rule")
+}
+
+/// Roles an admin made, with their own rules. The standard ones are the roles themselves.
 model Title {
   id    String @id @default(uuid(7)) @db.Uuid
   name  String
+  /// What the work is like, so they are offered for the right jobs.
   role  Role
+  rules Rule[] @default([])
   users User[]
 
   @@unique([id, role])

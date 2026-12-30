@@ -205,11 +205,11 @@ test("a manager shapes the stages of a project", async () => {
 });
 
 test("an admin makes a title, and it works like the one it is based on", async () => {
-  await as("Nadia", { do: "addTitle", name: "Photographer", role: "camera" });
+  await as("Nadia", { do: "addTitle", name: "Photographer", role: "camera", rules: ["kit"] });
   const title = data.titles[0];
-  await refused(as("Nadia", { do: "addTitle", name: "photographer", role: "helper" }), /already exists/i);
-  await refused(as("Nadia", { do: "addTitle", name: "Camera", role: "helper" }), /already exists/i);
-  await refused(as("Nadia", { do: "addTitle", name: "Boss", role: "admin" }));
+  await refused(as("Nadia", { do: "addTitle", name: "photographer", role: "helper", rules: [] }), /already exists/i);
+  await refused(as("Nadia", { do: "addTitle", name: "Camera", role: "helper", rules: [] }), /already exists/i);
+  await refused(as("Nadia", { do: "addTitle", name: "Boss", role: "admin", rules: [] }));
   await refused(as("Nadia", { do: "setRole", id: user("Sahan"), role: "helper", title: title.id }), /no longer exists/i);
   await as("Nadia", { do: "setRole", id: user("Sahan"), role: "camera", title: title.id });
   assert.deepEqual(data.users.find((u) => u.id === user("Sahan"))!.title, title);
@@ -218,6 +218,23 @@ test("an admin makes a title, and it works like the one it is based on", async (
   await as("Nadia", { do: "setRole", id: user("Sahan"), role: "helper" });
   await as("Nadia", { do: "removeTitle", id: title.id });
   assert.deepEqual([data.titles, data.users.find((u) => u.id === user("Sahan"))!.title], [[], undefined]);
+});
+
+test("a role an admin made can do what its rules say, and nothing else", async () => {
+  await as("Nadia", { do: "addTitle", name: "Studio lead", role: "editor", rules: ["see", "tasks"] });
+  const title = data.titles[0], p = data.projects.find((x) => x.stages.length && !x.archived)!;
+  const add = { do: "addTask", id: p.id, task: { title: "From the lead" } }, space = { do: "addSpace", name: "Lead" };
+  await refused(as("Sahan", add), /role does not allow/);
+  await as("Nadia", { do: "setRole", id: user("Sahan"), role: "editor", title: title.id });
+  await as("Sahan", add);
+  for (const change of [space, { do: "archiveProject", id: p.id }, { do: "addKit", name: "Lamp", category: "Light" }]) await refused(as("Sahan", change), /role does not allow/);
+  // Nobody but an admin changes the rules, whatever theirs are.
+  await refused(as("Sahan", { do: "editTitle", id: title.id, name: "Studio lead", rules: ["projects"] }), /role does not allow/);
+  await refused(as("Nadia", { do: "editTitle", id: title.id, name: "Studio lead", rules: ["accounts"] }));
+  await as("Nadia", { do: "editTitle", id: title.id, name: "Space keeper", rules: ["projects"] });
+  assert.deepEqual(data.users.find((u) => u.id === user("Sahan"))!.title, { ...title, name: "Space keeper", rules: ["projects"] });
+  await as("Sahan", space);
+  await refused(as("Sahan", add), /role does not allow/);
 });
 
 test("someone can have a second role, but never a second way to be admin", async () => {

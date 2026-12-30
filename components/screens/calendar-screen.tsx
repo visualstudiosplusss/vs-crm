@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { addDays, byDate, byWork, canManage, daysOf, does, formatDay, isDay, isOn, runsOn, titleOf } from "@/lib/schedule";
+import { addDays, byDate, byWork, can, daysOf, does, formatDay, isDay, isOn, runsOn, titleOf } from "@/lib/schedule";
 import { useApp } from "@/lib/store";
 import { openTasks } from "@/lib/tasks";
 import { DayKit } from "../calendar/day-kit";
@@ -30,7 +30,7 @@ type View = (typeof VIEWS)[number]["value"];
 export function CalendarScreen() {
   const { me, users, everyone, projects, shoots, now, today } = useApp();
   const params = useSearchParams();
-  const manages = canManage(me);
+  const manages = can(me, "see");
   const asked = params.get("date");
   const day = isDay(asked) ? asked : today;
   const person = manages ? users.find((user) => user.id === params.get("who")) : me;
@@ -72,7 +72,7 @@ export function CalendarScreen() {
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <h2 key={day} className="rise text-heading">{formatDay(day, { weekday: "long" })} <span className="text-mute">{formatDay(day, { day: "numeric", month: "long" })}</span></h2>
               {view === "people" && <span className="ml-auto flex gap-1"><IconButton icon="left" label="Week before" onClick={() => go(addDays(day, -7))} /><IconButton icon="right" label="Week after" onClick={() => go(addDays(day, 7))} /></span>}
-              {manages && day >= today && <Link href={`/shoots/new?date=${day}`} className={`${chip} gap-2`}><Icon name="plus" size={16} /> Plan a shoot</Link>}
+              {can(me, "shoots") && day >= today && <Link href={`/shoots/new?date=${day}`} className={`${chip} gap-2`}><Icon name="plus" size={16} /> Plan a shoot</Link>}
             </div>
             {views.length > 0 && <div className="mt-2 max-w-md"><Segmented label="Show" options={views} value={view} onChange={(next) => go(day, next)} /></div>}
           </div>

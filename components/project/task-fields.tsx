@@ -1,6 +1,6 @@
 "use client";
 
-import { byWork, canManage, titleOf } from "@/lib/schedule";
+import { byWork, can, titleOf } from "@/lib/schedule";
 import { tap, useApp } from "@/lib/store";
 import { canMoveTo } from "@/lib/tasks";
 import type { TaskInput } from "@/lib/server/input";
@@ -12,7 +12,7 @@ import { Deadline, PRIORITY, PriorityPill, StageIcon } from "./task-labels";
 
 type Props = { project: Project; task: Task };
 const edit = ({ project, task }: Props, fields: TaskInput) => tap({ do: "editTask", id: project.id, task: task.id, fields });
-const usePlans = (project: Project) => canManage(useApp().me) && !project.archived;
+const usePlans = (project: Project) => can(useApp().me, "tasks") && !project.archived;
 
 /** Who does it. A tap changes it, for those who plan. */
 export function WhoField({ project, task }: Props) {

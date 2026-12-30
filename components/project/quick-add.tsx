@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { canManage } from "@/lib/schedule";
+import { can } from "@/lib/schedule";
 import { save, useApp } from "@/lib/store";
 import type { Project, Stage } from "@/lib/types";
 import { Icon } from "../ui/icon";
@@ -12,7 +12,7 @@ export function QuickAdd({ project, stage }: { project: Project; stage: Stage })
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState<string[]>([]);
   const [error, setError] = useState("");
-  if (!canManage(me) || project.archived) return null;
+  if (!can(me, "tasks") || project.archived) return null;
 
   async function add(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();

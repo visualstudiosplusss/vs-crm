@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { addDays, busyPeople, byDate, canManage, canPickKit, CREW_ROLES, does, formatDay, isOn, isOpen, runsOn, statusOf } from "@/lib/schedule";
+import { addDays, busyPeople, byDate, can, canPickKit, CREW_ROLES, does, formatDay, isOn, isOpen, runsOn, statusOf } from "@/lib/schedule";
 import { yourTurn } from "@/lib/projects";
 import type { Activity } from "@/lib/server/activity";
 import { useApp } from "@/lib/store";
@@ -18,7 +18,7 @@ import { chip, frame } from "../ui/styles";
 
 export function HomeScreen({ activity }: { activity: Promise<Activity[]> }) {
   const { me, users, projects, shoots, today } = useApp();
-  const manages = canManage(me);
+  const manages = can(me, "see");
   const isMine = (shoot: (typeof shoots)[number]) => manages || isOn(shoot, me.id);
 
   const isLive = (shoot: (typeof shoots)[number]) => statusOf(shoot, today) === "live";
@@ -67,7 +67,7 @@ export function HomeScreen({ activity }: { activity: Promise<Activity[]> }) {
           <Section fit title={manages ? "Team tasks" : "Your tasks"} count={tasks.length} className={`scroll-mt-4 max-lg:order-2 ${panel ? "" : "lg:col-span-2"}`} aside={manages && <Link href="/team" className={chip}>See all</Link>}>
             <div id="tasks">{tasks.length ? <TasksByDate tasks={manages ? tasks.slice(0, 12) : tasks} /> : <Empty>{manages ? "No open tasks with a date." : "Nothing to do right now. New tasks from a project manager show up here."}</Empty>}</div>
           </Section>
-          {panel && <HomePanel className="max-lg:order-1" waiting={waiting} gaps={gaps} mine={shooting ? mine : undefined} others={others} crew={manages} shoots={shoots} users={users} me={me} today={today} />}
+          {panel && <HomePanel className="max-lg:order-1" waiting={waiting} gaps={gaps} mine={shooting ? mine : undefined} others={others} crew={manages} plans={can(me, "projects")} shoots={shoots} users={users} me={me} today={today} />}
           <ActivityFeed activity={activity} className="max-lg:order-4" />
         </div>
       </div>

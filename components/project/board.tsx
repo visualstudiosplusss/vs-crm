@@ -7,7 +7,7 @@ import {
 import { horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useRef, useState } from "react";
-import { canManage } from "@/lib/schedule";
+import { can } from "@/lib/schedule";
 import { columnsOf, editWaits } from "@/lib/projects";
 import type { Change } from "@/lib/server/input";
 import { tap, useApp } from "@/lib/store";
@@ -41,7 +41,7 @@ export function Board({ project, onOpen, onStage }: Props) {
   const [held, setHeld] = useState<string>();
   const tasks = draft ?? project.tasks;
   const heldTask = tasks.find((task) => task.id === held);
-  const plans = canManage(me) && !project.archived;
+  const plans = can(me, "tasks") && !project.archived;
   const columns = columnsOf(project);
 
   // A new stage lands before the last one, often off the screen, so the board goes to it.

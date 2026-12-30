@@ -1,5 +1,5 @@
 import { useRouter } from "next/navigation";
-import { canManage, crewOf, unarchive } from "@/lib/schedule";
+import { can, crewOf, unarchive } from "@/lib/schedule";
 import { save, setNotice, useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
 import { Icon } from "../ui/icon";
@@ -29,7 +29,7 @@ export function ArchivedNotice({ shoot }: { shoot: Shoot }) {
   return (
     <Section title="Archived" className="mb-4">
       <p className="text-mute">Hidden from the calendar and lists. Its crew and kit are free for other shoots.</p>
-      {canManage(me) && (
+      {can(me, "shoots") && (
         <>
           {lostCrew.length > 0 && <p className="mt-2 text-small text-red">Now on another shoot, so you will need to pick someone else: {lostCrew.map((user) => user.name).join(", ")}.</p>}
           {lostKit > 0 && <p className="mt-2 text-small text-red">{lostKit} kit {lostKit === 1 ? "item is" : "items are"} now out with another shoot and will come off this one.</p>}

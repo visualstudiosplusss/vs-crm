@@ -88,7 +88,7 @@ async function shootsFor(tx: Tx, change: Change, today: Day): Promise<Prisma.Sho
   if (change.do === "removeKit") return { kit: { some: { kitItemId: change.id } } };
   if (change.do === "removeUser") return { crew: { some: { userId: change.id } } };
   const matter: Prisma.ShootWhereInput[] = [];
-  const id = "id" in change && !["setRole", "setAlso", "removeUser", "setPassword", "removeTitle"].includes(change.do) ? change.id : undefined;
+  const id = "id" in change && !["setRole", "setAlso", "removeUser", "setPassword", "editTitle", "removeTitle"].includes(change.do) ? change.id : undefined;
   if (id) matter.push({ id }, { projectId: id });
   // The last day of the last shoot finishes the shooting.
   if (change.do === "endDay") matter.push({ project: { shoots: { some: { id } } } });
@@ -252,7 +252,7 @@ async function writeHistory(tx: Tx, actorId: string, change: Change, before: Dat
     const user = find(after.users)!;
     const named = (u?: User) => u && { ...u, title: u.title?.name };
     await tx.history.create({ data: { ...record, subject: "user", subjectName: user.name, ...differences(named(find(before.users)), named(user)) } });
-  } else if (change.do === "addTitle" || change.do === "removeTitle") {
+  } else if (change.do === "addTitle" || change.do === "editTitle" || change.do === "removeTitle") {
     const [a, b] = [find(before.titles), find(after.titles)];
     await tx.history.create({ data: { ...record, subject: "title", subjectName: (b ?? a)!.name, ...differences(a, b) } });
   } else if (change.do === "addKit" || change.do === "removeKit") {
@@ -340,7 +340,8 @@ export async function makeChange(db: PrismaClient, actorId: string | undefined, 
       }
       const created = after.shoots.find((s) => s.id === newId);
       if (created) await writeShoot(tx, undefined, created);
-      for (const title of after.titles.filter((t) => !before.titles.includes(t))) await tx.title.create({ data: title });
+      for (const title of after.titles.filter((t) => t.id === newId)) await tx.title.create({ data: title });
+      if (change.do === "editTitle") await tx.title.update({ where: { id: change.id }, data: { name: change.name, rules: change.rules } });
       if (change.do === "removeTitle") await tx.title.delete({ where: { id: change.id } });
       for (const user of after.users.filter((u) => !before.users.includes(u))) {
         const row = userRow(user);

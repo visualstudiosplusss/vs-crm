@@ -1,4 +1,4 @@
-import { canManage, isOpen } from "./schedule.ts";
+import { can, isOpen } from "./schedule.ts";
 import { isDone } from "./tasks.ts";
 import type { Day, Project, Shoot, Step, User } from "./types.ts";
 
@@ -36,10 +36,10 @@ export function editWaits(project: Project): string {
 }
 
 export const canWriteProposal = (user: User, project: Project) =>
-  !project.archived && (canManage(user) || project.creative === user.id);
+  !project.archived && (can(user, "proposals") || project.creative === user.id);
 /** Whoever does a step hands it on. The client's answer and the shooting are for those who manage. */
 export const canFinishStep = (user: User, project: Project) =>
-  project.step === "proposal" ? canWriteProposal(user, project) : !project.archived && canManage(user);
+  project.step === "proposal" ? canWriteProposal(user, project) : !project.archived && can(user, "projects");
 
 /** What still has to happen before this step is finished, or nothing. */
 export function stepNeeds(project: Project, shoots: Shoot[], today: Day): string {
@@ -67,16 +67,15 @@ export function yourTurn(project: Project, me: User, shoots: Shoot[], today: Day
   if (project.archived) return;
   const page = `/projects/${project.id}`;
   if (project.step === "proposal" && project.creative === me.id) return { what: hasProposal(project) ? "Send the proposal on" : "Write the proposal", href: page };
-  if (!canManage(me)) return;
   const ready = !stepNeeds(project, shoots, today);
   switch (project.step) {
-    case "proposal": return project.creative ? undefined : { what: "Choose a creative", href: `${page}/edit` };
-    case "approval": return { what: "Write down the client's answer", href: page };
+    case "proposal": return project.creative || !can(me, "projects") ? undefined : { what: "Choose a creative", href: `${page}/edit` };
+    case "approval": return !can(me, "projects") ? undefined : { what: "Write down the client's answer", href: page };
     case "shooting":
-      if (ready) return { what: "Shooting is done, start the next step", href: page };
-      return shoots.some((shoot) => shoot.project === project.id && !shoot.archived) ? undefined : { what: "Book shooting dates", href: `/shoots/new?project=${project.id}` };
+      if (ready) return !can(me, "projects") ? undefined : { what: "Shooting is done, start the next step", href: page };
+      return !can(me, "shoots") || shoots.some((shoot) => shoot.project === project.id && !shoot.archived) ? undefined : { what: "Book shooting dates", href: `/shoots/new?project=${project.id}` };
     case "editing":
-      if (!project.tasks.length) return { what: "Add what you deliver", href: `${page}/board?view=list` };
-      return ready ? { what: "Publish the project", href: page } : undefined;
+      if (!project.tasks.length) return !can(me, "tasks") ? undefined : { what: "Add what you deliver", href: `${page}/board?view=list` };
+      return ready && can(me, "projects") ? { what: "Publish the project", href: page } : undefined;
   }
 }

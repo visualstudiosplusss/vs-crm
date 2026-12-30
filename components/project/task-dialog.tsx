@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { editWaits } from "@/lib/projects";
-import { canManage, titleOf } from "@/lib/schedule";
+import { can, titleOf } from "@/lib/schedule";
 import { save, tap, useApp } from "@/lib/store";
 import { canComment, canMoveTask, canMoveTo, shortDay } from "@/lib/tasks";
 import type { Project, Task } from "@/lib/types";
@@ -22,7 +22,7 @@ import { Deadline, PriorityPill, StageName } from "./task-labels";
 export function TaskDialog({ project, task, onClose }: { project: Project; task: Task; onClose: () => void }) {
   const { me, everyone: users, today } = useApp();
   const [editing, setEditing] = useState(false);
-  const plans = canManage(me) && !project.archived;
+  const plans = can(me, "tasks") && !project.archived;
   const moves = canMoveTask(me, project, task);
   const who = users.find((user) => user.id === task.assignee);
 

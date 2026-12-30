@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { STEP_NAMES, STEPS } from "@/lib/projects";
-import { canManage } from "@/lib/schedule";
+import { can } from "@/lib/schedule";
 import { useApp } from "@/lib/store";
 import type { Project, Space } from "@/lib/types";
 import { ProjectCard } from "../project/project-card";
@@ -21,7 +21,7 @@ export function ProjectsScreen() {
   const [query, setQuery] = useState("");
   const [step, setStep] = useState("");
   const [editing, setEditing] = useState<{ space?: Space }>();
-  const manages = canManage(me);
+  const manages = can(me, "projects");
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const matching = (list: Project[]) => list.filter((project) => words.every((word) => `${project.name} ${project.client}`.toLowerCase().includes(word)));

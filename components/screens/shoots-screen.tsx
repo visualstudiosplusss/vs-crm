@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { byDate, canManage, formatDay, isOn, searchShoots, statusOf } from "@/lib/schedule";
+import { byDate, can, formatDay, isOn, searchShoots, statusOf } from "@/lib/schedule";
 import { useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
 import { ShootRows } from "../shoots/shoot-rows";
@@ -29,7 +29,7 @@ export function ShootsScreen() {
   const [query, setQuery] = useState(params.get("q") ?? "");
   const [filter, setFilter] = useState<Filter>(FILTERS.find((f) => f.value === params.get("status"))?.value ?? "all");
   const filters = FILTERS.filter((f) =>
-    f.value === "mine" ? shoots.some((s) => isOn(s, me.id)) : f.value !== "archived" || canManage(me));
+    f.value === "mine" ? shoots.some((s) => isOn(s, me.id)) : f.value !== "archived" || can(me, "shoots"));
 
   // Written on blur, not per key: Safari limits how often the URL may change.
   const sync = (q: string, status: Filter) =>
@@ -43,7 +43,7 @@ export function ShootsScreen() {
     if (filter === "upcoming") return status === "upcoming" || status === "between";
     return status === filter;
   };
-  const found = searchShoots({ shoots: filter === "archived" && canManage(me) ? archive : shoots, users }, query).filter(matches).sort((a, b) => byDate(b, a));
+  const found = searchShoots({ shoots: filter === "archived" && can(me, "shoots") ? archive : shoots, users }, query).filter(matches).sort((a, b) => byDate(b, a));
   const months = [...new Set(found.map((s) => s.date.slice(0, 7)))];
 
   return (

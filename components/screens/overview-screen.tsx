@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { STEP_NAMES } from "@/lib/projects";
-import { canManage } from "@/lib/schedule";
+import { can } from "@/lib/schedule";
 import type { Activity } from "@/lib/server/activity";
 import { useApp } from "@/lib/store";
 import { stageLook } from "@/lib/tasks";
@@ -28,7 +28,7 @@ function spanOf(project: Project, shoots: Shoot[]): [Day, Day] | undefined {
 export function OverviewScreen({ project, activity }: { project?: string; activity: Promise<Activity[]> }) {
   const { me, users, projects, shoots, today } = useApp();
   const router = useRouter();
-  if (!canManage(me)) return <Section title="Project timeline"><Empty href="/" action="Home">Only project managers and admins see this.</Empty></Section>;
+  if (!can(me, "see")) return <Section title="Project timeline"><Empty href="/" action="Home">Your role only shows your own work.</Empty></Section>;
 
   const one = projects.find((p) => p.id === project);
   const open = projects.filter((p) => p.step !== "published");

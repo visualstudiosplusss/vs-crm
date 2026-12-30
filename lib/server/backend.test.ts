@@ -109,7 +109,7 @@ test("every action allows only the right people", async () => {
     [{ do: "addUser", name: "New", email: "new@example.com", role: "helper", password: "long enough 1" }, ["Nadia"]],
     [{ do: "setPassword", id: user("Priya"), password: "long enough 1" }, ["Nadia"]],
     [{ do: "setRole", id: user("Priya"), role: "camera" }, ["Nadia"]],
-    [{ do: "addTitle", name: "Photographer", role: "camera" }, ["Nadia"]],
+    [{ do: "addTitle", name: "Photographer", role: "camera", rules: ["kit"] }, ["Nadia"]],
     [{ do: "addKit", name: "Gimbal", category: "Support" }, ["Nadia", "Leah", "Omar"]],
     [{ do: "removeKit", id: kit("Slider") }, ["Nadia", "Leah", "Omar"]],
   ];

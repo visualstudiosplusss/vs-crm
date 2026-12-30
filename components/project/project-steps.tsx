@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { canFinishStep, STEP_NAMES, stepBefore } from "@/lib/projects";
-import { canManage } from "@/lib/schedule";
+import { can } from "@/lib/schedule";
 import { save, tap, useApp } from "@/lib/store";
 import { shortDay } from "@/lib/tasks";
 import type { Project } from "@/lib/types";
@@ -15,7 +15,7 @@ export function ProjectSteps({ project }: { project: Project }) {
   const { me, everyone: users } = useApp();
   const steps = [...project.steps, "published" as const];
   const at = steps.indexOf(project.step);
-  const back = canManage(me) && !project.archived && stepBefore(project);
+  const back = can(me, "projects") && !project.archived && stepBefore(project);
 
   return (
     <section aria-label={`Step: ${STEP_NAMES[project.step]}`} className="rounded-block pane p-4 sm:px-5">

@@ -1,7 +1,7 @@
 import { stepNeeds } from "../projects.ts";
-import { canManage, formatDay } from "../schedule.ts";
+import { can, formatDay } from "../schedule.ts";
 import { isDone, shortDay } from "../tasks.ts";
-import type { Data, Project, Shoot, Task } from "../types.ts";
+import type { Data, Project, Rule, Shoot, Task } from "../types.ts";
 import type { Change } from "./input.ts";
 
 /** One notification, for everyone in `to`. */
@@ -16,7 +16,8 @@ export function noticesFor(change: Change, before: Data, after: Data, actorId: s
     const people = [...new Set(to)].filter((id): id is string => !!id && id !== actorId);
     if (people.length) notices.push({ to: people, title, body: body.slice(0, 300), url });
   };
-  const managers = after.users.filter((user) => canManage(user)).map((user) => user.id);
+  const who = (rule: Rule) => after.users.filter((user) => can(user, rule)).map((user) => user.id);
+  const [planners, bookers, managers] = [who("projects"), who("shoots"), who("tasks")];
   const actor = after.users.find((user) => user.id === actorId)!;
 
   for (const project of after.projects) {
@@ -35,10 +36,10 @@ export function noticesFor(change: Change, before: Data, after: Data, actorId: s
       else say([person], `${theirs.length} tasks are yours`, `${project.name}: ${theirs.map((task) => task.title).join(", ")}`, `${page}/board`);
     }
     if (project.step === "proposal" && project.creative !== old?.creative) say([project.creative], "Write the proposal", `${project.name} for ${project.client}`, page);
-    if (change.do === "finishStep" && project.step === "approval") say(managers, "Proposal is ready for the client", project.name, page);
+    if (change.do === "finishStep" && project.step === "approval") say(planners, "Proposal is ready for the client", project.name, page);
     if (change.do === "reviewProposal") {
       say([project.creative], change.approved ? "Client approved the proposal" : "Client wants changes", `${project.name}${change.text ? `: ${change.text}` : ""}`, page);
-      if (project.step === "shooting") say(managers, "Book the shooting dates", `The client approved ${project.name}.`, `${page}/board`);
+      if (project.step === "shooting") say(bookers, "Book the shooting dates", `The client approved ${project.name}.`, `${page}/board`);
     }
 
     const task = "task" in change && typeof change.task === "string" ? project.tasks.find((t) => t.id === change.task) : undefined;
@@ -47,7 +48,7 @@ export function noticesFor(change: Change, before: Data, after: Data, actorId: s
     if (change.do === "commentTask") say([task.assignee, ...managers, ...task.comments.map((comment) => comment.by)], `${actor.name} on ${task.title}`, change.text, card(task));
     if (change.do === "reviewTask") say([task.assignee], change.approved ? `Client approved ${task.title}` : `Client wants changes on ${task.title}`, change.text || project.name, card(task));
     if (change.do === "addTodo") say([task.assignee], `New to-do on ${task.title}`, change.text, card(task));
-    if (change.do === "editTask" && change.fields.link && !canManage(actor)) say(managers, `${task.title} is in Drive`, `${actor.name} added the link.`, card(task));
+    if (change.do === "editTask" && change.fields.link && !can(actor, "tasks")) say(managers, `${task.title} is in Drive`, `${actor.name} added the link.`, card(task));
     // Someone who just got the task reads its date there.
     if (change.do === "editTask" && task.due && was?.due !== task.due && was?.assignee === task.assignee) say([task.assignee], `${task.title} is due ${shortDay(task.due)}`, project.name, card(task));
     if (change.do === "moveTask" && was?.stage !== task.stage) {

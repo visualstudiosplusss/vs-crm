@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { canFinishStep, nextStep, STEP_NAMES, stepNeeds } from "@/lib/projects";
-import { byWork, canManage, titleOf } from "@/lib/schedule";
+import { byWork, can, titleOf } from "@/lib/schedule";
 import { tap, useApp } from "@/lib/store";
 import type { Project } from "@/lib/types";
 import { Icon } from "../ui/icon";
@@ -18,7 +18,7 @@ export function FinishStep({ project, short }: { project: Project; /** For on th
   const needs = stepNeeds(project, shoots, today);
   if (needs) return short ? null : <p className="mt-4 text-small text-mute">Next step: {STEP_NAMES[next]}. {needs}</p>;
 
-  const free = next === "editing" && canManage(me) ? project.tasks.filter((task) => !task.assignee).length : 0;
+  const free = next === "editing" && can(me, "tasks") ? project.tasks.filter((task) => !task.assignee).length : 0;
   return (
     <form onSubmit={(e) => { e.preventDefault(); tap({ do: "finishStep", id: project.id, step: project.step, ...(free && editor !== "each" && { editor }) }); }} className={short ? "mt-2 grid gap-2" : "mt-4 grid gap-2 sm:flex sm:items-end"}>
       {free > 0 && (

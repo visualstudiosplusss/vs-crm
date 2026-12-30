@@ -22,7 +22,7 @@ const pickDates = ({ date, endDate }: Shoot) => ({ date, endDate });
 const long = { weekday: "short", day: "numeric", month: "short" } as const;
 
 export function RescheduleScreen({ id }: { id: string }) {
-  return <ManagersOnly><WithShoot id={id} editing>{(shoot) => <Reschedule shoot={shoot} />}</WithShoot></ManagersOnly>;
+  return <ManagersOnly rule="shoots"><WithShoot id={id} editing>{(shoot) => <Reschedule shoot={shoot} />}</WithShoot></ManagersOnly>;
 }
 
 function Reschedule({ shoot }: { shoot: Shoot }) {

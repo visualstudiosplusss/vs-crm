@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from "../generated/prisma/client.ts";
-import { canManage, localNow } from "../schedule.ts";
+import { can, localNow } from "../schedule.ts";
 import { STEP_NAMES } from "../projects.ts";
 import type { Stamp, Step } from "../types.ts";
 
@@ -46,12 +46,12 @@ function describe(action: string, after: After, stages: StageKind[]): Pick<Activ
 
 /** The latest changes. Those who manage see all of them, everybody else only those to projects they work on. With a project, only that one's. */
 export async function readActivity(db: PrismaClient, viewerId: string, projectId?: string): Promise<Activity[]> {
-  const viewer = await db.user.findUnique({ where: { id: viewerId }, omit: { also: true } });
+  const viewer = await db.user.findUnique({ where: { id: viewerId }, omit: { also: true }, include: { title: true } });
   if (!viewer) return [];
-  const all = canManage(viewer) && !projectId;
+  const all = can(viewer, "see") && !projectId;
   const visible: Prisma.ProjectWhereInput = {
     id: projectId,
-    ...(!canManage(viewer) && { OR: [{ creativeId: viewerId }, { tasks: { some: { assigneeId: viewerId } } }, { shoots: { some: { crew: { some: { userId: viewerId } } } } }] }),
+    ...(!can(viewer, "see") && { OR: [{ creativeId: viewerId }, { tasks: { some: { assigneeId: viewerId } } }, { shoots: { some: { crew: { some: { userId: viewerId } } } } }] }),
   };
   const projects = all ? [] : await db.project.findMany({ where: visible, select: { id: true, tasks: { select: { id: true } }, shoots: { select: { id: true } } } });
   const rows = await db.history.findMany({

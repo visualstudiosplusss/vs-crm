@@ -1,5 +1,5 @@
 import { isDone } from "./tasks.ts";
-import type { CrewRole, Data, Day, DayLog, Project, Role, Shoot, ShootStatus, Stamp, Task, User, WorkRole } from "./types";
+import type { CrewRole, Data, Day, DayLog, Project, Role, Rule, Shoot, ShootStatus, Stamp, Task, Title, User, WorkRole } from "./types";
 
 export const CREW_ROLES: CrewRole[] = ["creative", "camera", "helper"];
 export const WORK_ROLES: WorkRole[] = [...CREW_ROLES, "editor"];
@@ -12,6 +12,27 @@ export const TITLES: Record<Role, string> = {
   helper: "Helper",
   editor: "Editor",
 };
+
+/** Every rule an admin can give a role. Accounts and roles themselves stay with admins. */
+export const RULES: Record<Rule, string> = {
+  see: "See everyone's work",
+  projects: "Plan projects and write down client answers",
+  proposals: "Write any proposal",
+  tasks: "Add, assign and move any task",
+  shoots: "Plan, change and archive shoots",
+  pick: "Pick the kit for any shoot",
+  time: "Start and end the day of any shoot",
+  kit: "Change the kit list",
+};
+
+/** What the standard roles may do. */
+export const RIGHTS: Record<Role, Rule[]> = {
+  admin: Object.keys(RULES) as Rule[], manager: ["see", "projects", "proposals", "tasks", "shoots"], camera: ["kit"], creative: [], helper: [], editor: [],
+};
+
+/** Whether someone may do this. Their own tasks, shoots and proposals need no rule. */
+export const can = (user: { role: Role; title?: Pick<Title, "rules"> | null; also?: WorkRole[] }, rule: Rule) =>
+  user.role === "admin" || (user.title?.rules ?? RIGHTS[user.role]).includes(rule) || !!user.also?.some((role) => RIGHTS[role].includes(rule));
 
 /** Whether this is their main role or one of their others. */
 export const does = (user: User, role: Role) => user.role === role || !!user.also?.some((r) => r === role);
@@ -236,16 +257,15 @@ export function withoutUser(data: Data, userId: string, today: Day): Data {
   };
 }
 
-export const canManage = (user: User) => user.role === "admin" || user.role === "manager";
 export const canPickKit = (user: User, shoot: Shoot) =>
-  !shoot.archived && (user.role === "admin" || shoot.crew.camera === user.id);
-export const canEditInventory = (user: User) => user.role === "admin" || does(user, "camera");
+  !shoot.archived && (can(user, "pick") || shoot.crew.camera === user.id);
+export const canEditInventory = (user: User) => can(user, "kit");
 export const canLogTime = (user: User, shoot: Shoot) =>
-  !shoot.archived && (user.role === "admin" || isOn(shoot, user.id));
+  !shoot.archived && (can(user, "time") || isOn(shoot, user.id));
 
 /** The photographer uploads what was shot, so they say where it is. */
 export const canLinkShoot = (user: User, shoot: Shoot) =>
-  !shoot.archived && (canManage(user) || shoot.crew.camera === user.id);
+  !shoot.archived && (can(user, "shoots") || shoot.crew.camera === user.id);
 
 /** Editors first, because most tasks are theirs. */
 export const byWork = (a: User, b: User) => Number(does(b, "editor")) - Number(does(a, "editor")) || a.name.localeCompare(b.name);

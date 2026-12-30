@@ -1,10 +1,10 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { canManage, earliestMove, isDay, nextCode, reschedule } from "@/lib/schedule";
+import { can, earliestMove, isDay, nextCode, reschedule } from "@/lib/schedule";
 import { canShoot } from "@/lib/projects";
 import { useApp } from "@/lib/store";
-import type { Shoot } from "@/lib/types";
+import type { Rule, Shoot } from "@/lib/types";
 import { ShootForm } from "../shoots/shoot-form";
 import { WithShoot } from "../shoots/with-shoot";
 import { Empty } from "../ui/empty";
@@ -12,10 +12,10 @@ import { PageHeader } from "../ui/page-header";
 import { Section } from "../ui/section";
 import { TopBar } from "../ui/top-bar";
 
-export function ManagersOnly({ children }: { children: React.ReactNode }) {
+export function ManagersOnly({ rule, children }: { rule: Rule; children: React.ReactNode }) {
   const { me } = useApp();
-  if (canManage(me)) return children;
-  return <Section title="For project managers"><Empty href="/" action="Home">Only project managers and admins can plan projects and shoots.</Empty></Section>;
+  if (can(me, rule)) return children;
+  return <Section title="Not for your role"><Empty href="/" action="Home">Your role does not let you plan {rule === "shoots" ? "shoots" : "projects"}.</Empty></Section>;
 }
 
 export function NewShootScreen() {
@@ -27,7 +27,7 @@ export function NewShootScreen() {
   const date = isDay(asked) ? asked : today;
   const code = nextCode([...shoots, ...archive]);
   return (
-    <ManagersOnly>
+    <ManagersOnly rule="shoots">
       <PageHeader title="New shoot" sub={code} />
       {!project ? <Section title="No project is ready"><Empty href="/projects/new" action="New project">A shoot belongs to a project. Start one with Shooting ticked, or finish the steps before it.</Empty></Section> : <ShootForm shoot={{
         id: "", project: project.id, code, name: project.name, client: project.client, location: "", date, endDate: date,
@@ -47,7 +47,7 @@ export function EditShootScreen({ id }: { id: string }) {
       ? { ...reschedule(shoot, date, today), call: params.get("call") ?? shoot.call, wrap: params.get("wrap") ?? shoot.wrap }
       : shoot;
   return (
-    <ManagersOnly>
+    <ManagersOnly rule="shoots">
       <WithShoot id={id} editing>
         {(shoot) => (
           <>

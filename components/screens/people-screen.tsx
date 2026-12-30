@@ -56,7 +56,7 @@ export function PeopleScreen() {
                 </Person>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-3 sm:pl-13">
                   <select
-                    aria-label={`Title for ${user.name}`}
+                    aria-label={`Role of ${user.name}`}
                     value={titleValue(user)}
                     disabled={user.id === me.id}
                     onChange={(e) => tap({ do: "setRole", id: user.id, ...readTitle(e.target.value, titles)! })}

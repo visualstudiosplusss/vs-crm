@@ -3,8 +3,11 @@ export type CrewRole = "creative" | "camera" | "helper";
 /** The roles someone can have besides their main one. */
 export type WorkRole = CrewRole | "editor";
 
-/** A name an admin made up, like Photographer. What the person may do comes from its role. */
-export type Title = { id: string; name: string; role: Role };
+/** Something people may do beyond their own work. RULES in lib/schedule.ts says what each one means. */
+export type Rule = "see" | "projects" | "proposals" | "tasks" | "shoots" | "pick" | "time" | "kit";
+
+/** A role an admin made, like Photographer. It is offered the jobs of its standard role, and has its own rules. */
+export type Title = { id: string; name: string; role: Role; rules: Rule[] };
 
 export type User = {
   id: string;

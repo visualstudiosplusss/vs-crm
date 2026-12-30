@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { canManage, titleOf } from "@/lib/schedule";
+import { can, titleOf } from "@/lib/schedule";
 import { useApp } from "@/lib/store";
 import { canComment, isDone, isLate } from "@/lib/tasks";
 import type { Project, User } from "@/lib/types";
@@ -44,7 +44,7 @@ function Menu({ links, pathname, me, phone }: Nav & { phone?: boolean }) {
   const { projects, spaces, shoots, today } = useApp();
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
-  const manages = canManage(me);
+  const manages = can(me, "see");
   const create = links.find((link) => link.icon === "create");
   const pages = links.filter((link) => link !== create && link.icon !== "person");
 
@@ -145,7 +145,7 @@ function Group({ title, count, aside, children }: { title: string; count?: numbe
 function Projects({ projects, pathname, me, most, onOpen }: { projects: Project[]; pathname: string; me: User; most: number; onOpen?: () => void }) {
   const { today } = useApp();
   const here = (project: Project) => pathname.startsWith(`/projects/${project.id}`);
-  const late = (project: Project) => project.tasks.filter((task) => (canManage(me) || task.assignee === me.id) && isLate(project, task, today)).length;
+  const late = (project: Project) => project.tasks.filter((task) => (can(me, "see") || task.assignee === me.id) && isLate(project, task, today)).length;
   const shown = projects.toSorted((a, b) => late(b) - late(a)).filter((project, i) => i < most || here(project));
   if (!projects.length) return <p className="px-3 py-2 text-small text-mute">Nothing here</p>;
   return (

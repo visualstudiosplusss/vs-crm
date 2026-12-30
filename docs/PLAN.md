@@ -39,7 +39,7 @@ Mobile first. Floating glass bar on phones (Home, Calendar, New project, Project
 - Only the person a task is assigned to, managers and admins can move it. Everyone on the project can comment.
 - Someone can have other roles besides their main one, like an editor who also films. They are then offered for that work, and get its rights. Admin and project manager can only be a main role.
 - Admins can delete any account but their own. The person is signed out at once and comes off open tasks and shoots that are not finished. Finished work, comments and the history keep their name.
-- Admins can add titles like Photographer. Each has the same rights as a standard title.
+- Admins can make roles like Photographer or Studio lead and tick what each may do. The rules are listed in `RULES` in `lib/schedule.ts`. The standard roles keep fixed rules, and only admins handle accounts and roles.
 
 Data, sign-in, history and limits: see [BACKEND.md](BACKEND.md).
 

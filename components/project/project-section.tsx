@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { canManage } from "@/lib/schedule";
+import { can } from "@/lib/schedule";
 import { progress } from "@/lib/projects";
 import { useApp } from "@/lib/store";
 import { openTasks } from "@/lib/tasks";
@@ -29,5 +29,5 @@ export function ProjectSection({ project }: { project: Project }) {
 
 export function NoTasks({ project }: { project: Project }) {
   const { me } = useApp();
-  return <Empty>{canManage(me) && !project.archived ? "Nothing yet. Add a task for each thing to deliver." : "Nothing yet. The project manager adds it."}</Empty>;
+  return <Empty>{can(me, "tasks") && !project.archived ? "Nothing yet. Add a task for each thing to deliver." : "Nothing yet. The project manager adds it."}</Empty>;
 }

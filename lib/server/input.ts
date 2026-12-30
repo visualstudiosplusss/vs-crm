@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { KIT_CATEGORIES } from "../kit.ts";
 import { EDITS, STEPS } from "../projects.ts";
-import { isDay } from "../schedule.ts";
+import { isDay, RULES } from "../schedule.ts";
+import type { Rule } from "../types.ts";
 
 const id = z.uuid();
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -9,6 +10,7 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 const day = z.string().refine((value) => isDay(value) && new Date(`${value}T00:00Z`).toISOString().startsWith(value));
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const role = z.enum(["admin", "manager", "creative", "camera", "helper", "editor"]);
+const rules = z.array(z.enum(Object.keys(RULES) as [Rule, ...Rule[]])).max(20);
 const also = z.array(role.exclude(["admin", "manager"])).max(4);
 const password = z.string().min(10).max(200);
 const proposal = z.string().trim().max(20_000);
@@ -92,7 +94,8 @@ export const changeInput = z.discriminatedUnion("do", [
   z.strictObject({ do: z.literal("setAlso"), id, also }),
   z.strictObject({ do: z.literal("removeUser"), id }),
   // Admin is left out, so nobody becomes one through a harmless-looking title.
-  z.strictObject({ do: z.literal("addTitle"), name: text(40), role: role.exclude(["admin"]) }),
+  z.strictObject({ do: z.literal("addTitle"), name: text(40), role: role.exclude(["admin"]), rules }),
+  z.strictObject({ do: z.literal("editTitle"), id, name: text(40), rules }),
   z.strictObject({ do: z.literal("removeTitle"), id }),
   z.strictObject({ do: z.literal("setPassword"), id, password }),
   z.strictObject({ do: z.literal("pinProject"), id, on: z.boolean() }),

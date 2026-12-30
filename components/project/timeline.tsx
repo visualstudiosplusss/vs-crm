@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { addDays, canManage, crewOf, formatDates, isOn, minutesBetween } from "@/lib/schedule";
+import { addDays, can, crewOf, formatDates, isOn, minutesBetween } from "@/lib/schedule";
 import { useApp } from "@/lib/store";
 import { isDone, isLate, shortDay, spanOf, stageLook } from "@/lib/tasks";
 import type { Day, Project, Task, User } from "@/lib/types";
@@ -38,7 +38,7 @@ export function Timeline({ project, onOpen }: { project: Project; onOpen: (taskI
   const [zoom, setZoom] = useState<keyof typeof ZOOM>("days");
   const [from, setFrom] = useState(addDays(today, -2));
   // Everybody sees their own work, those who manage see all of it.
-  const manages = canManage(me);
+  const manages = can(me, "see");
   const own = shoots.filter((shoot) => shoot.project === project.id && (manages || isOn(shoot, me.id)));
   const tasks = project.tasks.filter((task) => manages || task.assignee === me.id);
 

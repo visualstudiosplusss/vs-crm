@@ -21,7 +21,7 @@ export function AddPersonForm() {
     const email = String(values.get("email")).trim().toLowerCase();
     const password = String(values.get("password"));
     const title = readTitle(String(values.get("role")), titles);
-    if (!name || !title) return setMessage({ text: "Fill in the name and title.", bad: true });
+    if (!name || !title) return setMessage({ text: "Fill in the name and role.", bad: true });
     if (users.some((u) => u.email.toLowerCase() === email)) return setMessage({ text: `${email} already has an account.`, bad: true });
     const { error } = await save({ do: "addUser", name, email, ...title, also, password });
     if (error) return setMessage({ text: error, bad: true });
@@ -34,9 +34,9 @@ export function AddPersonForm() {
     <form onSubmit={add} className="space-y-4">
       <Labelled label="Name"><input name="name" required autoComplete="off" className={field} /></Labelled>
       <Labelled label="Email"><input name="email" type="email" required autoComplete="off" className={field} /></Labelled>
-      <Labelled label="Title">
+      <Labelled label="Role">
         <select name="role" required defaultValue="" className={field}>
-          <option value="" disabled>Choose a title</option>
+          <option value="" disabled>Choose a role</option>
           <TitleOptions titles={titles} />
         </select>
       </Labelled>

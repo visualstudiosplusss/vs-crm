@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { canManage } from "@/lib/schedule";
+import { can } from "@/lib/schedule";
 import { save, tap, useApp } from "@/lib/store";
 import { canMoveTask } from "@/lib/tasks";
 import type { Project, Task } from "@/lib/types";
@@ -16,7 +16,7 @@ export function Todos({ project, task, short }: { project: Project; task: Task; 
   const [adding, setAdding] = useState(!short);
   const [error, setError] = useState("");
   const [sending, setSending] = useState<string[]>([]);
-  const plans = canManage(me) && !project.archived;
+  const plans = can(me, "tasks") && !project.archived;
   const ticks = canMoveTask(me, project, task);
   const done = task.todos.filter((todo) => todo.done).length;
 

@@ -14,8 +14,8 @@ import { WeekStrip } from "./week-strip";
 import { WaitingProjects, type Waiting } from "./waiting-projects";
 
 /** Smaller lists that share one card, one at a time. Only those with something in them have a tab. */
-export function HomePanel({ waiting, mine, gaps, others, crew, shoots, users, me, today, className }: {
-  waiting: Waiting[]; /** Their open shoots, or all of them for those who manage. Left out for who does not shoot. */ mine?: Shoot[]; gaps: Shoot[]; /** Shoots without this person. */ others: Shoot[]; crew: boolean; shoots: Shoot[]; users: User[]; me: User; today: Day; className?: string;
+export function HomePanel({ waiting, mine, gaps, others, crew, plans, shoots, users, me, today, className }: {
+  waiting: Waiting[]; /** Their open shoots, or all of them for those who manage. Left out for who does not shoot. */ mine?: Shoot[]; gaps: Shoot[]; /** Shoots without this person. */ others: Shoot[]; crew: boolean; plans: boolean; shoots: Shoot[]; users: User[]; me: User; today: Day; className?: string;
 }) {
   const tabs = [
     mine && { value: "shoots", label: `Shoots (${mine.length})`, title: crew ? "Shoots" : "Your shoots", look: "aria-pressed:bg-pink" },
@@ -37,7 +37,7 @@ export function HomePanel({ waiting, mine, gaps, others, crew, shoots, users, me
       {tab.value === "shoots" ? (
         <>
           <WeekStrip today={today} shoots={mine!} />
-          {mine!.length ? <ShootCarousel label={tab.title} shoots={mine!.slice(0, 6)} /> : <div className="mt-4"><Empty href={crew ? "/projects/new" : "/calendar"} action={crew ? "New project" : "See the calendar"}>{crew ? "Nothing is planned." : "You are not assigned to a shoot yet."}</Empty></div>}
+          {mine!.length ? <ShootCarousel label={tab.title} shoots={mine!.slice(0, 6)} /> : <div className="mt-4"><Empty href={plans ? "/projects/new" : "/calendar"} action={plans ? "New project" : "See the calendar"}>{crew ? "Nothing is planned." : "You are not assigned to a shoot yet."}</Empty></div>}
         </>
       ) : tab.value === "do" ? <WaitingProjects waiting={waiting} />
         : tab.value === "kit" ? <MissingList gaps={gaps} users={users} me={me} today={today} />

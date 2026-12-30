@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { canShoot, canWriteProposal, hasProposal, STEP_NAMES, STEPS } from "@/lib/projects";
-import { byDate, canLinkShoot, canManage, statusOf } from "@/lib/schedule";
+import { byDate, can, canLinkShoot, statusOf } from "@/lib/schedule";
 import { useApp } from "@/lib/store";
 import { shortDay } from "@/lib/tasks";
 import type { Project, Shoot, Step } from "@/lib/types";
@@ -27,7 +27,7 @@ export function StepColumn({ project, step }: { project: Project; step: Step }) 
   const done = at(project.step) > at(step);
   const now = project.step === step;
   return (
-    <BoardColumn id={step} name={STEP_NAMES[step]} movable={canManage(me) && !project.archived} current={now} look={done ? "bg-green-soft" : now ? "bg-blue-soft" : "bg-ground"} top={<>
+    <BoardColumn id={step} name={STEP_NAMES[step]} movable={can(me, "tasks") && !project.archived} current={now} look={done ? "bg-green-soft" : now ? "bg-blue-soft" : "bg-ground"} top={<>
         <h2 className="flex items-center gap-2 font-medium"><FillIcon share={done ? 1 : now ? 0.5 : 0} />{STEP_NAMES[step]}{done && <span className="sr-only">, finished</span>}</h2>
         {step === "shooting" && <span className="text-small text-mute">({own.length})</span>}
       </>}>
@@ -49,7 +49,7 @@ function ProposalCard({ project }: { project: Project }) {
     : last?.approved && project.step !== "proposal" ? "Approved by the client"
     : last && !last.approved ? "Client wants changes"
     : written ? "Written" : "Not written yet";
-  const action = project.step === "approval" && canManage(me) && !project.archived ? "Write the client's answer"
+  const action = project.step === "approval" && can(me, "projects") && !project.archived ? "Write the client's answer"
     : project.step === "proposal" && canWriteProposal(me, project) ? (written ? "Open the proposal" : "Write the proposal") : undefined;
   return (
     <div className={CARD}>
@@ -66,7 +66,7 @@ function ProposalCard({ project }: { project: Project }) {
 
 function Shoots({ project, shoots }: { project: Project; shoots: Shoot[] }) {
   const { me, everyone: users, today } = useApp();
-  const books = canManage(me) && canShoot(project);
+  const books = can(me, "shoots") && canShoot(project);
   return (
     <>
       {shoots.map((shoot) => {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { addDays, canManage, titleOf } from "@/lib/schedule";
+import { addDays, can, titleOf } from "@/lib/schedule";
 import { useApp } from "@/lib/store";
 import { isLate, openTasks, stageLook, type ProjectTask } from "@/lib/tasks";
 import type { User } from "@/lib/types";
@@ -22,7 +22,7 @@ type Show = "all" | "week" | "late";
 export function TeamScreen() {
   const { me, users, projects, today } = useApp();
   const [show, setShow] = useState<Show>("all");
-  if (!canManage(me)) return <Section title="Team tasks"><Empty href="/" action="Home">Only project managers and admins see everyone&apos;s tasks.</Empty></Section>;
+  if (!can(me, "see")) return <Section title="Team tasks"><Empty href="/" action="Home">Your role only shows your own work.</Empty></Section>;
 
   const all = openTasks(projects, () => true);
   const week = all.filter(({ task }) => task.due && task.due >= today && task.due <= addDays(today, 6));

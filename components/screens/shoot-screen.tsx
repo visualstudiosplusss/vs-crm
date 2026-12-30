@@ -1,6 +1,6 @@
 "use client";
 
-import { canLinkShoot, canManage, statusOf } from "@/lib/schedule";
+import { canLinkShoot, can, statusOf } from "@/lib/schedule";
 import { tap, useApp } from "@/lib/store";
 import { hasProposal } from "@/lib/projects";
 import { DriveLink } from "../project/drive-link";
@@ -27,7 +27,7 @@ export function ShootScreen({ id }: { id: string }) {
         return (
         <>
           <TopBar back={`/projects/${shoot.project}`} backLabel={project.name}>
-            {canManage(me) && !shoot.archived && (
+            {can(me, "shoots") && !shoot.archived && (
               <Menu items={[
                 { label: "Edit shoot", icon: "edit", href: `/shoots/${shoot.id}/edit` },
                 { label: "Reschedule", icon: "reschedule", href: `/shoots/${shoot.id}/reschedule` },
@@ -47,7 +47,7 @@ export function ShootScreen({ id }: { id: string }) {
                 <div className="mt-4"><DriveLink link={shoot.link} of={shoot.name} change={canLinkShoot(me, shoot) ? (link) => ({ do: "linkShoot", id: shoot.id, link }) : undefined} /></div>
               </Section>
             )}
-            <CrewSection shoot={shoot} users={users} edit={canManage(me) && !shoot.archived ? `/shoots/${shoot.id}/edit#crew` : undefined} />
+            <CrewSection shoot={shoot} users={users} edit={can(me, "shoots") && !shoot.archived ? `/shoots/${shoot.id}/edit#crew` : undefined} />
             <div className="flex flex-col gap-4 *:last:grow">
               <KitSection shoot={shoot} me={me} />
               <LocationSection location={shoot.location} />
