@@ -1,10 +1,13 @@
 "use client";
 
-import { saveUser, useApp } from "@/lib/store";
-import type { Role } from "@/lib/types";
+import { useRouter } from "next/navigation";
+import { newPassword } from "@/lib/new-password";
+import { save, setNotice, tap, useApp } from "@/lib/store";
+import type { Role, User } from "@/lib/types";
 import { AddPersonForm } from "../account/add-person-form";
 import { TitleOptions } from "../account/title-select";
 import { Empty } from "../ui/empty";
+import { IconButton } from "../ui/icon-button";
 import { PageHeader } from "../ui/page-header";
 import { Person } from "../ui/person";
 import { Section } from "../ui/section";
@@ -12,9 +15,20 @@ import { list } from "../ui/styles";
 
 export function PeopleScreen() {
   const { me, users } = useApp();
+  const router = useRouter();
   if (me.role !== "admin") {
     return <Section title="Accounts"><Empty href="/" action="Home">Only admins can manage accounts.</Empty></Section>;
   }
+  const reset = async (user: User) => {
+    if (!confirm(`Give ${user.name} a new password? The old one stops working and they are signed out everywhere.`)) return;
+    const password = newPassword();
+    const { error } = await save({ do: "setPassword", id: user.id, password });
+    if (error) return setNotice(error);
+    prompt(`New password for ${user.name}. Copy it now, it is not shown again.`, password);
+    // Their own sign-in ended too.
+    if (user.id === me.id) router.replace("/login");
+  };
+
   return (
     <>
       <PageHeader title="Accounts" sub={`${users.length} people`} />
@@ -29,11 +43,12 @@ export function PeopleScreen() {
                     aria-label={`Title for ${user.name}`}
                     value={user.role}
                     disabled={user.id === me.id}
-                    onChange={(e) => saveUser({ ...user, role: e.target.value as Role })}
+                    onChange={(e) => tap({ do: "setRole", id: user.id, role: e.target.value as Role })}
                     className="min-h-11 w-38 shrink-0 rounded-xl border border-line bg-white pl-2 text-small max-lg:text-body max-lg:tracking-tighter disabled:border-transparent disabled:opacity-60"
                   >
                     <TitleOptions />
                   </select>
+                  <IconButton icon="key" label={`New password for ${user.name}`} onClick={() => reset(user)} />
                 </Person>
               </li>
             ))}

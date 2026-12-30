@@ -11,6 +11,7 @@ const names: Record<KitCategory, string[]> = {
 
 export const KIT_CATEGORIES = Object.keys(names) as KitCategory[];
 
+/** What the inventory starts with. */
 export const KIT: KitItem[] = KIT_CATEGORIES.flatMap((category) =>
   names[category].map((name) => ({
     id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),

@@ -18,20 +18,17 @@ export function ManagersOnly({ children }: { children: React.ReactNode }) {
 }
 
 export function NewShootScreen() {
-  const { shoots, archive, today, ready } = useApp();
+  const { shoots, archive, today } = useApp();
   const asked = useSearchParams().get("date");
   const date = isDay(asked) ? asked : today;
   const code = nextCode([...shoots, ...archive]);
   return (
     <ManagersOnly>
       <PageHeader title="New shoot" sub={code} />
-      {/* The next free code depends on shoots saved in this browser, so wait for them. */}
-      {ready && (
-        <ShootForm shoot={{
-          id: "", code, name: "", client: "", location: "", date, endDate: date,
-          call: "09:00", wrap: "17:00", crew: {}, proposal: "", files: [], kit: [], logs: [],
-        }} />
-      )}
+      <ShootForm shoot={{
+        id: "", code, name: "", client: "", location: "", date, endDate: date,
+        call: "09:00", wrap: "17:00", crew: {}, proposal: "", files: [], kit: [], logs: [],
+      }} />
     </ManagersOnly>
   );
 }

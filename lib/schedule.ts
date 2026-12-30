@@ -10,7 +10,13 @@ export const TITLES: Record<Role, string> = {
   helper: "Helper",
 };
 
+export const MAX_PDF_MB = 25;
+
 // --- Dates ---
+
+/** The studio's time now. The same on every server and phone, wherever they are. */
+export const localNow = (): Stamp =>
+  new Date().toLocaleString("sv-SE", { timeZone: "Asia/Colombo" }).slice(0, 16).replace(" ", "T");
 
 const utc = (day: Day) => new Date(`${day}T00:00Z`);
 
@@ -171,6 +177,16 @@ export function unarchive(shoot: Shoot, shoots: Shoot[], today: Day): Shoot {
   };
 }
 
+/** Takes an item out of the inventory and off every unfinished shoot, archived ones too. Finished shoots keep it. */
+export function withoutKit(data: Data, id: string, today: Day): Data {
+  return {
+    ...data,
+    kit: data.kit.map((item) => (item.id === id ? { ...item, removed: true } : item)),
+    shoots: data.shoots.map((shoot) =>
+      isOpen({ ...shoot, archived: undefined }, today) ? { ...shoot, kit: shoot.kit.filter((k) => k !== id) } : shoot),
+  };
+}
+
 /** The next day to shoot: today, or the first day still ahead without times. */
 export const nextDay = (shoot: Shoot, today: Day): Day | undefined =>
   daysOf(shoot).find((day) => day >= today && !logOn(shoot, day));
@@ -180,7 +196,7 @@ export function daysAway(day: Day, today: Day): string {
   return days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
 }
 
-export function searchShoots({ shoots, users }: Data, query: string): Shoot[] {
+export function searchShoots({ shoots, users }: Pick<Data, "shoots" | "users">, query: string): Shoot[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return shoots.filter((shoot) => {
     const crew = users.filter((u) => isOn(shoot, u.id)).map((u) => u.name);
@@ -201,6 +217,7 @@ export const canWriteProposal = (user: User, shoot: Shoot) =>
   !shoot.archived && (canManage(user) || shoot.crew.creative === user.id);
 export const canPickKit = (user: User, shoot: Shoot) =>
   !shoot.archived && (user.role === "admin" || shoot.crew.camera === user.id);
+export const canEditInventory = (user: User) => user.role === "admin" || user.role === "camera";
 export const canLogTime = (user: User, shoot: Shoot) =>
   !shoot.archived && (user.role === "admin" || isOn(shoot, user.id));
 

@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { KIT, KIT_CATEGORIES } from "@/lib/kit";
+import { KIT_CATEGORIES } from "@/lib/kit";
 import { canPickKit, formatDates, takenKit } from "@/lib/schedule";
-import { saveShoot, useApp } from "@/lib/store";
+import { tap, useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
 import { KitOption } from "../shoots/kit-option";
 import { WithShoot } from "../shoots/with-shoot";
@@ -20,7 +20,7 @@ export function KitScreen({ id }: { id: string }) {
 }
 
 function KitPicker({ shoot }: { shoot: Shoot }) {
-  const { me, shoots } = useApp();
+  const { me, shoots, kit } = useApp();
   const back = `/shoots/${shoot.id}`;
   if (!canPickKit(me, shoot)) {
     return <Section title="Kit"><Empty href={back} action="Back to the shoot">Only the camera person on this shoot can change its kit.</Empty></Section>;
@@ -28,7 +28,7 @@ function KitPicker({ shoot }: { shoot: Shoot }) {
 
   const taken = takenKit(shoots, shoot.date, shoot.endDate, shoot.id);
   const toggle = (id: string) =>
-    saveShoot({ ...shoot, kit: shoot.kit.includes(id) ? shoot.kit.filter((k) => k !== id) : [...shoot.kit, id] });
+    tap({ do: "setKit", id: shoot.id, item: id, on: !shoot.kit.includes(id) });
 
   return (
     <>
@@ -37,10 +37,10 @@ function KitPicker({ shoot }: { shoot: Shoot }) {
         <p className="mt-4 lg:mt-0">For {formatDates(shoot, { weekday: "long", day: "numeric", month: "long" })}. Changes save as you tap.</p>
       </PageHeader>
       <div className={`${modules} md:grid-cols-2`}>
-        {KIT_CATEGORIES.map((category) => (
+        {KIT_CATEGORIES.filter((category) => kit.some((item) => item.category === category)).map((category) => (
           <Section key={category} title={category}>
             <div className={list}>
-              {KIT.filter((item) => item.category === category).map((item) => (
+              {kit.filter((item) => item.category === category).map((item) => (
                 <KitOption key={item.id} item={item} checked={shoot.kit.includes(item.id)} outWith={taken.get(item.id)} onToggle={() => toggle(item.id)} />
               ))}
             </div>

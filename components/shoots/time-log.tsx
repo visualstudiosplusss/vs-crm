@@ -1,7 +1,7 @@
 "use client";
 
 import { canLogTime, dayLabel, daysOf, elapsed, formatDay, logOn, nextDay, statusOf } from "@/lib/schedule";
-import { localNow, saveShoot, useApp } from "@/lib/store";
+import { tap, useApp } from "@/lib/store";
 import type { Day, DayLog, Shoot } from "@/lib/types";
 import { Icon } from "../ui/icon";
 import { IconButton } from "../ui/icon-button";
@@ -24,11 +24,6 @@ export function TimeLog({ shoot }: { shoot: Shoot }) {
     unlogged: "Times missing",
   }[status];
 
-  const setLogs = (logs: DayLog[]) => saveShoot({ ...shoot, logs });
-  const start = () => setLogs([...shoot.logs, { start: localNow() }]);
-  const end = () => last && setLogs([...shoot.logs.slice(0, -1), { ...last, end: localNow() }]);
-  const undo = () => last && setLogs(last.end ? [...shoot.logs.slice(0, -1), { start: last.start }] : shoot.logs.slice(0, -1));
-
   const next = nextDay(shoot, today) ?? today;
   const canStart = shoot.date <= today && !logOn(shoot, today);
   const name = (day: Day) => dayLabel(shoot, day).replace(/ of .*/, "").toLowerCase() || "shoot";
@@ -43,9 +38,9 @@ export function TimeLog({ shoot }: { shoot: Shoot }) {
       {canLogTime(me, shoot) && (
         <>
           <div className="mt-4 flex items-center gap-2">
-            {live && <button onClick={end} className={`${button()} flex-1`}><Icon name="stop" size={18} /> End {name(last!.start.slice(0, 10))}</button>}
-            {!live && status !== "done" && <button disabled={!canStart} onClick={start} className={`${button()} flex-1`}><Icon name="play" size={18} /> Start {name(next)}</button>}
-            {last && <IconButton icon="undo" label={`Undo ${last.end ? "end" : "start"}`} onClick={undo} />}
+            {live && <button onClick={() => tap({ do: "endDay", id: shoot.id })} className={`${button()} flex-1`}><Icon name="stop" size={18} /> End {name(last!.start.slice(0, 10))}</button>}
+            {!live && status !== "done" && <button disabled={!canStart} onClick={() => tap({ do: "startDay", id: shoot.id })} className={`${button()} flex-1`}><Icon name="play" size={18} /> Start {name(next)}</button>}
+            {last && <IconButton icon="undo" label={`Undo ${last.end ? "end" : "start"}`} onClick={() => tap({ do: "undoDay", id: shoot.id })} />}
           </div>
           {!live && status !== "done" && !canStart && <p className="mt-2 text-small text-mute">You can start on {formatDay(next, { weekday: "long", day: "numeric", month: "long" })}.</p>}
         </>

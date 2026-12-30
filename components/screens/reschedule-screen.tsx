@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { busyPeople, crewOf, daysLeft, earliestMove, formatDates, formatDay, reschedule, takenKit } from "@/lib/schedule";
-import { KIT } from "@/lib/kit";
-import { saveShoot, useApp } from "@/lib/store";
+import { save, useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
 import { MonthCard } from "../calendar/month-card";
 import { WithShoot } from "../shoots/with-shoot";
@@ -27,9 +26,11 @@ export function RescheduleScreen({ id }: { id: string }) {
 }
 
 function Reschedule({ shoot }: { shoot: Shoot }) {
-  const { users, shoots, today } = useApp();
+  const { users, shoots, kit, today } = useApp();
   const router = useRouter();
   const [draft, setDraft] = useState<Shoot>(() => daysLeft(shoot, today));
+  const [saving, setSaving] = useState(false);
+  const [refusal, setRefusal] = useState("");
   const back = `/shoots/${shoot.id}`;
 
   const left = daysLeft(shoot, today);
@@ -40,16 +41,19 @@ function Reschedule({ shoot }: { shoot: Shoot }) {
   const busy = busyPeople(shoots, draft.date, draft.endDate, shoot.id);
   const taken = takenKit(shoots, draft.date, draft.endDate, shoot.id);
   const clashes = crew.filter((user) => busy.has(user.id));
-  const lostKit = KIT.filter((item) => shoot.kit.includes(item.id) && taken.has(item.id));
+  const lostKit = kit.filter((item) => shoot.kit.includes(item.id) && taken.has(item.id));
   // Black days in the month: someone on this crew is on another shoot.
   const crewShoots = shoots.filter((s) => s.id !== shoot.id && crew.some((user) => busyPeople([s], s.date).has(user.id)));
 
   const same = !left.extra && draft.date === left.date && draft.call === shoot.call && draft.wrap === shoot.wrap;
   const problem = same ? "" : draft.date < earliest ? `Pick ${formatDay(earliest, long)} or a later day.` : draft.wrap <= draft.call ? "The end time must be after the start time." : "";
 
-  const move = () => {
-    saveShoot({ ...reschedule(shoot, draft.date, today), call: draft.call, wrap: draft.wrap, kit: shoot.kit.filter((id) => !taken.has(id)) });
-    router.push(back);
+  const move = async () => {
+    setSaving(true);
+    const { error } = await save({ do: "reschedule", id: shoot.id, date: draft.date, call: draft.call, wrap: draft.wrap });
+    setSaving(false);
+    setRefusal(error ?? "");
+    if (!error) router.push(back);
   };
   const time = (key: "call" | "wrap", label: string) => (
     <Labelled label={label}>
@@ -69,7 +73,7 @@ function Reschedule({ shoot }: { shoot: Shoot }) {
         <MonthCard day={draft.date} until={draft.endDate} today={today} shoots={crewShoots} onPick={(date) => setDraft({ ...draft, ...pickDates(reschedule(shoot, date, today)) })} />
         <Section title={formatDates(draft, long)}>
           <div className="grid grid-cols-2 gap-4">{time("call", "Daily start")}{time("wrap", "Daily end")}</div>
-          {problem && <p role="alert" className="mt-4 text-small text-alert">{problem}</p>}
+          {(problem || refusal) && <p role="alert" className="mt-4 text-small text-alert">{problem || refusal}</p>}
           <ul className={`mt-4 ${list}`}>
             {crew.map((user) => {
               const other = busy.get(user.id);
@@ -89,7 +93,7 @@ function Reschedule({ shoot }: { shoot: Shoot }) {
         {clashes.length > 0 && !same && !problem ? (
           <Link href={`${back}/edit?${new URLSearchParams({ date: draft.date, call: draft.call, wrap: draft.wrap })}`} className={`${button()} w-full`}><Icon name="people" size={20} /> Change crew for these dates</Link>
         ) : (
-          <button disabled={same || !!problem} onClick={move} className={`${button()} w-full disabled:bg-coal disabled:opacity-100 disabled:text-white/60`}><Icon name="reschedule" size={20} /> {same ? "Pick a new day" : left.extra ? "Add shoot day" : started ? "Move days left" : "Move shoot"}</button>
+          <button disabled={same || !!problem || saving} onClick={move} className={`${button()} w-full disabled:bg-coal disabled:opacity-100 disabled:text-white/60`}><Icon name="reschedule" size={20} /> {same ? "Pick a new day" : left.extra ? "Add shoot day" : started ? "Move days left" : "Move shoot"}</button>
         )}
       </FloatingAction>
     </>

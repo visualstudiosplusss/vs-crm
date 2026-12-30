@@ -1,5 +1,5 @@
 import type { IconName } from "../ui/icon";
-import { canManage } from "@/lib/schedule";
+import { canEditInventory, canManage } from "@/lib/schedule";
 import type { User } from "@/lib/types";
 
 export type NavLink = { href: string; label: string; icon: IconName; phone: boolean };
@@ -11,6 +11,8 @@ export function linksFor(user: User): NavLink[] {
     { href: "/calendar", label: "Calendar", icon: "calendar", phone: true },
     canManage(user) && { href: "/shoots/new", label: "New shoot", icon: "create", phone: true },
     { href: "/shoots", label: "Shoots", icon: "search", phone: true },
+    // Admins already have five tabs, so on phones they reach it from Me.
+    canEditInventory(user) && { href: "/kit", label: "Inventory", icon: "camera", phone: user.role === "camera" },
     user.role === "admin" && { href: "/people", label: "Accounts", icon: "people", phone: false },
     { href: "/me", label: "Me", icon: "person", phone: true },
   ];

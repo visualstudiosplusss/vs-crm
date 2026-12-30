@@ -14,6 +14,8 @@ export type KitItem = {
   id: string;
   name: string;
   category: KitCategory;
+  /** No longer in the inventory, kept so finished shoots can still name it. */
+  removed?: boolean;
 };
 
 /** Calendar day, "YYYY-MM-DD". */
@@ -24,7 +26,7 @@ export type Stamp = string;
 /** One day of shooting. No `end` means it is running. */
 export type DayLog = { start: Stamp; end?: Stamp };
 
-/** A PDF's details. The file itself is stored by id in lib/files.ts. */
+/** A PDF's details. The file itself is in object storage, see lib/server/storage.ts. */
 export type ProposalFile = { id: string; name: string; size: number };
 
 export type Shoot = {
@@ -53,4 +55,4 @@ export type Shoot = {
 
 export type ShootStatus = "live" | "upcoming" | "between" | "done" | "unlogged" | "archived";
 
-export type Data = { users: User[]; shoots: Shoot[] };
+export type Data = { users: User[]; shoots: Shoot[]; kit: KitItem[] };

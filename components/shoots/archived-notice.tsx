@@ -1,6 +1,6 @@
 import { useRouter } from "next/navigation";
 import { canManage, crewOf, unarchive } from "@/lib/schedule";
-import { deleteShoot, saveShoot, useApp } from "@/lib/store";
+import { save, setNotice, useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
 import { Icon } from "../ui/icon";
 import { Section } from "../ui/section";
@@ -14,14 +14,16 @@ export function ArchivedNotice({ shoot }: { shoot: Shoot }) {
   const lostCrew = crewOf(shoot, users).filter((user) => !crewOf(back, users).includes(user));
   const lostKit = shoot.kit.length - back.kit.length;
 
-  const restore = () => {
-    saveShoot(back);
-    if (lostCrew.length) router.push(`/shoots/${shoot.id}/edit`);
+  const restore = async () => {
+    const { error } = await save({ do: "restore", id: shoot.id });
+    setNotice(error ?? "");
+    if (!error && lostCrew.length) router.push(`/shoots/${shoot.id}/edit`);
   };
-  const remove = () => {
+  const remove = async () => {
     if (!confirm(`Delete ${shoot.name} for good? Its proposal, PDFs and recorded times go too. This cannot be undone.`)) return;
-    router.replace("/shoots");
-    deleteShoot(shoot);
+    const { error } = await save({ do: "deleteShoot", id: shoot.id });
+    setNotice(error ?? "");
+    if (!error) router.replace("/shoots");
   };
 
   return (

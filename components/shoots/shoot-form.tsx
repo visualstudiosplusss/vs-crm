@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { busyPeople, CREW_ROLES, dayCount, moveTo, takenKit } from "@/lib/schedule";
-import { newId, saveShoot, useApp } from "@/lib/store";
+import { save as send, useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
 import { FloatingAction } from "../ui/floating-action";
 import { Icon } from "../ui/icon";
@@ -13,12 +13,15 @@ import { button, field, modules } from "../ui/styles";
 import { ProposalFiles } from "./proposal-files";
 import { CrewPicker } from "./crew-picker";
 
+const FIELDS = ["code", "name", "client", "location", "date", "endDate", "call", "wrap", "proposal", "crew"] as const;
+
 /** Creates a shoot, or edits one when `shoot.id` is set. `start` fills the form with other values than the saved ones. */
 export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoot }) {
   const { users, shoots, archive } = useApp();
   const router = useRouter();
   const [draft, setDraft] = useState(start);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const busy = busyPeople(shoots, draft.date, draft.endDate, shoot.id);
   const taken = takenKit(shoots, draft.date, draft.endDate, shoot.id);
@@ -37,18 +40,17 @@ export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoo
     setError("");
   };
 
-  function save(event: React.SubmitEvent) {
+  async function save(event: React.SubmitEvent) {
     event.preventDefault();
+    if (saving) return;
     const next: Shoot = {
       ...draft,
-      id: shoot.id || newId(),
       code: draft.code.trim().toUpperCase(),
       name: draft.name.trim(),
       client: draft.client.trim(),
       location: draft.location.trim(),
       proposal: draft.proposal.trim(),
       crew,
-      kit: draft.kit.filter((id) => !taken.has(id)),
     };
     if (!next.code || !next.name || !next.client || !next.location) return setError("Fill in the name, client, location and code.");
     if ([...shoots, ...archive].some((s) => s.code === next.code && s.id !== shoot.id)) return setError(`${next.code} is already used. Choose another code.`);
@@ -59,8 +61,19 @@ export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoo
     if (next.wrap <= next.call) return setError("The end time must be after the start time.");
     if (!crew.creative) return setError("Choose a creative who is free on every day.");
     if (!crew.camera) return setError("Choose a camera person who is free on every day.");
-    saveShoot(next);
-    router.push(`/shoots/${next.id}`);
+    setSaving(true);
+    const files = next.files.map((file) => file.id);
+    // Only what this person changed, so an edit made elsewhere in the meantime stays.
+    const changed = Object.fromEntries(FIELDS.filter((key) => JSON.stringify(next[key]) !== JSON.stringify(shoot[key])).map((key) => [key, next[key]]));
+    const result = await send(shoot.id
+      ? { do: "editShoot", id: shoot.id, shoot: { ...changed, ...(files.join() !== shoot.files.map((file) => file.id).join() && { files }) } }
+      : {
+        do: "createShoot",
+        shoot: { code: next.code, name: next.name, client: next.client, location: next.location, date: next.date, endDate: next.endDate, call: next.call, wrap: next.wrap, proposal: next.proposal, crew, files },
+      });
+    setSaving(false);
+    if (result.error !== undefined) return setError(result.error);
+    router.push(`/shoots/${result.id}`);
   }
 
   const input = (key: "name" | "client" | "location" | "code" | "date" | "endDate" | "call" | "wrap", label: string, type = "text", placeholder?: string) => (
@@ -97,7 +110,9 @@ export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoo
             <Labelled label="Idea (optional)">
               <textarea rows={4} value={draft.proposal} onChange={(e) => set({ proposal: e.target.value })} placeholder="The idea, the shots, the mood" className={field} />
             </Labelled>
-            <ProposalFiles files={draft.files} canEdit onChange={(change) => setDraft((current) => ({ ...current, files: change(current.files) }))} />
+            <ProposalFiles files={draft.files} canEdit
+              onAdd={(file) => setDraft((current) => ({ ...current, files: [...current.files, file] }))}
+              onRemove={(id) => setDraft((current) => ({ ...current, files: current.files.filter((file) => file.id !== id) }))} />
           </div>
         </Section>
         <Section title="Crew" className="lg:max-xl:col-start-2 lg:max-xl:row-span-2 lg:max-xl:row-start-1">
@@ -106,7 +121,7 @@ export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoo
       </div>
       <FloatingAction>
         <p role="alert" className="mb-2 rounded-block bg-white p-4 text-alert empty:hidden">{error && <span key={error} className="shake block">{error}</span>}</p>
-        <button className={`${button()} w-full`}><Icon name={shoot.id ? "check" : "plus"} size={20} /> {shoot.id ? "Save changes" : "Create shoot"}</button>
+        <button disabled={saving} className={`${button()} w-full`}><Icon name={shoot.id ? "check" : "plus"} size={20} /> {saving ? "Saving" : shoot.id ? "Save changes" : "Create shoot"}</button>
       </FloatingAction>
     </form>
   );

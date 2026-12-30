@@ -1,0 +1,223 @@
+// Rules Prisma cannot express (checks, names that ignore capitals, add-only history) are in the first migration.
+generator client {
+  provider            = "prisma-client"
+  output              = "../lib/generated/prisma"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  admin
+  manager
+  creative
+  camera
+  helper
+
+  @@map("role")
+}
+
+enum Job {
+  creative
+  camera
+  helper
+
+  @@map("job")
+}
+
+enum KitCategory {
+  Camera
+  Lens
+  Light
+  Sound
+  Support
+  Drone
+
+  @@map("kit_category")
+}
+
+model User {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  /// Always lower case.
+  email     String   @unique
+  role      Role
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  password Password?
+  crew     ShootCrew[]
+  files    ProposalFile[]
+  history  History[]
+
+  @@map("users")
+}
+
+/// Apart from the account, so reading people can never include it.
+model Password {
+  userId  String @id @map("user_id") @db.Uuid
+  /// "salt:hash", made with scrypt.
+  hash    String
+  /// Goes up with each new password, which signs out every device that used the old one.
+  version Int    @default(1)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("passwords")
+}
+
+model Client {
+  id     String  @id @default(uuid(7)) @db.Uuid
+  name   String
+  shoots Shoot[]
+
+  @@map("clients")
+}
+
+model Location {
+  id     String  @id @default(uuid(7)) @db.Uuid
+  name   String
+  shoots Shoot[]
+
+  @@map("locations")
+}
+
+/// Dates and planned times are the shoot's local time, as typed.
+model Shoot {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  code       String    @unique
+  name       String
+  clientId   String    @map("client_id") @db.Uuid
+  locationId String    @map("location_id") @db.Uuid
+  startDate  DateTime  @map("start_date") @db.Date
+  endDate    DateTime  @map("end_date") @db.Date
+  movedFrom  DateTime? @map("moved_from") @db.Date
+  callTime   DateTime  @map("call_time") @db.Time(0)
+  wrapTime   DateTime  @map("wrap_time") @db.Time(0)
+  proposal   String    @default("")
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  client   Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  location Location @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  crew   ShootCrew[]
+  kit    ShootKit[]
+  logs   DayLog[]
+  files  ProposalFile[]
+
+  @@index([clientId])
+  @@index([locationId])
+  @@index([endDate, startDate])
+  @@map("shoots")
+}
+
+model ShootCrew {
+  shootId String @map("shoot_id") @db.Uuid
+  job     Job
+  userId  String @map("user_id") @db.Uuid
+
+  shoot Shoot @relation(fields: [shootId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([shootId, job])
+  @@index([userId])
+  @@map("shoot_crew")
+}
+
+model KitItem {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  name      String
+  category  KitCategory
+  /// Set when it leaves the inventory. Finished shoots still name it.
+  removedAt DateTime?   @map("removed_at") @db.Timestamptz(3)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  shoots ShootKit[]
+
+  @@map("kit_items")
+}
+
+model ShootKit {
+  shootId   String @map("shoot_id") @db.Uuid
+  kitItemId String @map("kit_item_id") @db.Uuid
+
+  shoot Shoot   @relation(fields: [shootId], references: [id], onDelete: Cascade)
+  item  KitItem @relation(fields: [kitItemId], references: [id], onDelete: Restrict)
+
+  @@id([shootId, kitItemId])
+  @@index([kitItemId])
+  @@map("shoot_kit")
+}
+
+/// The recorded times of one day of shooting, in local time. No end means it is running.
+model DayLog {
+  shootId   String    @map("shoot_id") @db.Uuid
+  day       DateTime  @db.Date
+  startedAt DateTime  @map("started_at") @db.Timestamp(0)
+  endedAt   DateTime? @map("ended_at") @db.Timestamp(0)
+
+  shoot Shoot @relation(fields: [shootId], references: [id], onDelete: Cascade)
+
+  @@id([shootId, day])
+  @@index([day])
+  @@map("day_logs")
+}
+
+/// A PDF's details. The PDF is in object storage as "proposals/<id>.pdf".
+model ProposalFile {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  /// Empty until the upload is attached to a shoot.
+  shootId      String?   @map("shoot_id") @db.Uuid
+  name         String
+  size         Int
+  uploadedById String    @map("uploaded_by") @db.Uuid
+  /// Set once the server has checked the stored file.
+  readyAt      DateTime? @map("ready_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  shoot      Shoot? @relation(fields: [shootId], references: [id], onDelete: Cascade)
+  uploadedBy User   @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([shootId])
+  @@index([uploadedById])
+  @@map("proposal_files")
+}
+
+enum Subject {
+  shoot
+  user
+  kit
+
+  @@map("subject")
+}
+
+/// Who changed what. Only ever added to, and kept when the subject is deleted, so there is no link to it.
+model History {
+  id          BigInt   @id @default(autoincrement())
+  at          DateTime @default(now()) @db.Timestamptz(3)
+  actorId     String   @map("actor_id") @db.Uuid
+  action      String
+  subject     Subject
+  subjectId   String   @map("subject_id") @db.Uuid
+  subjectName String   @map("subject_name")
+  before      Json
+  after       Json
+
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([subjectId, at])
+  @@index([actorId, at])
+  @@map("history")
+}
+
+model RateLimit {
+  key         String   @id
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+  count       Int
+
+  @@index([windowStart])
+  @@map("rate_limits")
+}

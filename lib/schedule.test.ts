@@ -3,10 +3,9 @@ import { test } from "node:test";
 import { KIT } from "./kit.ts";
 import {
   addDays, busyPeople, formatDuration, minutesBetween, monthGrid, nextCode,
-  searchShoots, shiftMonth, statusOf, takenKit, dayLabel, moveTo, reschedule, daysOf, runsOn, elapsed, unarchive, canLogTime, daysAway, nextDay,
+  searchShoots, shiftMonth, statusOf, takenKit, dayLabel, moveTo, reschedule, daysOf, runsOn, elapsed, unarchive, canLogTime, daysAway, nextDay, withoutKit, isOpen, canEditInventory,
 } from "./schedule.ts";
 import { seed } from "./seed.ts";
-import { upgrade } from "./upgrade.ts";
 
 const today = "2026-12-29";
 const data = seed(`${today}T10:15`);
@@ -75,13 +74,6 @@ test("a three-day shoot runs one day at a time and books crew throughout", () =>
   assert.equal(busyPeople([base], "2027-01-02").size, 0);
 });
 
-test("data saved before multi-day shoots still loads with its times", () => {
-  const { endDate, files, logs, ...old } = data.shoots[0];
-  const saved = { users: data.users, shoots: [{ ...old, startedAt: logs[0].start, endedAt: logs[0].end }] };
-  assert.deepEqual(upgrade(saved).shoots[0], { ...old, endDate, files, logs });
-  assert.deepEqual(upgrade(data), data);
-});
-
 test("moving a shoot keeps its length and remembers the old day", () => {
   const shoot = { ...data.shoots[0], date: "2026-12-30", endDate: "2027-01-01" };
   const moved = moveTo(shoot, "2027-01-30");
@@ -122,4 +114,16 @@ test("the next shoot day skips days already worked", () => {
   const shoot = { ...data.shoots[0], date: "2026-12-29", endDate: "2026-12-31", logs: [{ start: "2026-12-29T09:00", end: "2026-12-29T17:00" }] };
   assert.equal(nextDay(shoot, today), "2026-12-30");
   assert.deepEqual([today, "2026-12-30", "2027-01-02"].map((day) => daysAway(day, today)), ["Today", "Tomorrow", "In 4 days"]);
+});
+
+test("removing kit takes it off unfinished shoots only", () => {
+  const id = "sony-fx3-1";
+  const all = { ...data, shoots: data.shoots.map((s) => (s.name === "Autumn drop" ? { ...s, kit: [id, "canon-r5"], archived: true } : s)) };
+  const after = withoutKit(all, id, today);
+  assert.equal(after.kit.find((item) => item.id === id)?.removed, true);
+  assert.equal(after.shoots.some((s) => (s.archived || isOpen(s, today)) && s.kit.includes(id)), false);
+  const past = (d: typeof all) => d.shoots.filter((s) => statusOf(s, today) === "done" && s.kit.includes(id)).length;
+  assert.ok(past(all) > 0 && past(after) === past(all));
+  assert.deepEqual(after.shoots.find((s) => s.name === "Autumn drop")?.kit, ["canon-r5"]);
+  assert.deepEqual([...new Set(data.users.filter(canEditInventory).map((u) => u.role))], ["admin", "camera"]);
 });

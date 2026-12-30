@@ -1,28 +1,27 @@
 "use client";
 
-import { TITLES } from "@/lib/schedule";
+import { useActionState, useState } from "react";
 import { signIn } from "@/lib/session";
-import { useStore } from "@/lib/store";
-import { Icon } from "../ui/icon";
+import { Labelled } from "../ui/labelled";
 import { PageHeader } from "../ui/page-header";
-import { Person } from "../ui/person";
 import { Section } from "../ui/section";
-import { list } from "../ui/styles";
+import { button, field } from "../ui/styles";
 
 export function LoginScreen() {
-  const { users } = useStore();
+  const [error, action, busy] = useActionState(signIn, "");
+  // Kept here, because the form empties itself after each try.
+  const [email, setEmail] = useState("");
   return (
     <main className="mx-auto max-w-lg px-2 pt-6 pb-6">
       <PageHeader title="VS+" sub="Shoots" />
-      <Section title="Choose an account">
-        <p className="mb-2 text-small text-mute">Demo sign-in, no password. Each title sees different actions.</p>
-        <ul className={list}>
-          {users.map((user) => (
-            <li key={user.id}>
-              <button onClick={() => signIn(user.id)} className="w-full"><Person user={user} detail={TITLES[user.role]} size={42}><Icon name="right" size={20} /></Person></button>
-            </li>
-          ))}
-        </ul>
+      <Section title="Sign in">
+        <form action={action} className="space-y-4">
+          <Labelled label="Email"><input name="email" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={field} /></Labelled>
+          <Labelled label="Password"><input name="password" type="password" required autoComplete="current-password" className={field} /></Labelled>
+          <button disabled={busy} className={`${button()} w-full`}>{busy ? "Signing in" : "Sign in"}</button>
+          <p role="alert" className="text-small text-alert empty:hidden">{!busy && error}</p>
+          <p className="text-small text-mute">No account, or forgot your password? Ask your admin.</p>
+        </form>
       </Section>
     </main>
   );

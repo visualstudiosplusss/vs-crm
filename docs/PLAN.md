@@ -4,7 +4,7 @@ Mobile first. Floating glass bar on phones (Home, Calendar, New, Shoots, Me), le
 
 | Route | What it holds | Who |
 |---|---|---|
-| `/login` | Choose a demo account | Everyone |
+| `/login` | Email and password from an admin | Everyone |
 | `/` | Today, your live or next shoot, next up, who is free, shoots missing something | Everyone; free crew and gaps for admin + manager |
 | `/calendar?date=&view=` | Month, then one day as Shoots (timeline), People, Kit | Everyone; People for admin + manager |
 | `/shoots?q=&status=` | Search and filter all shoots, past included | Everyone |
@@ -14,10 +14,13 @@ Mobile first. Floating glass bar on phones (Home, Calendar, New, Shoots, Me), le
 | Archive and delete (on `/shoots/[id]`) | Archive hides a shoot and frees its crew and kit. Archived shoots can be restored or deleted for good | Admin + manager, once no day is running |
 | `/shoots/[id]/kit` | Kit checklist for that day | Assigned camera person, admin |
 | `/me` | Profile, my shoots, sign out | Everyone |
-| `/people` | Add accounts, assign titles | Admin |
+| `/people` | Add accounts with a password to give them, assign titles, give a new password | Admin |
+| `/kit` | Inventory: add and remove kit. Removed kit comes off unfinished shoots, finished ones keep it | Admin + camera |
 
 ## Rules
 
 - A person or a kit item can be on one shoot per day. A shoot over several days books them for all of it.
 - The assigned creative, managers and admins write the proposal and attach PDFs. Everyone can open them. The assigned camera person picks the kit.
 - Anyone assigned to the shoot can record its start and end, once per day. Ending the last day wraps the shoot.
+
+Data, sign-in, history and limits: see [BACKEND.md](BACKEND.md).

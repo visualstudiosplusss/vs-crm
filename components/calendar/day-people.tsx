@@ -5,7 +5,7 @@ import { Person } from "../ui/person";
 import { list } from "../ui/styles";
 
 /** Who is free on a day, and where everyone else is. Free people come first. */
-export function DayPeople({ users, shoots, day }: Data & { day: Day }) {
+export function DayPeople({ users, shoots, day }: Pick<Data, "users" | "shoots"> & { day: Day }) {
   const busy = busyPeople(shoots, day);
   return CREW_ROLES.map((role) => (
     <div key={role} className="mb-6">

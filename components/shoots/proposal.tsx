@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { canWriteProposal, hasProposal } from "@/lib/schedule";
-import { saveShoot, updateShoot, useApp } from "@/lib/store";
+import { tap, useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
 import { Empty } from "../ui/empty";
 import { IconButton } from "../ui/icon-button";
@@ -18,7 +18,7 @@ export function Proposal({ shoot }: { shoot: Shoot }) {
   if (draft !== null) {
     return (
       <Section title="Proposal">
-        <form onSubmit={(e) => { e.preventDefault(); saveShoot({ ...shoot, proposal: draft.trim() }); setDraft(null); }}>
+        <form onSubmit={(e) => { e.preventDefault(); tap({ do: "setProposal", id: shoot.id, text: draft.trim() }); setDraft(null); }}>
           <label className="sr-only" htmlFor="proposal">Proposal</label>
           <textarea id="proposal" autoFocus rows={8} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="The idea, the shots, the mood" className={field} />
           <div className="mt-4 flex gap-2">
@@ -33,7 +33,8 @@ export function Proposal({ shoot }: { shoot: Shoot }) {
     <Section title="Proposal" aside={writes && <IconButton icon="edit" label={shoot.proposal ? "Edit text" : "Write text"} onClick={() => setDraft(shoot.proposal)} />}>
       {shoot.proposal && <p className="mb-4 max-w-prose whitespace-pre-line">{shoot.proposal}</p>}
       {!hasProposal(shoot) && <Empty>{writes ? "Write the idea or add a PDF so the crew can prepare." : "The creative has not added one yet."}</Empty>}
-      <ProposalFiles files={shoot.files} canEdit={writes} onChange={(change) => updateShoot(shoot.id, (latest) => ({ files: change(latest.files) }))} />
+      <ProposalFiles files={shoot.files} canEdit={writes}
+        onAdd={(file) => tap({ do: "addFile", id: shoot.id, file: file.id })} onRemove={(file) => tap({ do: "removeFile", id: shoot.id, file })} />
     </Section>
   );
 }

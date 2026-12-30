@@ -1,126 +1,115 @@
 "use client";
 
-import { createContext, useContext, useSyncExternalStore } from "react";
-import { clearFiles, deleteFile } from "./files";
-import { upgrade } from "./upgrade";
-import type { Data, Shoot, Stamp, User } from "./types";
+import { createContext, useContext, useEffect, useSyncExternalStore } from "react";
+import { change as sendChange, reload } from "./actions";
+import { applyChange } from "./changes";
+import { localNow } from "./schedule";
+import type { Change } from "./server/input";
+import type { Data, Stamp } from "./types";
 
-// shortcut: dummy data lives in this browser only, replace load/commit with the API when there is a backend.
-const KEY = "vs-shoots-1";
-
-type Context = { seed: Data; now: Stamp; userId?: string };
+type Context = { data: Data; now: Stamp; userId: string };
 const StoreContext = createContext<Context | null>(null);
 
-export function StoreProvider({ children, ...value }: Context & { children: React.ReactNode }) {
-  return <StoreContext value={value}>{children}</StoreContext>;
-}
+/** Shown before the server answers, and taken back if it says no. The rest waits, because the server has a say in the result. */
+const AT_ONCE: Change["do"][] = ["archive", "startDay", "endDay", "undoDay", "setProposal", "removeFile", "setKit", "setRole", "removeKit"];
 
-let data: Data | undefined;
+/** What the server last said, for the person signed in here. */
+let saved: { userId: string; data: Data; at: number } | undefined;
+let waiting: { change: Change; now: Stamp }[] = [];
+let shown: Data | undefined;
+let notice = "";
 const listeners = new Set<() => void>();
 
-function load(): Data | undefined {
-  try {
-    const saved = localStorage.getItem(KEY);
-    return saved ? upgrade(JSON.parse(saved)) : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function commit(next: Data) {
-  data = next;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {
-    // Storage blocked or full: the change still holds until the page reloads.
-  }
+function show() {
+  const me = saved?.data.users.find((user) => user.id === saved?.userId);
+  shown = me && waiting.reduce((data, { change, now }) => {
+    try {
+      return applyChange(data, me, change, { now, id: "" });
+    } catch {
+      return data;
+    }
+  }, saved!.data);
   listeners.forEach((listener) => listener());
 }
 
-function subscribe(listener: () => void) {
-  const onStorage = (event: StorageEvent) => {
-    if (event.key !== KEY) return;
-    data = load() ?? data;
-    listener();
-  };
-  listeners.add(listener);
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
-  };
+function take(userId: string, data: Data) {
+  if (saved?.userId !== userId) waiting = [];
+  saved = { userId, data, at: Date.now() };
+  show();
 }
 
-export const localNow = (): Stamp =>
-  new Date().toLocaleString("sv-SE").slice(0, 16).replace(" ", "T");
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+};
+
+/** Saves a change. Resolves to the id of what changed, or to an error to show. */
+export async function save(change: Change): Promise<{ id: string; error?: undefined } | { error: string }> {
+  const userId = saved?.userId;
+  if (!userId) return { error: "The page is still loading. Try again." };
+  const entry = { change, now: localNow() };
+  if (AT_ONCE.includes(change.do)) {
+    waiting = [...waiting, entry];
+    show();
+  }
+  const result = await sendChange(change).catch(() => ({ error: "No answer from the server. Check your connection, then see if the change was saved.", data: undefined }));
+  waiting = waiting.filter((other) => other !== entry);
+  if (saved?.userId === userId) take(userId, result.data ?? saved.data);
+  return "error" in result ? { error: result.error } : { id: result.id };
+}
+
+/** Saves a change made with one tap, where a problem has no place of its own on the page. */
+export async function tap(change: Change) {
+  setNotice((await save(change)).error ?? "");
+}
+
+export function setNotice(text: string) {
+  notice = text;
+  listeners.forEach((listener) => listener());
+}
+
+export const useNotice = () => useSyncExternalStore(subscribe, () => notice, () => "");
+
+export function StoreProvider({ children, ...value }: Context & { children: React.ReactNode }) {
+  const { userId, data } = value;
+  useEffect(() => take(userId, data), [userId, data]);
+  useEffect(() => {
+    // Shows what others changed when someone comes back to the app. No timer, so an open page costs nothing.
+    const refresh = async () => {
+      if (document.hidden || waiting.length || !saved || Date.now() - saved.at < 30_000) return;
+      saved.at = Date.now();
+      const result = await reload().catch(() => undefined);
+      if (result && "data" in result && saved.userId === userId) take(userId, result.data);
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [userId]);
+  return <StoreContext value={value}>{children}</StoreContext>;
+}
 
 function subscribeToClock(listener: () => void) {
   const timer = setInterval(listener, 1000);
   return () => clearInterval(timer);
 }
 
-const never = () => () => {};
-
-export function useStore() {
+/** For screens inside the signed-in layout, which only renders them for someone with an account. */
+export function useApp() {
   const context = useContext(StoreContext);
-  if (!context) throw new Error("useStore needs StoreProvider");
-  const { users, shoots } = useSyncExternalStore(
+  if (!context) throw new Error("useApp needs StoreProvider");
+  const { users, shoots, kit } = useSyncExternalStore(
     subscribe,
-    () => (data ??= load() ?? context.seed),
-    () => context.seed,
+    () => (saved?.userId === context.userId && shown) || context.data,
+    () => context.data,
   );
   const now = useSyncExternalStore(subscribeToClock, localNow, () => context.now);
-  /** False on the server and first paint, when shoots saved in this browser are not loaded yet. */
-  const ready = useSyncExternalStore(never, () => true, () => false);
-  const me = users.find((user) => user.id === context.userId);
   return {
+    me: users.find((user) => user.id === context.userId)!,
     users,
     shoots: shoots.filter((shoot) => !shoot.archived),
     archive: shoots.filter((shoot) => shoot.archived),
+    kit: kit.filter((item) => !item.removed),
+    allKit: kit,
     now,
     today: now.slice(0, 10),
-    ready,
-    me,
   };
 }
-
-/** For screens inside the signed-in layout, which only renders them once there is a user. */
-export function useApp() {
-  const { me, ...store } = useStore();
-  if (!me) throw new Error("useApp needs a signed-in user");
-  return { ...store, me };
-}
-
-const upsert = <T extends { id: string }>(list: T[], item: T) =>
-  list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item];
-
-export function saveShoot(shoot: Shoot) {
-  if (data) commit({ ...data, shoots: upsert(data.shoots, shoot) });
-}
-
-/** Changes a shoot from its latest saved state, for work that finishes after a wait. */
-export function updateShoot(id: string, change: (shoot: Shoot) => Partial<Shoot>) {
-  const shoot = data?.shoots.find((s) => s.id === id);
-  if (shoot) saveShoot({ ...shoot, ...change(shoot) });
-}
-
-export function deleteShoot({ id, files }: Shoot) {
-  if (!data) return;
-  commit({ ...data, shoots: data.shoots.filter((s) => s.id !== id) });
-  // A PDF that fails to go is out of reach anyway, and "Reset demo data" clears it.
-  for (const file of files) deleteFile(file.id).catch(() => {});
-}
-
-export function saveUser(user: User) {
-  if (data) commit({ ...data, users: upsert(data.users, user) });
-}
-
-export async function resetDemo() {
-  await clearFiles().catch(() => {});
-  try {
-    localStorage.removeItem(KEY);
-  } catch {}
-  location.reload();
-}
-
-export const newId = () => Date.now().toString(36);

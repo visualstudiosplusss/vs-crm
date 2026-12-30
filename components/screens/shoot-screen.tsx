@@ -1,7 +1,7 @@
 "use client";
 
 import { canManage, statusOf } from "@/lib/schedule";
-import { saveShoot, useApp } from "@/lib/store";
+import { tap, useApp } from "@/lib/store";
 import { ArchivedNotice } from "../shoots/archived-notice";
 import { CrewSection } from "../shoots/crew-section";
 import { FolderCard } from "../shoots/folder-card";
@@ -24,7 +24,7 @@ export function ShootScreen({ id }: { id: string }) {
             {canManage(me) && !shoot.archived && (
               <div className="flex gap-2">
                 {/* A running shoot would keep counting hours out of sight, so its day ends first. */}
-                {statusOf(shoot, today) !== "live" && <IconButton look="glass" icon="archive" label="Archive shoot" onClick={() => { saveShoot({ ...shoot, archived: true }); scrollTo(0, 0); }} />}
+                {statusOf(shoot, today) !== "live" && <IconButton look="glass" icon="archive" label="Archive shoot" onClick={() => { tap({ do: "archive", id: shoot.id }); scrollTo(0, 0); }} />}
                 <IconButton look="glass" icon="reschedule" label="Reschedule" href={`/shoots/${shoot.id}/reschedule`} />
                 <IconButton look="glass" icon="edit" label="Edit shoot" href={`/shoots/${shoot.id}/edit`} />
               </div>

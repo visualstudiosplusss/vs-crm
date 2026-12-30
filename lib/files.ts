@@ -1,29 +1,23 @@
-// shortcut: PDFs stay in this browser (IndexedDB) and removed ones are not deleted, move them to file storage with the backend.
-function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const open = indexedDB.open("vs-files", 1);
-    open.onupgradeneeded = () => open.result.createObjectStore("files");
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const db = open.result;
-      const tx = db.transaction("files", mode);
-      const request = work(tx.objectStore("files"));
-      tx.oncomplete = () => { db.close(); resolve(request.result); };
-      tx.onabort = () => { db.close(); reject(tx.error); };
-    };
-  });
-}
+import { finishUpload, startUpload } from "./actions";
+import { compressPdf } from "./compress-pdf";
+import { MAX_PDF_MB } from "./schedule";
+import type { ProposalFile } from "./types";
 
-export const putFile = (id: string, file: Blob) => run("readwrite", (store) => store.put(file, id));
-export const getFile = (id: string) => run<Blob | undefined>("readonly", (store) => store.get(id));
-export const deleteFile = (id: string) => run("readwrite", (store) => store.delete(id));
-export const clearFiles = () => run("readwrite", (store) => store.clear());
+// Bigger files can use up a phone's memory while they are compressed.
+const MAX_ORIGINAL_MB = 100;
 
-const MAX_MB = 25;
-
-/** Why a file cannot be used as a proposal, or "" if it can. Checks the content, not just the name. */
-export async function pdfProblem(file: File): Promise<string> {
-  if (file.size > MAX_MB * 1024 * 1024) return `${file.name} is over ${MAX_MB} MB.`;
-  const start = await file.slice(0, 5).text();
-  return start === "%PDF-" ? "" : `${file.name} is not a PDF.`;
+/** Makes a PDF smaller and sends it to storage. Throws an Error with a message for the person when it cannot be used. */
+export async function uploadPdf(file: File): Promise<ProposalFile> {
+  if (file.size > MAX_ORIGINAL_MB * 1024 * 1024) throw new Error(`${file.name} is over ${MAX_ORIGINAL_MB} MB.`);
+  if ((await file.slice(0, 5).text()) !== "%PDF-") throw new Error(`${file.name} is not a PDF.`);
+  const pdf = await compressPdf(file);
+  if (pdf.size > MAX_PDF_MB * 1024 * 1024) throw new Error(`${file.name} is still over ${MAX_PDF_MB} MB after compressing it.`);
+  const failed = new Error(`${file.name} could not be uploaded. Check your connection and try again.`);
+  const start = await startUpload({ name: file.name, size: pdf.size }).catch(() => { throw failed; });
+  if ("error" in start) throw new Error(start.error);
+  const sent = await fetch(start.url, { method: "PUT", headers: { "Content-Type": "application/pdf" }, body: pdf }).catch(() => { throw failed; });
+  if (!sent.ok) throw failed;
+  const done = await finishUpload(start.id).catch(() => { throw failed; });
+  if ("error" in done) throw new Error(done.error);
+  return done;
 }

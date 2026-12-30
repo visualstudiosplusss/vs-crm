@@ -1,28 +1,15 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { signOut } from "@/lib/session";
-import { useStore } from "@/lib/store";
-import { button } from "../ui/styles";
+import { setNotice, useApp, useNotice } from "@/lib/store";
+import { IconButton } from "../ui/icon-button";
 import { BottomBar } from "./bottom-bar";
 import { linksFor } from "./links";
 import { Sidebar } from "./sidebar";
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { me, ready } = useStore();
-  const pathname = usePathname();
-
-  if (!me) {
-    if (!ready) return null;
-    return (
-      <main className="grid min-h-dvh place-content-center gap-4 p-6">
-        <p>This account is not saved in this browser.</p>
-        <form action={signOut}><button className={button()}>Choose another account</button></form>
-      </main>
-    );
-  }
-
-  const nav = { links: linksFor(me), pathname, me };
+  const { me } = useApp();
+  const nav = { links: linksFor(me), pathname: usePathname(), me };
   return (
     <>
       <Sidebar {...nav} />
@@ -30,6 +17,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
       <BottomBar {...nav} />
+      <Notice />
     </>
+  );
+}
+
+/** Says why the last tap was not saved. */
+function Notice() {
+  const text = useNotice();
+  return (
+    <div role="alert" className="fixed inset-x-2 top-2 z-50 mx-auto max-w-lg">
+      {text && (
+        <div key={text} className="shake flex items-center justify-between gap-4 rounded-block bg-white p-4 text-alert shadow-lg">
+          {text} <IconButton icon="close" label="Close message" onClick={() => setNotice("")} />
+        </div>
+      )}
+    </div>
   );
 }

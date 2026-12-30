@@ -3,7 +3,7 @@ import type { Data, Day } from "@/lib/types";
 import { IconButton } from "../ui/icon-button";
 import { Person } from "../ui/person";
 
-export function FreeToday({ users, shoots, today }: Data & { today: Day }) {
+export function FreeToday({ users, shoots, today }: Pick<Data, "users" | "shoots"> & { today: Day }) {
   const busy = busyPeople(shoots, today);
   const crew = users.filter((user) => CREW_ROLES.some((role) => role === user.role));
   const free = crew.filter((user) => !busy.has(user.id));

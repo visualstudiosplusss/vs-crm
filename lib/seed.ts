@@ -1,3 +1,4 @@
+import { KIT } from "./kit.ts";
 import { addDays } from "./schedule.ts";
 import type { Data, Shoot, Stamp, User } from "./types";
 
@@ -64,5 +65,5 @@ export function seed(now: Stamp): Data {
         : started ? [{ start: `${date}T${started}`, end: `${date}T${ended}` }] : [],
     };
   });
-  return { users, shoots };
+  return { users, shoots, kit: KIT };
 }
