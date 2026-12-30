@@ -48,7 +48,7 @@ export function TitlesSection() {
           </select>
         </Labelled>
         <button className={`${button("line")} w-full`}>Add title</button>
-        <p role="alert" className="text-small text-alert empty:hidden">{error}</p>
+        <p role="alert" className="text-small text-red empty:hidden">{error}</p>
       </form>
     </Section>
   );

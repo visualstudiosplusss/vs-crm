@@ -11,16 +11,16 @@ export const STATUS_LABEL: Record<ShootStatus, string> = {
 
 export function StatusPill({ status }: { status: ShootStatus }) {
   const look = {
-    live: "bg-green text-ink",
-    upcoming: "bg-orange text-ink",
-    between: "bg-blue text-white",
-    done: "bg-line text-ink",
-    unlogged: "bg-alert text-white",
+    live: "bg-ink text-white",
+    upcoming: "bg-blue",
+    between: "border border-edge",
+    done: "bg-ground",
+    unlogged: "bg-red text-white",
     archived: "border border-current",
   }[status];
   return (
     <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-1 text-tiny font-medium ${look}`}>
-      {status === "live" && <span aria-hidden className="blink mr-1 size-1.5 rounded-full bg-ink lg:hidden" />}
+      {status === "live" && <span aria-hidden className="blink mr-1 size-1.5 rounded-full bg-green" />}
       {STATUS_LABEL[status]}
     </span>
   );

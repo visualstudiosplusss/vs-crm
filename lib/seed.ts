@@ -1,7 +1,8 @@
 import { KIT } from "./kit.ts";
 import { addDays } from "./schedule.ts";
-import { withSteps } from "./tasks.ts";
-import type { Data, Shoot, Stamp, User } from "./types";
+import { EDITS } from "./projects.ts";
+import { newStages } from "./tasks.ts";
+import type { Data, Project, Shoot, Stamp, User } from "./types";
 
 const users: User[] = (
   [
@@ -56,9 +57,9 @@ export function seed(now: Stamp): Data {
     const live = call === "";
     return {
       id: code.toLowerCase(),
-      code, name, client, location, date, proposal,
+      project: `p-${name}`,
+      code, name, client, location, date,
       endDate: addDays(date, days - 1),
-      files: [],
       call: live ? `${pad(liveCall)}:00` : call,
       wrap: live ? `${pad(Math.min(23, hour + 4))}:30` : wrap,
       crew: { creative, camera, ...(helper && { helper }) },
@@ -66,13 +67,26 @@ export function seed(now: Stamp): Data {
       logs: live
         ? [{ start: `${date}T09:10`, end: `${date}T16:25` }, { start: `${today}T${pad(liveCall)}:00` }]
         : started ? [{ start: `${date}T${started}`, end: `${date}T${ended}` }] : [],
-      stages: [],
-      tasks: [],
     };
   });
-  // One project in the middle of its edit.
-  const at = shoots.findIndex((shoot) => shoot.name === "Sunset campaign");
-  const edit = withSteps(shoots[at]);
-  shoots[at] = { ...edit, tasks: edit.tasks.map((task, i) => ({ ...task, assignee: i % 3 === 0 ? "kasun" : "eva", stage: edit.stages[[3, 2, 1][i] ?? 0].id })) };
-  return { users, shoots, kit: KIT, titles: [] };
+  const spaces = [{ id: "s-brands", name: "Brands" }, { id: "s-social", name: "Social media" }];
+  const base = (name: string, client: string): Project => ({
+    id: `p-${name}`, name, client, space: "s-brands", steps: ["proposal", "approval", "shooting", "editing"], step: "proposal",
+    scope: "", proposal: "", files: [], reviews: [], stages: newStages([...EDITS]), tasks: [],
+  });
+  const projects = rows.map(([offset, , , , name, client, , creative, , , , proposal]): Project => ({
+    ...base(name, client), proposal, creative, step: offset < -6 ? "published" : offset < -1 ? "editing" : "shooting",
+    // Some start with the shoot, without a proposal.
+    ...(!proposal && { space: "s-social", steps: ["shooting", "editing"] }),
+  }));
+  // One in the middle of its edit, with more than one thing to deliver.
+  const sunset = projects.find((project) => project.name === "Sunset campaign")!;
+  sunset.tasks = ["Commercial", "Reel 1", "Reel 2", "Reel 3", "Photos"].map((title, i) => ({
+    id: crypto.randomUUID(), title, stage: sunset.stages[[2, 5, 1, 0, 3][i]].id, assignee: ["eva", "eva", "ravi", "ravi", "kasun"][i], due: addDays(today, [2, -1, 3, 6, 1][i]), todos: [], comments: [],
+  }));
+  projects.push(
+    { ...base("Tea harvest", "Ridge Roasters"), creative: "mina", scope: "One film for the website and four reels, before the season starts." },
+    { ...base("Harbour launch", "Axis Motors"), creative: "dilan", step: "approval", scope: "A 60 second commercial and photos.", proposal: "The car waits on the quay all night. We only see it when the sun does." },
+  );
+  return { users, spaces, projects, shoots, kit: KIT, titles: [] };
 }

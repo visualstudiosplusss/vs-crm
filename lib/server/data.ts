@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { applyChange, Refused } from "../changes.ts";
 import { Prisma, type PrismaClient } from "../generated/prisma/client.ts";
+import { inOrder } from "../projects.ts";
 import { localNow } from "../schedule.ts";
-import type { CrewRole, Data, Day, Shoot, Stage, Stamp, Task, User } from "../types.ts";
+import type { CrewRole, Data, Day, Project, Shoot, Stage, Stamp, Task, User, WorkRole } from "../types.ts";
 import { changeInput, type Change } from "./input.ts";
+import { noticesFor } from "./notices.ts";
 import { hashPassword } from "./login.ts";
 
 type Tx = Prisma.TransactionClient;
@@ -16,58 +18,80 @@ export const fromStamp = (value: Stamp) => new Date(`${value}Z`);
 export const fromTime = (value: string) => new Date(`1970-01-01T${value}Z`);
 
 const parts = {
-  client: true, location: true, crew: true,
-  kit: { orderBy: { kitItemId: "asc" } }, logs: { orderBy: { day: "asc" } }, files: { orderBy: { createdAt: "asc" } },
-  stages: { orderBy: { position: "asc" } },
-  tasks: { orderBy: { position: "asc" }, include: { comments: { orderBy: { createdAt: "asc" } } } },
+  location: true, crew: true, project: { select: { client: true } },
+  kit: { orderBy: { kitItemId: "asc" } }, logs: { orderBy: { day: "asc" } },
 } satisfies Prisma.ShootInclude;
+const projectParts = {
+  client: true, files: { orderBy: { createdAt: "asc" } }, reviews: { orderBy: { createdAt: "asc" } },
+  stages: { orderBy: { position: "asc" } },
+  tasks: { orderBy: { position: "asc" }, include: { comments: { orderBy: { createdAt: "asc" } }, todos: { orderBy: { createdAt: "asc" } } } },
+} satisfies Prisma.ProjectInclude;
 
 const toShoot = (row: Prisma.ShootGetPayload<{ include: typeof parts }>): Shoot => ({
-  id: row.id, code: row.code, name: row.name, client: row.client.name, location: row.location.name,
+  id: row.id, project: row.projectId, code: row.code, name: row.name, client: row.project.client.name, location: row.location.name,
   date: day(row.startDate), endDate: day(row.endDate), ...(row.movedFrom && { movedFrom: day(row.movedFrom) }),
-  call: stamp(row.callTime).slice(11), wrap: stamp(row.wrapTime).slice(11), proposal: row.proposal,
+  call: stamp(row.callTime).slice(11), wrap: stamp(row.wrapTime).slice(11),
   crew: Object.fromEntries(row.crew.map(({ job, userId }) => [job, userId])),
   kit: row.kit.map(({ kitItemId }) => kitItemId),
   logs: row.logs.map((log) => ({ start: stamp(log.startedAt), ...(log.endedAt && { end: stamp(log.endedAt) }) })),
+  ...(row.link && { link: row.link }),
+  ...(row.archivedAt && { archived: true }),
+});
+
+const toProject = (row: Prisma.ProjectGetPayload<{ include: typeof projectParts }>): Project => ({
+  id: row.id, name: row.name, client: row.client.name, space: row.spaceId, steps: inOrder(row.steps), step: row.step,
+  scope: row.scope, ...(row.creativeId && { creative: row.creativeId }), proposal: row.proposal,
   files: row.files.map(({ id, name, size }) => ({ id, name, size })),
-  stages: row.stages.map(({ id, name, done }) => ({ id, name, ...(done && { done }) })),
+  reviews: row.reviews.map(({ id, authorId, createdAt, approved, body }) => ({ id, by: authorId, at: localNow(createdAt), approved, text: body })),
+  stages: row.stages.map(({ id, name, done, review, locked }) => ({ id, name, ...(done && { done }), ...(review && { review }), ...(locked && { locked }) })),
   tasks: row.tasks.map((task) => ({
     id: task.id, title: task.title, stage: task.stageId,
     ...(task.assigneeId && { assignee: task.assigneeId }), ...(task.startDate && { start: day(task.startDate) }),
     ...(task.dueDate && { due: day(task.dueDate) }), ...(task.link && { link: task.link }),
     ...(task.details && { details: task.details }), ...(task.priority && { priority: task.priority }),
-    comments: task.comments.map(({ id, authorId, createdAt, body }) => ({ id, by: authorId, at: localNow(createdAt), text: body })),
+    todos: task.todos.map(({ id, body, done }) => ({ id, text: body, done })),
+    comments: task.comments.map(({ id, authorId, createdAt, body, approved }) => ({ id, by: authorId, at: localNow(createdAt), text: body, ...(approved !== null && { approved }) })),
   })),
+  ...(row.columns.length > 0 && { columns: row.columns }),
   ...(row.archivedAt && { archived: true }),
 });
 
-async function read(db: PrismaClient | Tx, where?: Prisma.ShootWhereInput): Promise<Data> {
-  const [users, titles, kit, shoots] = await Promise.all([
-    db.user.findMany({ select: { id: true, name: true, email: true, role: true, title: true }, orderBy: { name: "asc" } }),
+async function read(db: PrismaClient | Tx, where?: Prisma.ShootWhereInput, whichProjects?: Prisma.ProjectWhereInput): Promise<Data> {
+  const [users, titles, kit, spaces, projects, shoots] = await Promise.all([
+    db.user.findMany({ select: { id: true, name: true, email: true, role: true, title: true, also: true, pins: true, removedAt: true }, orderBy: { name: "asc" } }),
     db.title.findMany({ orderBy: { name: "asc" } }),
     db.kitItem.findMany({ orderBy: { name: "asc" } }),
+    db.space.findMany({ orderBy: { name: "asc" } }),
+    db.project.findMany({ where: whichProjects, include: projectParts, orderBy: { createdAt: "desc" } }),
     db.shoot.findMany({ where, include: parts, orderBy: [{ startDate: "asc" }, { callTime: "asc" }] }),
   ]);
   return {
-    users: users.map(({ title, ...user }) => ({ ...user, ...(title && { title }) })), titles, shoots: shoots.map(toShoot),
+    users: users.map(({ title, also, pins, removedAt, ...user }) => ({ ...user, ...(removedAt && { removed: true }), ...(title && { title }), ...(also.length > 0 && { also: also as WorkRole[] }), ...(pins.length > 0 && { pins }) })), titles, spaces,
+    projects: projects.map(toProject), shoots: shoots.map(toShoot),
     kit: kit.map(({ id, name, category, removedAt }) => ({ id, name, category, ...(removedAt && { removed: true }) })),
   };
 }
 
 /** Everything the screens need. With a viewer, only admins get other people's email. */
-// shortcut: sends every shoot, load finished and archived ones in pages when there are thousands.
+// shortcut: sends every project and shoot, load finished and archived ones in pages when there are thousands.
 export async function readData(db: PrismaClient, viewerId?: string): Promise<Data> {
   const data = await read(db);
-  if (!viewerId || data.users.find((user) => user.id === viewerId)?.role === "admin") return data;
+  if (!viewerId) return data;
+  // What someone pins is their own business.
+  data.users = data.users.map(({ pins, ...user }) => (user.id === viewerId && pins ? { ...user, pins } : user));
+  if (data.users.find((user) => user.id === viewerId)?.role === "admin") return data;
   return { ...data, users: data.users.map((user) => (user.id === viewerId ? user : { ...user, email: "" })) };
 }
 
 /** Only the shoots that can matter to a change: itself, one with the same code, and all it could clash with. */
-async function shootsFor(tx: Tx, change: Change): Promise<Prisma.ShootWhereInput> {
+async function shootsFor(tx: Tx, change: Change, today: Day): Promise<Prisma.ShootWhereInput> {
   if (change.do === "removeKit") return { kit: { some: { kitItemId: change.id } } };
+  if (change.do === "removeUser") return { crew: { some: { userId: change.id } } };
   const matter: Prisma.ShootWhereInput[] = [];
-  const id = "id" in change && !["setRole", "setPassword", "removeTitle"].includes(change.do) ? change.id : undefined;
-  if (id) matter.push({ id });
+  const id = "id" in change && !["setRole", "setAlso", "removeUser", "setPassword", "removeTitle"].includes(change.do) ? change.id : undefined;
+  if (id) matter.push({ id }, { projectId: id });
+  // The last day of the last shoot finishes the shooting.
+  if (change.do === "endDay") matter.push({ project: { shoots: { some: { id } } } });
   if ("shoot" in change && change.shoot.code) matter.push({ code: change.shoot.code });
   if (["createShoot", "editShoot", "reschedule", "restore", "setKit"].includes(change.do)) {
     const saved = id ? await tx.shoot.findUnique({ where: { id }, select: { startDate: true } }) : null;
@@ -75,8 +99,17 @@ async function shootsFor(tx: Tx, change: Change): Promise<Prisma.ShootWhereInput
     const [first] = [saved ? day(saved.startDate) : undefined, planned].filter((d) => d !== undefined).sort();
     if (first) matter.push({ archivedAt: null, OR: [{ endDate: { gte: fromDay(first) } }, { logs: { some: { day: { gte: fromDay(first) } } } }] });
   }
+  // Any of its shoots can meet any booking that is not over yet.
+  if (change.do === "restoreProject") matter.push({ archivedAt: null, OR: [{ endDate: { gte: fromDay(today) } }, { logs: { some: { day: { gte: fromDay(today) } } } }] });
   return { OR: matter };
 }
+
+/** The project a change is about, or the one its shoot is for. For a space, all that are in it. */
+const projectsFor = (change: Change): Prisma.ProjectWhereInput => {
+  if (change.do === "removeUser") return { OR: [{ creativeId: change.id }, { tasks: { some: { assigneeId: change.id } } }] };
+  const id = change.do === "createShoot" ? change.shoot.project : "id" in change ? change.id : undefined;
+  return { OR: id ? [{ id }, { spaceId: id }, { shoots: { some: { id } } }] : [] };
+};
 
 /** The id of a client or location by name, whatever the capitals. Adds it when it is new. */
 async function idByName(tx: Tx, table: "client" | "location", name: string): Promise<string> {
@@ -91,10 +124,10 @@ async function writeShoot(tx: Tx, old: Shoot | undefined, shoot: Shoot) {
   const shootId = shoot.id;
   const changed = (key: keyof Shoot) => JSON.stringify(old?.[key]) !== JSON.stringify(shoot[key]);
   const fields = {
-    code: shoot.code, name: shoot.name, proposal: shoot.proposal,
+    code: shoot.code, name: shoot.name, projectId: shoot.project,
     startDate: fromDay(shoot.date), endDate: fromDay(shoot.endDate), movedFrom: shoot.movedFrom ? fromDay(shoot.movedFrom) : null,
-    callTime: fromTime(shoot.call), wrapTime: fromTime(shoot.wrap),
-    clientId: await idByName(tx, "client", shoot.client), locationId: await idByName(tx, "location", shoot.location),
+    callTime: fromTime(shoot.call), wrapTime: fromTime(shoot.wrap), link: shoot.link ?? null,
+    locationId: await idByName(tx, "location", shoot.location),
     ...(changed("archived") && { archivedAt: shoot.archived ? new Date() : null }),
   };
   if (old) await tx.shoot.update({ where: { id: shootId }, data: fields });
@@ -114,41 +147,56 @@ async function writeShoot(tx: Tx, old: Shoot | undefined, shoot: Shoot) {
       data: shoot.logs.map(({ start, end }) => ({ shootId, day: fromDay(start.slice(0, 10)), startedAt: fromStamp(start), endedAt: end ? fromStamp(end) : null })),
     });
   }
-  await writeStages(tx, shootId, old?.stages ?? [], shoot.stages);
-  await writeTasks(tx, shootId, old?.tasks ?? [], shoot.tasks);
-  if (changed("files")) {
-    const ids = shoot.files.map((file) => file.id);
-    await tx.proposalFile.deleteMany({ where: { shootId, id: { notIn: ids } } });
-    await tx.proposalFile.updateMany({ where: { id: { in: ids } }, data: { shootId } });
+}
+
+export const projectRow = (project: Project, clientId: string) => ({
+  id: project.id, name: project.name, clientId, spaceId: project.space, steps: project.steps, step: project.step,
+  scope: project.scope, creativeId: project.creative ?? null, proposal: project.proposal, columns: project.columns ?? [],
+});
+
+async function writeProject(tx: Tx, old: Project | undefined, project: Project) {
+  const { id: projectId, ...fields } = projectRow(project, await idByName(tx, "client", project.client));
+  const archived = old?.archived !== project.archived && { archivedAt: project.archived ? new Date() : null };
+  if (old) await tx.project.update({ where: { id: projectId }, data: { ...fields, ...archived } });
+  else await tx.project.create({ data: { ...fields, id: projectId } });
+
+  await writeStages(tx, projectId, old?.stages ?? [], project.stages);
+  await writeTasks(tx, projectId, old?.tasks ?? [], project.tasks);
+  const said = project.reviews.filter((review) => !old?.reviews.includes(review));
+  if (said.length) await tx.review.createMany({ data: said.map(({ id, by, approved, text }) => ({ id, projectId, authorId: by, approved, body: text })) });
+  if (old && old.files !== project.files) {
+    const ids = project.files.map((file) => file.id);
+    await tx.proposalFile.deleteMany({ where: { projectId, id: { notIn: ids } } });
+    await tx.proposalFile.updateMany({ where: { id: { in: ids } }, data: { projectId } });
   }
 }
 
-export const taskRow = (shootId: string, task: Task, position: number) => ({
-  id: task.id, shootId, title: task.title, stageId: task.stage, position, assigneeId: task.assignee ?? null,
+export const taskRow = (projectId: string, task: Task, position: number) => ({
+  id: task.id, projectId, title: task.title, stageId: task.stage, position, assigneeId: task.assignee ?? null,
   startDate: task.start ? fromDay(task.start) : null, dueDate: task.due ? fromDay(task.due) : null, link: task.link ?? null,
   details: task.details ?? null, priority: task.priority ?? null,
 });
 
-export const stageRow = (shootId: string, stage: Stage, position: number) => ({ id: stage.id, shootId, name: stage.name, position, done: !!stage.done });
-export const userRow = ({ title, ...user }: User) => ({ ...user, titleId: title?.id ?? null });
+export const stageRow = (projectId: string, stage: Stage, position: number) => ({ id: stage.id, projectId, name: stage.name, position, done: !!stage.done, review: !!stage.review, locked: !!stage.locked });
+export const userRow = ({ title, removed, ...user }: User) => ({ ...user, ...(removed && { removedAt: new Date(), pins: [] }), also: user.also ?? [], titleId: title?.id ?? null });
 
-async function writeStages(tx: Tx, shootId: string, old: Stage[], stages: Stage[]) {
+async function writeStages(tx: Tx, projectId: string, old: Stage[], stages: Stage[]) {
   if (old === stages) return;
   const gone = old.filter((stage) => !stages.some((s) => s.id === stage.id)).map((stage) => stage.id);
   if (gone.length) await tx.stage.deleteMany({ where: { id: { in: gone } } });
   for (const [i, stage] of stages.entries()) {
     if (old[i] === stage) continue;
-    const row = stageRow(shootId, stage, i);
+    const row = stageRow(projectId, stage, i);
     await tx.stage.upsert({ where: { id: stage.id }, create: row, update: row });
   }
 }
 
 /** Saves only the tasks that changed or moved. A move shifts many others, so all places go in one statement. */
-async function writeTasks(tx: Tx, shootId: string, old: Task[], tasks: Task[]) {
+async function writeTasks(tx: Tx, projectId: string, old: Task[], tasks: Task[]) {
   if (old === tasks) return;
   const gone = old.filter((task) => !tasks.some((t) => t.id === task.id)).map((task) => task.id);
   if (gone.length) await tx.task.deleteMany({ where: { id: { in: gone } } });
-  const added = tasks.flatMap((task, i) => (old.some((t) => t.id === task.id) ? [] : [taskRow(shootId, task, i)]));
+  const added = tasks.flatMap((task, i) => (old.some((t) => t.id === task.id) ? [] : [taskRow(projectId, task, i)]));
   if (added.length) await tx.task.createMany({ data: added });
   const moved = tasks.flatMap((task, i) => (old[i]?.id === task.id ? [] : [{ id: task.id, position: i }]));
   if (moved.length) {
@@ -158,10 +206,17 @@ async function writeTasks(tx: Tx, shootId: string, old: Task[], tasks: Task[]) {
   for (const [i, task] of tasks.entries()) {
     const was = old.findIndex((t) => t.id === task.id);
     if (was < 0 || old[was] === task) continue;
-    const { id, ...row } = taskRow(shootId, task, i);
+    const { id, ...row } = taskRow(projectId, task, i);
     await tx.task.update({ where: { id }, data: row });
+    if (task.todos !== old[was].todos) {
+      await tx.todo.deleteMany({ where: { taskId: task.id, id: { notIn: task.todos.map((todo) => todo.id) } } });
+      const start = Date.now();
+      for (const [n, todo] of task.todos.filter((t) => !old[was].todos.includes(t)).entries()) {
+        await tx.todo.upsert({ where: { id: todo.id }, create: { id: todo.id, taskId: task.id, body: todo.text, done: todo.done, createdAt: new Date(start + n) }, update: { done: todo.done } });
+      }
+    }
     const said = task.comments.filter((comment) => !old[was].comments.includes(comment));
-    if (said.length) await tx.taskComment.createMany({ data: said.map(({ id, by, text }) => ({ id, taskId: task.id, authorId: by, body: text })) });
+    if (said.length) await tx.taskComment.createMany({ data: said.map(({ id, by, text, approved }) => ({ id, taskId: task.id, authorId: by, body: text, approved })) });
   }
 }
 
@@ -178,14 +233,22 @@ const withNames = (shoot: Shoot | undefined, { users, kit }: Data) => shoot && {
   ...shoot,
   crew: Object.fromEntries(Object.entries(shoot.crew).map(([job, id]) => [job, users.find((u) => u.id === id)?.name ?? id])),
   kit: shoot.kit.map((id) => kit.find((k) => k.id === id)?.name ?? id),
-  stages: shoot.stages.map((stage) => stage.name),
-  tasks: shoot.tasks.map((task) => task.title),
+};
+const projectWithNames = (project: Project | undefined, { users, spaces }: Data) => project && {
+  ...project,
+  space: spaces.find((s) => s.id === project.space)?.name,
+  creative: users.find((u) => u.id === project.creative)?.name,
+  files: project.files.map((file) => file.name),
+  reviews: project.reviews.map((review) => (review.approved ? "Approved. " : "Changes: ") + review.text),
+  stages: project.stages.map((stage) => stage.name),
+  columns: project.columns?.map((column) => project.stages.find((stage) => stage.id === column)?.name ?? column),
+  tasks: project.tasks.map((task) => task.title),
 };
 
 async function writeHistory(tx: Tx, actorId: string, change: Change, before: Data, after: Data, subjectId: string, newId: string) {
   const find = <T extends { id: string }>(list: T[]) => list.find((x) => x.id === subjectId);
   const record = { actorId, action: change.do, subjectId };
-  if (change.do === "addUser" || change.do === "setRole" || change.do === "setPassword") {
+  if (change.do === "addUser" || change.do === "setRole" || change.do === "setAlso" || change.do === "removeUser" || change.do === "setPassword") {
     const user = find(after.users)!;
     const named = (u?: User) => u && { ...u, title: u.title?.name };
     await tx.history.create({ data: { ...record, subject: "user", subjectName: user.name, ...differences(named(find(before.users)), named(user)) } });
@@ -200,13 +263,19 @@ async function writeHistory(tx: Tx, actorId: string, change: Change, before: Dat
   } else if ("task" in change) {
     const taskId = change.do === "addTask" ? newId : change.task;
     const [a, b] = [before, after].map((data) => {
-      const shoot = find(data.shoots);
-      const task = shoot?.tasks.find((t) => t.id === taskId);
-      return task && { ...task, stage: shoot?.stages.find((s) => s.id === task.stage)?.name, assignee: data.users.find((u) => u.id === task.assignee)?.name, comments: task.comments.map((c) => c.text) };
+      const project = find(data.projects);
+      const task = project?.tasks.find((t) => t.id === taskId);
+      return task && { ...task, stage: project?.stages.find((s) => s.id === task.stage)?.name, assignee: data.users.find((u) => u.id === task.assignee)?.name, todos: task.todos.map((t) => `${t.done ? "Done: " : ""}${t.text}`), comments: task.comments.map((c) => (c.approved === undefined ? "" : c.approved ? "Client approved. " : "Client wants changes: ") + c.text) };
     });
     // Comments only grow, so the new one is enough.
     const diff = differences(a && { ...a, comments: [] }, b && { ...b, comments: b.comments.slice(a?.comments.length ?? 0) });
-    await tx.history.create({ data: { ...record, subject: "task", subjectId: taskId, subjectName: `${find(before.shoots)!.code} ${(b ?? a)!.title}`, ...diff } });
+    await tx.history.create({ data: { ...record, subject: "task", subjectId: taskId, subjectName: `${find(before.projects)!.name}: ${(b ?? a)!.title}`, ...diff } });
+  } else if (change.do === "addSpace" || change.do === "renameSpace" || change.do === "deleteSpace") {
+    const [a, b] = [find(before.spaces), find(after.spaces)];
+    await tx.history.create({ data: { ...record, subject: "space", subjectName: (b ?? a)!.name, ...differences(a, b) } });
+  } else if (find(before.projects) || find(after.projects)) {
+    const [a, b] = [find(before.projects), find(after.projects)];
+    await tx.history.create({ data: { ...record, subject: "project", subjectName: (b ?? a)!.name, ...differences(projectWithNames(a, before), projectWithNames(b, after)) } });
   } else {
     const [a, b] = [find(before.shoots), find(after.shoots)];
     const { code, name } = (b ?? a)!;
@@ -215,7 +284,7 @@ async function writeHistory(tx: Tx, actorId: string, change: Change, before: Dat
 }
 
 /** Changes that cannot affect who or what is booked. */
-const NO_BOOKING = ["setProposal", "addFile", "removeFile", "addTask", "addSteps", "editTask", "moveTask", "commentTask", "deleteTask", "addStage", "renameStage", "moveStage", "deleteStage"];
+const NO_BOOKING = ["addSpace", "renameSpace", "deleteSpace", "createProject", "editProject", "finishStep", "stepBack", "reviewProposal", "setProposal", "addFile", "removeFile", "addTask", "editTask", "moveTask", "commentTask", "reviewTask", "addTodo", "tickTodo", "removeTodo", "deleteTask", "addStage", "editStage", "moveColumn", "deleteStage", "pinProject"];
 const BOOKINGS_LOCK = 7201;
 
 /** Checks and saves one change with its history record, all or nothing. `now` is the shoots' local time. */
@@ -230,25 +299,42 @@ export async function makeChange(db: PrismaClient, actorId: string | undefined, 
   try {
     return await db.$transaction(async (tx) => {
       await tx.$executeRaw`select set_config('statement_timeout', '5s', true), set_config('lock_timeout', '3s', true)`;
-      // Every change locks its shoot. All but proposals and tasks can affect bookings too, so those go one at a time.
+      // Every change locks its project. Those to shoots can affect bookings too, so they go one at a time.
       // shortcut: one lock for all bookings, split it by month if hundreds of people plan at the same moment.
       if (!NO_BOOKING.includes(change.do)) await tx.$executeRaw`select pg_advisory_xact_lock(${BOOKINGS_LOCK})`;
-      if ("id" in change) await tx.$queryRaw`select id from shoots where id = ${change.id}::uuid for update`;
+      const about = change.do === "createShoot" ? change.shoot.project : "id" in change ? change.id : undefined;
+      if (about) await tx.$queryRaw`select id from projects where id = ${about}::uuid or id = (select project_id from shoots where id = ${about}::uuid) for update`;
+      if (change.do === "removeUser") await tx.$queryRaw`select id from projects where creative_id = ${about}::uuid or id in (select project_id from tasks where assignee_id = ${about}::uuid) for update`;
+      // Two pins at the same moment both stay.
+      if (change.do === "pinProject") await tx.$queryRaw`select id from users where id = ${actorId}::uuid for update`;
+      // Holds a space still, so it cannot go while a project is put in it.
+      if (change.do === "deleteSpace") await tx.$queryRaw`select id from spaces for update`;
 
-      const before = await read(tx, await shootsFor(tx, change));
+      const before = await read(tx, await shootsFor(tx, change, now.slice(0, 10)), projectsFor(change));
       const me = before.users.find((user) => user.id === actorId);
       if (!me) throw new Refused("Sign in first.");
       const uploads = await tx.proposalFile.findMany({
-        where: { uploadedById: actorId, shootId: null, readyAt: { not: null } }, select: { id: true, name: true, size: true },
+        where: { uploadedById: actorId, projectId: null, readyAt: { not: null } }, select: { id: true, name: true, size: true },
       });
       const newId = randomUUID();
       const after = applyChange(before, me, change, { now, id: newId, uploads });
 
       const unusedFiles: string[] = [];
-      for (const old of before.shoots) {
-        const next = after.shoots.find((s) => s.id === old.id);
+      for (const space of after.spaces.filter((s) => !before.spaces.includes(s))) await tx.space.upsert({ where: { id: space.id }, create: space, update: space });
+      if (change.do === "deleteSpace") await tx.space.delete({ where: { id: change.id } });
+      for (const old of before.projects) {
+        const next = after.projects.find((p) => p.id === old.id);
         if (next === old) continue;
         unusedFiles.push(...old.files.filter((file) => !next?.files.includes(file)).map((file) => file.id));
+        if (next) await writeProject(tx, old, next);
+        // Its shoots, tasks and PDFs go with it.
+        else await tx.project.delete({ where: { id: old.id } });
+      }
+      const started = after.projects.find((p) => p.id === newId);
+      if (started) await writeProject(tx, undefined, started);
+      for (const old of before.shoots) {
+        const next = after.shoots.find((s) => s.id === old.id);
+        if (next === old || change.do === "deleteProject") continue;
         if (next) await writeShoot(tx, old, next);
         else await tx.shoot.delete({ where: { id: old.id } });
       }
@@ -267,8 +353,12 @@ export async function makeChange(db: PrismaClient, actorId: string | undefined, 
         id = item.id;
       }
       if (hash) await tx.password.upsert({ where: { userId: id }, create: { userId: id, hash }, update: { hash, version: { increment: 1 } } });
-      await writeHistory(tx, actorId, change, before, after, id, newId);
-      return { id, unusedFiles };
+      // A new password signs every browser out, so their notifications stop too.
+      if (hash || change.do === "removeUser") await tx.pushDevice.deleteMany({ where: { userId: id } });
+      // Without a password every sign-in of theirs ends at once.
+      if (change.do === "removeUser") await tx.password.deleteMany({ where: { userId: id } });
+      if (change.do !== "pinProject") await writeHistory(tx, actorId, change, before, after, id, newId);
+      return { id, unusedFiles, notices: noticesFor(change, before, after, actorId, now.slice(0, 10)) };
     }, { maxWait: 5000, timeout: 9000 });
   } catch (error) {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError)) throw error;

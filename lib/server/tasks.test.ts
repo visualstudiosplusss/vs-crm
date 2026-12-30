@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import { Refused } from "../changes.ts";
-import { addDays } from "../schedule.ts";
 import { seed } from "../seed.ts";
 import type { Data, Task } from "../types.ts";
 import { readActivity } from "./activity.ts";
@@ -17,26 +16,28 @@ let data: Data;
 before(async () => { pg = await startTestDb(); });
 after(() => pg?.stop());
 beforeEach(async () => {
-  await pg.sql("truncate users, clients, locations, shoots, kit_items, titles, history, rate_limits cascade");
+  await pg.sql("truncate users, spaces, projects, clients, locations, shoots, kit_items, titles, history, rate_limits cascade");
   await fillDatabase(pg.db, seed(now));
+  // Its shooting is finished, so its cards can move.
+  await pg.sql("update projects set step = 'editing' where name = 'Showroom reveal'");
   data = await readData(pg.db);
 });
 
 const user = (first: string) => data.users.find((u) => u.name.startsWith(first))!.id;
-const shoot = (name = "Showroom reveal") => data.shoots.find((s) => s.name === name)!;
-const task = (title: string) => shoot().tasks.find((t) => t.title === title)!;
-const NAMES = { todo: "To do", doing: "In progress", review: "In review", done: "Done" };
+const project = (name = "Showroom reveal") => data.projects.find((p) => p.name === name)!;
+const task = (title: string) => project().tasks.find((t) => t.title === title)!;
+const NAMES = { todo: "To do", doing: "Rough cut", review: "Client review", done: "Published" };
 type Status = keyof typeof NAMES;
-const stage = (name: string) => shoot().stages.find((s) => s.name === name)!;
+const stage = (name: string) => project().stages.find((s) => s.name === name)!;
 const statusOf = (t: Task) => (Object.keys(NAMES) as Status[]).find((key) => stage(NAMES[key]).id === t.stage);
-const column = (status: Status) => shoot().tasks.filter((t) => statusOf(t) === status).map((t) => t.title);
+const column = (status: Status) => project().tasks.filter((t) => statusOf(t) === status).map((t) => t.title);
 const as = async (first: string, change: Record<string, unknown>) => {
   await makeChange(pg.db, user(first), change, now);
   data = await readData(pg.db);
 };
-const add = (title: string, fields: Record<string, unknown> = {}) => as("Ruwan", { do: "addTask", id: shoot().id, task: { title, ...fields } });
+const add = (title: string, fields: Record<string, unknown> = {}) => as("Ruwan", { do: "addTask", id: project().id, task: { title, ...fields } });
 const move = (first: string, title: string, status: Status, more: Record<string, unknown> = {}) =>
-  as(first, { do: "moveTask", id: shoot().id, task: task(title).id, stage: stage(NAMES[status]).id, before: null, ...more });
+  as(first, { do: "moveTask", id: project().id, task: task(title).id, stage: stage(NAMES[status]).id, before: null, ...more });
 const refused = (work: Promise<unknown>, message?: RegExp) =>
   assert.rejects(work, (error: Error) => error instanceof Refused && (!message || message.test(error.message)) || assert.fail(`${error.name}: ${error.message}`));
 
@@ -46,16 +47,15 @@ test("a manager adds a task with an editor and a deadline, and it is saved", asy
   await add("Rough cut", { assignee: user("Eva"), start: "2027-01-04", due: "2027-01-08", priority: "high", details: "Two minutes" });
   const { id, stage: at, ...saved } = task("Rough cut");
   assert.deepEqual([!!id, at], [true, stage("To do").id]);
-  assert.deepEqual(shoot().stages.map((s) => [s.name, !!s.done]), [["To do", false], ["In progress", false], ["In review", false], ["Done", true]]);
-  assert.deepEqual(saved, { title: "Rough cut", assignee: user("Eva"), start: "2027-01-04", due: "2027-01-08", priority: "high", details: "Two minutes", comments: [] });
+  assert.deepEqual(project().stages.map((s) => [s.name, !!s.done]), [["To do", false], ["Rough cut", false], ["Client review", false], ["Final cut", false], ["Final approval", false], ["Published", true]]);
+  assert.deepEqual(saved, { title: "Rough cut", assignee: user("Eva"), start: "2027-01-04", due: "2027-01-08", priority: "high", details: "Two minutes", todos: [], comments: [] });
 });
 
 test("only managers and admins plan the work", async () => {
   await add("Rough cut", { assignee: user("Eva") });
-  const id = shoot().id, taskId = task("Rough cut").id;
+  const id = project().id, taskId = task("Rough cut").id;
   for (const first of ["Eva", "Ravi", "Dilan", "Leah", "Sahan"]) {
     await refused(as(first, { do: "addTask", id, task: { title: "X" } }));
-    await refused(as(first, { do: "addSteps", id }));
     await refused(as(first, { do: "editTask", id, task: taskId, fields: { due: "2027-02-01" } }));
     await refused(as(first, { do: "deleteTask", id, task: taskId }));
   }
@@ -70,10 +70,10 @@ test("the assigned person moves a task through every stage, and a manager can se
   // Dilan, Leah and Sahan are on this shoot, but the task is not theirs.
   for (const first of ["Ravi", "Dilan", "Leah", "Sahan"]) await refused(move(first, "Rough cut", "doing"), /only the person assigned/i);
   await move("Eva", "Rough cut", "doing");
-  await as("Eva", { do: "editTask", id: shoot().id, task: task("Rough cut").id, fields: { link: "https://example.com/cut-1" } });
+  await as("Eva", { do: "editTask", id: project().id, task: task("Rough cut").id, fields: { link: "https://example.com/cut-1" } });
   await move("Eva", "Rough cut", "review");
 
-  await as("Ruwan", { do: "commentTask", id: shoot().id, task: task("Rough cut").id, text: "Shorter opening, please" });
+  await as("Ruwan", { do: "commentTask", id: project().id, task: task("Rough cut").id, text: "Shorter opening, please" });
   await move("Ruwan", "Rough cut", "doing");
   assert.deepEqual([statusOf(task("Rough cut")), task("Rough cut").comments.map((c) => [c.by, c.text])], ["doing", [[user("Ruwan"), "Shorter opening, please"]]]);
 
@@ -97,51 +97,64 @@ test("dropping a card puts it exactly there, and the order stays", async () => {
 
 test("moves made at the same moment are both kept", async () => {
   for (const title of ["A", "B", "C", "D"]) await add(title);
-  const id = shoot().id;
+  const id = project().id;
   await Promise.all(["A", "B", "C", "D"].map((title, i) =>
-    makeChange(pg.db, user("Ruwan"), { do: "moveTask", id, task: task(title).id, stage: stage(i % 2 ? "In progress" : "In review").id, before: null }, now)));
+    makeChange(pg.db, user("Ruwan"), { do: "moveTask", id, task: task(title).id, stage: stage(i % 2 ? "Rough cut" : "Client review").id, before: null }, now)));
   data = await readData(pg.db);
   assert.deepEqual([column("todo"), column("doing").sort(), column("review").sort()], [[], ["B", "D"], ["A", "C"]]);
 });
 
-test("the usual steps fill an empty board with deadlines after the last shoot day", async () => {
-  await as("Ruwan", { do: "addSteps", id: shoot().id });
-  const { tasks, endDate } = shoot();
-  assert.ok(tasks.some((t) => t.title === "Rough cut") && tasks.some((t) => /review/i.test(t.title)));
-  for (const t of tasks) assert.ok(t.start! > endDate && t.due! >= t.start!, t.title);
-  assert.equal(tasks[0].start, addDays(endDate, 1));
-  await refused(as("Ruwan", { do: "addSteps", id: shoot().id }), /already/i);
-});
-
 test("people on the project can comment, others cannot", async () => {
   await add("Rough cut", { assignee: user("Eva") });
-  const say = (first: string) => as(first, { do: "commentTask", id: shoot().id, task: task("Rough cut").id, text: `Hi from ${first}` });
+  const say = (first: string) => as(first, { do: "commentTask", id: project().id, task: task("Rough cut").id, text: `Hi from ${first}` });
   for (const first of ["Eva", "Leah", "Dilan", "Ruwan", "Nadia"]) await say(first);
   for (const first of ["Ravi", "Omar"]) await refused(say(first));
   assert.deepEqual(task("Rough cut").comments.map((c) => c.text.slice(8)), ["Eva", "Leah", "Dilan", "Ruwan", "Nadia"]);
   assert.match(task("Rough cut").comments[0].at, /^\d{4}-\d\d-\d\dT\d\d:\d\d$/);
 });
 
+test("a manager puts to-dos on a card, and whoever has the card ticks them", async () => {
+  await add("Reel 1", { assignee: user("Eva") });
+  const id = project().id, on = { id, task: task("Reel 1").id };
+  for (const text of ["Pick music", "Add subtitles"]) await as("Ruwan", { do: "addTodo", ...on, text });
+  const todo = (text: string) => task("Reel 1").todos.find((t) => t.text === text)!;
+  await as("Eva", { do: "tickTodo", ...on, todo: todo("Pick music").id, done: true });
+  assert.deepEqual(task("Reel 1").todos.map((t) => [t.text, t.done]), [["Pick music", true], ["Add subtitles", false]]);
+  for (const first of ["Eva", "Ravi", "Leah"]) {
+    await refused(as(first, { do: "addTodo", ...on, text: "X" }));
+    await refused(as(first, { do: "removeTodo", ...on, todo: todo("Pick music").id }));
+  }
+  await refused(as("Ravi", { do: "tickTodo", ...on, todo: todo("Add subtitles").id, done: true }), /only the person assigned/i);
+  await refused(as("Ruwan", { do: "addTodo", ...on, text: "  " }));
+  // Moving the card keeps its list.
+  await move("Eva", "Reel 1", "doing");
+  await as("Eva", { do: "tickTodo", ...on, todo: todo("Pick music").id, done: false });
+  await as("Ruwan", { do: "removeTodo", ...on, todo: todo("Add subtitles").id });
+  assert.deepEqual(task("Reel 1").todos.map((t) => [t.text, t.done]), [["Pick music", false]]);
+  await as("Ruwan", { do: "deleteTask", ...on });
+  assert.equal((await pg.sql("select count(*) from todos")).rows[0].count, "0");
+});
+
 test("bad tasks are refused", async () => {
   await add("Rough cut", { assignee: user("Eva"), start: "2027-01-04", due: "2027-01-08" });
-  await refused(add("Late", { start: "2027-01-08", due: "2027-01-04" }), /deadline/i);
+  await refused(add("Late", { start: "2027-01-08", due: "2027-01-04" }), /due date/i);
   await refused(add("Nobody", { assignee: "00000000-0000-4000-8000-000000000000" }), /account/i);
   await refused(add(""));
   await refused(add("Script", { link: "javascript:alert(1)" }));
-  await refused(as("Ruwan", { do: "editTask", id: shoot().id, task: task("Rough cut").id, fields: { due: "2027-01-01" } }), /deadline/i);
-  await refused(as("Ruwan", { do: "editTask", id: shoot().id, task: task("Rough cut").id, fields: { stage: stage("Done").id } }));
-  await refused(as("Ruwan", { do: "moveTask", id: shoot("Spring menu").id, task: task("Rough cut").id, stage: stage("Done").id, before: null }), /no longer/i);
+  await refused(as("Ruwan", { do: "editTask", id: project().id, task: task("Rough cut").id, fields: { due: "2027-01-01" } }), /due date/i);
+  await refused(as("Ruwan", { do: "editTask", id: project().id, task: task("Rough cut").id, fields: { stage: stage("Published").id } }));
+  await refused(as("Ruwan", { do: "moveTask", id: project("Spring menu").id, task: task("Rough cut").id, stage: stage("Published").id, before: null }), /no longer/i);
   await assert.rejects(pg.sql("update tasks set due_date = start_date - 1"), /dates/);
 });
 
 test("an archived project cannot change, and deleting it takes its tasks along", async () => {
   await add("Rough cut", { assignee: user("Eva") });
-  const id = shoot().id;
+  const id = project().id;
   await as("Eva", { do: "commentTask", id, task: task("Rough cut").id, text: "On it" });
-  await as("Ruwan", { do: "archive", id });
+  await as("Ruwan", { do: "archiveProject", id });
   await refused(move("Eva", "Rough cut", "review"), /restore/i);
-  await as("Ruwan", { do: "deleteShoot", id });
-  for (const table of ["stages", "tasks", "task_comments"]) assert.equal((await pg.sql(`select count(*) from ${table} ${table === "task_comments" ? "" : `where shoot_id = '${id}'`}`)).rows[0].count, "0");
+  await as("Ruwan", { do: "deleteProject", id });
+  for (const table of ["stages", "tasks", "task_comments"]) assert.equal((await pg.sql(`select count(*) from ${table} ${table === "task_comments" ? "" : `where project_id = '${id}'`}`)).rows[0].count, "0");
 });
 
 test("history says who moved which task", async () => {
@@ -150,7 +163,7 @@ test("history says who moved which task", async () => {
   const { rows } = await pg.sql("select h.action, h.subject, h.subject_name, h.before, h.after, u.name from history h join users u on u.id = h.actor_id order by h.id");
   assert.equal(rows[0].after.assignee, data.users.find((u) => u.id === user("Eva"))!.name);
   assert.deepEqual([rows[1].action, rows[1].subject, rows[1].subject_name, rows[1].before, rows[1].after, rows[1].name.split(" ")[0]],
-    ["moveTask", "task", `${shoot().code} Rough cut`, { stage: "To do" }, { stage: "In progress" }, "Eva"]);
+    ["moveTask", "task", `${project().name}: Rough cut`, { stage: "To do" }, { stage: "Rough cut" }, "Eva"]);
 });
 
 test("a photographer moves the tasks assigned to them, and no others", async () => {
@@ -163,45 +176,32 @@ test("a photographer moves the tasks assigned to them, and no others", async () 
   await refused(move("Eva", "Back up the footage", "doing"));
 });
 
-test("ending the last shoot day sets up the to-do list, once", async () => {
-  const name = "Coffee origin story", { id, endDate } = shoot(name);
-  const at = async (change: string, time: string) => { await makeChange(pg.db, user("Omar"), { do: change, id }, `${endDate}T${time}`); data = await readData(pg.db); };
-  await at("startDay", "09:00");
-  assert.equal(shoot(name).tasks.length, 0);
-  await at("endDay", "15:00");
-  const made = shoot(name).tasks;
-  assert.ok(made.length > 3 && made.every((t) => t.stage === shoot(name).stages[0].id && t.due! > endDate));
-  await at("undoDay", "15:01");
-  await at("endDay", "15:30");
-  assert.deepEqual(shoot(name).tasks, made);
-});
-
 test("a manager shapes the stages of a project", async () => {
   await add("Rough cut", { assignee: user("Eva") });
-  const id = shoot().id;
-  const names = () => shoot().stages.map((s) => s.name);
-  await as("Ruwan", { do: "addStage", id, name: "Client review" });
-  assert.deepEqual(names(), ["To do", "In progress", "In review", "Client review", "Done"]);
-  await as("Eva", { do: "moveTask", id, task: task("Rough cut").id, stage: stage("Client review").id, before: null });
-  await as("Ruwan", { do: "moveStage", id, stage: stage("Client review").id, before: stage("In review").id });
-  await as("Ruwan", { do: "renameStage", id, stage: stage("In review").id, name: "Final review" });
-  assert.deepEqual(names(), ["To do", "In progress", "Client review", "Final review", "Done"]);
-  await as("Ruwan", { do: "addTask", id, stage: stage("Final review").id, task: { title: "Check credits" } });
-  assert.equal(task("Check credits").stage, stage("Final review").id);
+  const id = project().id;
+  const names = () => project().stages.map((s) => s.name);
+  await as("Ruwan", { do: "addStage", id, name: "Colour", review: false });
+  assert.deepEqual(names(), ["To do", "Rough cut", "Client review", "Final cut", "Final approval", "Colour", "Published"]);
+  await as("Eva", { do: "moveTask", id, task: task("Rough cut").id, stage: stage("Colour").id, before: null });
+  await as("Ruwan", { do: "moveColumn", id, column: stage("Colour").id, before: stage("Final cut").id });
+  await as("Ruwan", { do: "editStage", id, stage: stage("Final cut").id, name: "Sound", review: false });
+  assert.deepEqual(names(), ["To do", "Rough cut", "Client review", "Colour", "Sound", "Final approval", "Published"]);
+  await as("Ruwan", { do: "addTask", id, stage: stage("Sound").id, task: { title: "Check credits" } });
+  assert.equal(task("Check credits").stage, stage("Sound").id);
   await as("Ruwan", { do: "deleteTask", id, task: task("Check credits").id });
 
-  await refused(as("Ruwan", { do: "deleteStage", id, stage: stage("Client review").id }), /move the tasks/i);
-  await refused(as("Ruwan", { do: "deleteStage", id, stage: stage("Done").id }), /finished/i);
-  await refused(as("Ruwan", { do: "addStage", id, name: "client REVIEW" }), /already/i);
-  await as("Ruwan", { do: "deleteStage", id, stage: stage("Final review").id });
-  assert.deepEqual(names(), ["To do", "In progress", "Client review", "Done"]);
+  await refused(as("Ruwan", { do: "deleteStage", id, stage: stage("Colour").id }), /move the tasks/i);
+  await refused(as("Ruwan", { do: "deleteStage", id, stage: stage("Published").id }), /finished/i);
+  await refused(as("Ruwan", { do: "addStage", id, name: "COLOUR", review: false }), /already/i);
+  await as("Ruwan", { do: "deleteStage", id, stage: stage("Sound").id });
+  assert.deepEqual(names(), ["To do", "Rough cut", "Client review", "Colour", "Final approval", "Published"]);
   for (const first of ["Eva", "Dilan", "Leah"]) {
-    await refused(as(first, { do: "addStage", id, name: "Mine" }));
-    await refused(as(first, { do: "renameStage", id, stage: stage("To do").id, name: "Mine" }));
-    await refused(as(first, { do: "deleteStage", id, stage: stage("In progress").id }));
+    await refused(as(first, { do: "addStage", id, name: "Mine", review: false }));
+    await refused(as(first, { do: "editStage", id, stage: stage("To do").id, name: "Mine", review: false }));
+    await refused(as(first, { do: "deleteStage", id, stage: stage("Rough cut").id }));
   }
   // Another project's stages are its own, even for the database.
-  await assert.rejects(pg.sql("update tasks set stage_id = $1 where shoot_id = $2", [shoot("Sunset campaign").stages[0].id, id]), /foreign key/);
+  await assert.rejects(pg.sql("update tasks set stage_id = $1 where project_id = $2", [project("Sunset campaign").stages[0].id, id]), /foreign key/);
 });
 
 test("an admin makes a title, and it works like the one it is based on", async () => {
@@ -220,13 +220,53 @@ test("an admin makes a title, and it works like the one it is based on", async (
   assert.deepEqual([data.titles, data.users.find((u) => u.id === user("Sahan"))!.title], [[], undefined]);
 });
 
-test("recent activity is for managers, and can be for one project", async () => {
+test("someone can have a second role, but never a second way to be admin", async () => {
+  const id = user("Eva");
+  await refused(as("Ruwan", { do: "setAlso", id, also: ["camera"] }));
+  await as("Nadia", { do: "setAlso", id, also: ["camera", "editor", "camera"] });
+  assert.deepEqual(data.users.find((u) => u.id === id)!.also, ["camera"]);
+  await as("Eva", { do: "addKit", name: "Second body", category: "Camera" });
+  for (const role of ["admin", "manager"]) await refused(as("Nadia", { do: "setAlso", id, also: [role] }));
+  // A new main role that was a second one is not counted twice.
+  await as("Nadia", { do: "setRole", id, role: "camera" });
+  assert.equal(data.users.find((u) => u.id === id)!.also, undefined);
+  await as("Nadia", { do: "setRole", id, role: "editor" });
+  await refused(as("Eva", { do: "addKit", name: "Third body", category: "Camera" }));
+});
+
+test("a deleted account loses its sign-in and open work, and keeps its name on what is finished", async () => {
+  const id = user("Eva"), open = () => data.projects.flatMap((p) => p.tasks.filter((task) => task.assignee === id && !p.stages.find((s) => s.id === task.stage)!.done));
+  assert.ok(open().length > 0);
+  await refused(as("Ruwan", { do: "removeUser", id }));
+  await refused(as("Nadia", { do: "removeUser", id: user("Nadia") }), /Another admin/);
+  await as("Nadia", { do: "removeUser", id });
+  const gone = data.users.find((u) => u.id === id)!;
+  assert.deepEqual([gone.removed, gone.name.startsWith("Eva"), open().length], [true, true, 0]);
+  assert.equal(await pg.db.password.count({ where: { userId: id } }), 0);
+  await refused(as("Nadia", { do: "setRole", id, role: "camera" }), /no longer exists/);
+  await refused(as("Nadia", { do: "setPassword", id, password: "a new password 1" }), /no longer exists/);
+  await refused(as("Eva", { do: "addKit", name: "Lamp", category: "Light" }));
+  const p = data.projects.find((x) => x.tasks.length)!;
+  await refused(as("Ruwan", { do: "editTask", id: p.id, task: p.tasks[0].id, fields: { assignee: id } }), /no longer has an account/);
+  // The address is free again, for a new person.
+  await as("Nadia", { do: "addUser", name: "Eva Two", email: "eva@example.com", role: "editor", password: "a new password 1" });
+  assert.equal(data.users.filter((u) => u.email === "eva@example.com").length, 1);
+});
+
+test("managers see all activity, others only that of projects they work on", async () => {
   await add("Rough cut", { assignee: user("Eva") });
   await move("Eva", "Rough cut", "doing");
-  await as("Ruwan", { do: "setProposal", id: shoot("Spring menu").id, text: "Hi" });
-  const code = shoot().code;
-  const texts = async (first: string, id?: string) => (await readActivity(pg.db, user(first), id)).map((a) => a.text);
-  assert.deepEqual(await texts("Ruwan"), [`wrote the proposal for ${shoot("Spring menu").code} Spring menu`, `moved ${code} Rough cut to In progress`, `added ${code} Rough cut`]);
-  assert.deepEqual(await texts("Nadia", shoot().id), [`moved ${code} Rough cut to In progress`, `added ${code} Rough cut`]);
-  for (const first of ["Eva", "Dilan", "Leah"]) assert.deepEqual(await texts(first), []);
+  await as("Ruwan", { do: "setProposal", id: project("Spring menu").id, text: "Hi" });
+  const name = `${project().name}: Rough cut`, spring = "wrote the proposal for Spring menu", moved = `moved ${name} to Rough cut`, added = `added ${name}`;
+  const seen = async (first: string, only?: string) => (await readActivity(pg.db, user(first), only)).map((a) => `${a.verb} ${a.name}${a.to ? ` to ${a.to}` : ""}`);
+  assert.deepEqual(await seen("Ruwan"), [spring, moved, added]);
+  assert.deepEqual(await seen("Nadia", project().id), [moved, added]);
+  for (const { id: who, name: full, role } of data.users) {
+    if (role === "admin" || role === "manager") continue;
+    const on = (p: ReturnType<typeof project>) => p.creative === who || p.tasks.some((x) => x.assignee === who) || data.shoots.some((s) => s.project === p.id && Object.values(s.crew).includes(who));
+    assert.deepEqual(await seen(full), [...(on(project("Spring menu")) ? [spring] : []), ...(on(project()) ? [moved, added] : [])], full);
+  }
+  // Asking for a project they are not on gives nothing.
+  assert.deepEqual(await seen("Eva", project("Spring menu").id), []);
+  assert.equal((await readActivity(pg.db, user("Eva")))[0].href, `/projects/${project().id}/board?task=${task("Rough cut").id}`);
 });

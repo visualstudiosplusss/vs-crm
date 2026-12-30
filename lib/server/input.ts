@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { KIT_CATEGORIES } from "../kit.ts";
+import { EDITS, STEPS } from "../projects.ts";
 import { isDay } from "../schedule.ts";
 
 const id = z.uuid();
@@ -8,65 +9,98 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 const day = z.string().refine((value) => isDay(value) && new Date(`${value}T00:00Z`).toISOString().startsWith(value));
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const role = z.enum(["admin", "manager", "creative", "camera", "helper", "editor"]);
+const also = z.array(role.exclude(["admin", "manager"])).max(4);
 const password = z.string().min(10).max(200);
 const proposal = z.string().trim().max(20_000);
 
 const shoot = z.strictObject({
+  project: id,
   code: text(30).toUpperCase(),
   name: text(120),
-  client: text(120),
   location: text(200),
   date: day,
   endDate: day,
   call: time,
   wrap: time,
-  proposal,
   crew: z.strictObject({ creative: id, camera: id, helper: id }).partial(),
-  files: z.array(id).max(20),
 });
+
+const project = z.strictObject({
+  name: text(120),
+  client: text(120),
+  space: id,
+  steps: z.array(z.enum(STEPS)).min(1).max(STEPS.length),
+  scope: proposal,
+  creative: id.nullable(),
+});
+
+// Only web links, because others can run code when someone opens them.
+const link = z.url({ protocol: /^https?$/ }).max(1000).nullable();
 
 const task = z.strictObject({
   title: text(120),
   assignee: id.nullable(),
   start: day.nullable(),
   due: day.nullable(),
-  // Only web links, because others can run code when someone opens them.
-  link: z.url({ protocol: /^https?$/ }).max(1000).nullable(),
+  link,
   details: text(5000).nullable(),
   priority: z.enum(["urgent", "high", "low"]).nullable(),
 }).partial();
 const note = text(2000);
-const stageName = text(40);
+const shortName = text(40);
+// A step, or the id of a stage.
+const column = z.union([id, z.enum(STEPS)]);
 
 /** Everything the app can change. Anything else sent to the server is refused. */
 export const changeInput = z.discriminatedUnion("do", [
+  z.strictObject({ do: z.literal("addSpace"), name: shortName }),
+  z.strictObject({ do: z.literal("renameSpace"), id, name: shortName }),
+  z.strictObject({ do: z.literal("deleteSpace"), id }),
+  // Everything to deliver by name, like "Reel 1".
+  z.strictObject({ do: z.literal("createProject"), project, edits: z.array(z.enum(EDITS)).max(EDITS.length), deliver: z.array(text(120)).max(100) }),
+  z.strictObject({ do: z.literal("editProject"), id, project: project.partial() }),
+  // The step it was at, so two people pressing at once do not skip one.
+  // `editor` gets the cards nobody has yet, when the edit starts.
+  z.strictObject({ do: z.literal("finishStep"), id, step: z.enum([...STEPS, "published"]), editor: id.optional() }),
+  z.strictObject({ do: z.literal("stepBack"), id, step: z.enum([...STEPS, "published"]) }),
+  z.strictObject({ do: z.literal("reviewProposal"), id, approved: z.boolean(), text: z.string().trim().max(2000) }),
+  z.strictObject({ do: z.enum(["archiveProject", "restoreProject", "deleteProject"]), id }),
   z.strictObject({ do: z.literal("createShoot"), shoot }),
-  z.strictObject({ do: z.literal("editShoot"), id, shoot: shoot.partial() }),
+  z.strictObject({ do: z.literal("editShoot"), id, shoot: shoot.omit({ project: true }).partial() }),
   z.strictObject({ do: z.literal("reschedule"), id, date: day, call: time, wrap: time }),
   z.strictObject({ do: z.enum(["archive", "restore", "deleteShoot", "startDay", "endDay", "undoDay"]), id }),
+  z.strictObject({ do: z.literal("linkShoot"), id, link }),
   z.strictObject({ do: z.literal("setProposal"), id, text: proposal }),
   z.strictObject({ do: z.enum(["addFile", "removeFile"]), id, file: id }),
   z.strictObject({ do: z.literal("setKit"), id, item: id, on: z.boolean() }),
   z.strictObject({ do: z.literal("addTask"), id, stage: id.optional(), task: task.required({ title: true }) }),
-  z.strictObject({ do: z.literal("addSteps"), id }),
   z.strictObject({ do: z.literal("editTask"), id, task: id, fields: task }),
   z.strictObject({ do: z.literal("moveTask"), id, task: id, stage: id, before: id.nullable() }),
   z.strictObject({ do: z.literal("commentTask"), id, task: id, text: note }),
+  // The stage it was in, so two people answering at once do not move it twice.
+  z.strictObject({ do: z.literal("reviewTask"), id, task: id, stage: id, approved: z.boolean(), text: z.string().trim().max(2000) }),
+  z.strictObject({ do: z.literal("addTodo"), id, task: id, text: text(200) }),
+  z.strictObject({ do: z.literal("tickTodo"), id, task: id, todo: id, done: z.boolean() }),
+  z.strictObject({ do: z.literal("removeTodo"), id, task: id, todo: id }),
   z.strictObject({ do: z.literal("deleteTask"), id, task: id }),
-  z.strictObject({ do: z.literal("addStage"), id, name: stageName }),
-  z.strictObject({ do: z.literal("renameStage"), id, stage: id, name: stageName }),
-  z.strictObject({ do: z.literal("moveStage"), id, stage: id, before: id }),
+  z.strictObject({ do: z.literal("addStage"), id, name: shortName, review: z.boolean(), locked: z.boolean().default(false) }),
+  z.strictObject({ do: z.literal("editStage"), id, stage: id, name: shortName, review: z.boolean(), locked: z.boolean().default(false) }),
+  z.strictObject({ do: z.literal("moveColumn"), id, column, before: column }),
   z.strictObject({ do: z.literal("deleteStage"), id, stage: id }),
-  z.strictObject({ do: z.literal("addUser"), name: text(80), email: z.string().trim().toLowerCase().max(200).pipe(z.email()), role, title: id.optional(), password }),
+  z.strictObject({ do: z.literal("addUser"), name: text(80), email: z.string().trim().toLowerCase().max(200).pipe(z.email()), role, title: id.optional(), also: also.optional(), password }),
   z.strictObject({ do: z.literal("setRole"), id, role, title: id.optional() }),
+  z.strictObject({ do: z.literal("setAlso"), id, also }),
+  z.strictObject({ do: z.literal("removeUser"), id }),
   // Admin is left out, so nobody becomes one through a harmless-looking title.
   z.strictObject({ do: z.literal("addTitle"), name: text(40), role: role.exclude(["admin"]) }),
   z.strictObject({ do: z.literal("removeTitle"), id }),
   z.strictObject({ do: z.literal("setPassword"), id, password }),
+  z.strictObject({ do: z.literal("pinProject"), id, on: z.boolean() }),
   z.strictObject({ do: z.literal("addKit"), name: text(60), category: z.enum(KIT_CATEGORIES) }),
   z.strictObject({ do: z.literal("removeKit"), id }),
 ]);
 
 export type Change = z.infer<typeof changeInput>;
+export type ProjectInput = z.infer<typeof project>;
 export type ShootInput = z.infer<typeof shoot>;
 export type TaskInput = z.infer<typeof task>;

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { byWork, titleOf } from "@/lib/schedule";
 import type { TaskInput } from "@/lib/server/input";
 import { save, useApp } from "@/lib/store";
-import type { Shoot, Task } from "@/lib/types";
+import type { Project, Task } from "@/lib/types";
 import { Labelled } from "../ui/labelled";
 import { button, field } from "../ui/styles";
 import { PRIORITY } from "./task-labels";
@@ -12,7 +12,7 @@ import { PRIORITY } from "./task-labels";
 const FIELDS = ["title", "assignee", "priority", "start", "due", "link", "details"] as const;
 
 /** Plans a task: what, who and by when. Adds a new one to `stage`, or changes `task`. */
-export function TaskForm({ shoot, task, stage, onDone }: { shoot: Shoot; task?: Task; stage?: string; onDone: () => void }) {
+export function TaskForm({ project, task, stage, onDone }: { project: Project; task?: Task; stage?: string; onDone: () => void }) {
   const { users } = useApp();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -26,7 +26,7 @@ export function TaskForm({ shoot, task, stage, onDone }: { shoot: Shoot; task?: 
     if (values.get("title") === "" || fields.title === null) return setError("Give the task a name.");
     if (!Object.keys(fields).length) return onDone();
     setSaving(true);
-    const result = await save(task ? { do: "editTask", id: shoot.id, task: task.id, fields } : { do: "addTask", id: shoot.id, ...(stage && { stage }), task: { ...fields, title: fields.title! } });
+    const result = await save(task ? { do: "editTask", id: project.id, task: task.id, fields } : { do: "addTask", id: project.id, ...(stage && { stage }), task: { ...fields, title: fields.title! } });
     setSaving(false);
     if (result.error) return setError(result.error);
     onDone();
@@ -49,11 +49,11 @@ export function TaskForm({ shoot, task, stage, onDone }: { shoot: Shoot; task?: 
           </select>
         </Labelled>
         <Labelled label="Start"><input name="start" type="date" defaultValue={task?.start} className={field} /></Labelled>
-        <Labelled label="Deadline"><input name="due" type="date" defaultValue={task?.due} className={field} /></Labelled>
+        <Labelled label="Due date"><input name="due" type="date" defaultValue={task?.due} className={field} /></Labelled>
       </div>
-      <Labelled label="Link to the work (optional)"><input name="link" type="url" maxLength={1000} defaultValue={task?.link} placeholder="https://" className={field} /></Labelled>
+      <Labelled label="Google Drive link (optional)"><input name="link" type="url" maxLength={1000} defaultValue={task?.link} placeholder="https://drive.google.com/…" className={field} /></Labelled>
       <Labelled label="Description (optional)"><textarea name="details" rows={3} maxLength={5000} defaultValue={task?.details} className={field} /></Labelled>
-      <p role="alert" className="text-small text-alert empty:hidden">{error}</p>
+      <p role="alert" className="text-small text-red empty:hidden">{error}</p>
       <button disabled={saving} className={`${button()} w-full`}>{saving ? "Saving" : task ? "Save task" : "Add task"}</button>
     </form>
   );

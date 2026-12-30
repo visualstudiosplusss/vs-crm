@@ -1,22 +1,19 @@
 import { Headline } from "./headline";
 
-/** On desktop the headline takes two modules and the details sit in the third, under a black rule. */
-export function PageHeader({ title, sub, before, children }: {
+/** The title of a page with one line under it, and its main control on the right. */
+export function PageHeader({ title, sub, count, children }: {
   title: React.ReactNode;
   sub?: React.ReactNode;
-  before?: React.ReactNode;
+  count?: number;
   children?: React.ReactNode;
 }) {
   return (
-    <header className="px-4 pt-6 pb-6 lg:mx-0 lg:mt-4 lg:grid lg:grid-cols-3 lg:gap-x-4 lg:border-t lg:border-ink lg:px-0 lg:pt-4 lg:pb-8">
-      <div className="lg:col-span-2">
-        {before && <p className="mb-4 lg:hidden">{before}</p>}
-        <Headline sub={sub}>{title}</Headline>
+    <header className="flex flex-wrap items-end justify-between gap-4 px-2 pt-4 pb-6 md:px-0 md:pt-6">
+      <div className="min-w-0">
+        <Headline size="text-title" count={count}>{title}</Headline>
+        {sub && <p className="mt-2 leading-7 text-mute">{sub}</p>}
       </div>
-      <div className="lg:pl-6">
-        {before && <p className="max-lg:hidden">{before}</p>}
-        {children}
-      </div>
+      {children}
     </header>
   );
 }

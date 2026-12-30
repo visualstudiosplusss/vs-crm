@@ -1,3 +1,4 @@
+import { changeInput } from "./input.ts";
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import { statusOf } from "../schedule.ts";
@@ -19,7 +20,7 @@ let data: Data;
 before(async () => { pg = await startTestDb(); });
 after(() => pg?.stop());
 beforeEach(async () => {
-  await pg.sql("truncate users, clients, locations, shoots, kit_items, titles, history, rate_limits cascade");
+  await pg.sql("truncate users, spaces, projects, clients, locations, shoots, kit_items, titles, history, rate_limits cascade");
   await fillDatabase(pg.db, seed(now));
   await refresh();
 });
@@ -27,6 +28,7 @@ beforeEach(async () => {
 const refresh = async () => { data = await readData(pg.db); };
 const user = (first: string) => data.users.find((u) => u.name.startsWith(first))!.id;
 const shoot = (name: string) => data.shoots.find((s) => s.name === name)!;
+const project = (name: string) => data.projects.find((p) => p.name === name)!;
 const kit = (name: string) => data.kit.find((k) => k.name === name)!.id;
 const count = async (table: string) => Number((await pg.sql(`select count(*) from ${table}`)).rows[0].count);
 /** Makes a change as someone, then reads everything again. */
@@ -39,8 +41,8 @@ const refused = (work: Promise<unknown>, message?: RegExp) =>
   assert.rejects(work, (error: Error) => error instanceof Refused && (!message || message.test(error.message)) || assert.fail(`${error.name}: ${error.message}`));
 
 const plan = (change: Record<string, unknown> = {}) => ({
-  code: "VS-0900", name: "New one", client: "Saffron Table", location: "Colombo", date: "2027-03-01", endDate: "2027-03-02",
-  call: "09:00", wrap: "17:00", proposal: "", files: [], crew: { creative: user("Mina"), camera: user("Omar") }, ...change,
+  project: project("Showroom reveal").id, code: "VS-0900", name: "New one", location: "Colombo", date: "2027-03-01", endDate: "2027-03-02",
+  call: "09:00", wrap: "17:00", crew: { creative: user("Mina"), camera: user("Omar") }, ...change,
 });
 
 // --- The tables themselves ---
@@ -63,8 +65,8 @@ test("sample data comes back from the database as it went in", () => {
   assert.deepEqual([data.users.length, data.shoots.length, data.kit.length], [source.users.length, source.shoots.length, source.kit.length]);
   for (const from of source.shoots) {
     const saved = data.shoots.find((s) => s.code === from.code)!;
-    const { name, client, location, date, endDate, call, wrap, proposal, logs } = from;
-    assert.deepEqual({ name: saved.name, client: saved.client, location: saved.location, date: saved.date, endDate: saved.endDate, call: saved.call, wrap: saved.wrap, proposal: saved.proposal, logs: saved.logs }, { name, client, location, date, endDate, call, wrap, proposal, logs });
+    const { name, client, location, date, endDate, call, wrap, logs } = from;
+    assert.deepEqual({ name: saved.name, client: saved.client, location: saved.location, date: saved.date, endDate: saved.endDate, call: saved.call, wrap: saved.wrap, logs: saved.logs }, { name, client, location, date, endDate, call, wrap, logs });
     assert.deepEqual([Object.keys(saved.crew).sort(), saved.kit.length], [Object.keys(from.crew).sort(), from.kit.length]);
     assert.equal(statusOf(saved, today), statusOf(from, today));
   }
@@ -72,9 +74,10 @@ test("sample data comes back from the database as it went in", () => {
 
 test("a client or location used by two shoots is stored once, whatever the capitals", async () => {
   const stored = async () => [await count("clients"), await count("locations")];
-  const start = [new Set(data.shoots.map((s) => s.client)).size, new Set(data.shoots.map((s) => s.location)).size];
+  const start = [new Set(data.projects.map((p) => p.client)).size, new Set(data.shoots.map((s) => s.location)).size];
   assert.deepEqual(await stored(), start);
-  await as("Ruwan", { do: "createShoot", shoot: plan({ client: "saffron TABLE", location: "colombo 07" }) });
+  await as("Ruwan", { do: "editProject", id: project("Showroom reveal").id, project: { client: "saffron TABLE" } });
+  await as("Ruwan", { do: "createShoot", shoot: plan({ location: "colombo 07" }) });
   assert.deepEqual(await stored(), start);
   assert.deepEqual([shoot("New one").client, shoot("New one").location], ["Saffron Table", "Colombo 07"]);
   await as("Ruwan", { do: "editShoot", id: shoot("New one").id, shoot: { location: "Kandy" } });
@@ -99,9 +102,10 @@ test("every action allows only the right people", async () => {
     [{ do: "editShoot", id, shoot: { name: "Renamed" } }, ["Nadia", "Ruwan"]],
     [{ do: "reschedule", id, date: "2027-03-01", call: "09:00", wrap: "17:00" }, ["Nadia", "Ruwan"]],
     [{ do: "archive", id }, ["Nadia", "Ruwan"]],
-    [{ do: "setProposal", id, text: "Hi" }, ["Nadia", "Ruwan", "Dilan"]],
+    [{ do: "setProposal", id: project("Showroom reveal").id, text: "Hi" }, ["Nadia", "Ruwan", "Dilan"]],
     [{ do: "setKit", id, item: kit("Canon R5"), on: true }, ["Nadia", "Leah"]],
     [{ do: "startDay", id }, ["Nadia", "Dilan", "Leah", "Sahan"]],
+    [{ do: "linkShoot", id, link: "https://drive.google.com/x" }, ["Nadia", "Ruwan", "Leah"]],
     [{ do: "addUser", name: "New", email: "new@example.com", role: "helper", password: "long enough 1" }, ["Nadia"]],
     [{ do: "setPassword", id: user("Priya"), password: "long enough 1" }, ["Nadia"]],
     [{ do: "setRole", id: user("Priya"), role: "camera" }, ["Nadia"]],
@@ -117,7 +121,7 @@ test("every action allows only the right people", async () => {
       const work = makeChange(pg.db, user(first), change, at);
       if (!allowed.includes(first)) { await refused(work); continue; }
       await work;
-      await pg.sql("truncate users, clients, locations, shoots, kit_items, titles, history cascade");
+      await pg.sql("truncate users, spaces, projects, clients, locations, shoots, kit_items, titles, history cascade");
       const ids = data;
       await fillDatabase(pg.db, start, ids);
     }
@@ -176,12 +180,12 @@ test("picking kit and editing the proposal at the same moment keeps both", async
   const id = shoot("Showroom reveal").id;
   await Promise.all([
     makeChange(pg.db, user("Leah"), { do: "setKit", id, item: kit("Canon R5"), on: true }, now),
-    makeChange(pg.db, user("Dilan"), { do: "setProposal", id, text: "Under a sheet, then light." }, now),
+    makeChange(pg.db, user("Dilan"), { do: "setProposal", id: project("Showroom reveal").id, text: "Under a sheet, then light." }, now),
     makeChange(pg.db, user("Ruwan"), { do: "editShoot", id, shoot: { location: "Galle Road" } }, now),
   ]);
   await refresh();
   const saved = shoot("Showroom reveal");
-  assert.deepEqual([saved.kit.includes(kit("Canon R5")), saved.proposal, saved.location], [true, "Under a sheet, then light.", "Galle Road"]);
+  assert.deepEqual([saved.kit.includes(kit("Canon R5")), project("Showroom reveal").proposal, saved.location], [true, "Under a sheet, then light.", "Galle Road"]);
 });
 
 test("a shoot's plan has to make sense", async () => {
@@ -191,7 +195,6 @@ test("a shoot's plan has to make sense", async () => {
   await refused(create({ wrap: "09:00" }), /end time/i);
   await refused(create({ code: "vs-0141" }), /already used/);
   await refused(create({ crew: { creative: user("Mina") } }), /camera person/i);
-  await refused(create({ crew: { creative: user("Omar"), camera: user("Mina") } }), /not a creative/i);
   assert.equal(data.shoots.length, seed(now).shoots.length);
 });
 
@@ -211,6 +214,15 @@ test("a day starts once and ends once, with the server's clock", async () => {
   await as("Leah", { do: "undoDay", id });
   assert.deepEqual(shoot("Autumn drop").logs, []);
   await refused(as("Omar", { do: "startDay", id: shoot("Spring menu").id }), /can start on/);
+});
+
+test("the photographer says where the photos are, and only web links are kept", async () => {
+  const id = shoot("Autumn drop").id, link = "https://drive.google.com/drive/folders/abc";
+  await as("Leah", { do: "linkShoot", id, link });
+  assert.equal(shoot("Autumn drop").link, link);
+  assert.ok(!changeInput.safeParse({ do: "linkShoot", id, link: "javascript:alert(1)" }).success);
+  await as("Leah", { do: "linkShoot", id, link: null });
+  assert.equal(shoot("Autumn drop").link, undefined);
 });
 
 test("starting twice at the same moment makes one start", async () => {
@@ -233,7 +245,7 @@ test("an archived shoot is free, read-only, and comes back without what others t
   const id = shoot("Coffee origin story").id;
   await refused(as("Ruwan", { do: "archive", id: shoot("Heritage film").id }), /running/);
   await as("Ruwan", { do: "archive", id });
-  await refused(as("Mina", { do: "setProposal", id, text: "x" }));
+  await refused(as("Omar", { do: "setKit", id, item: kit("Slider"), on: true }));
   await as("Ruwan", { do: "createShoot", shoot: plan({ date: "2026-12-31", endDate: "2026-12-31", crew: { creative: user("Dilan"), camera: user("Omar") } }) });
   await as("Ruwan", { do: "restore", id });
   assert.deepEqual([shoot("Coffee origin story").archived, Object.keys(shoot("Coffee origin story").crew).sort()], [undefined, ["creative", "helper"]]);
@@ -247,7 +259,7 @@ test("removed kit leaves unfinished shoots only, and comes back as the same item
   await as("Leah", { do: "removeKit", id });
   assert.deepEqual(data.shoots.filter((s) => s.kit.includes(id)).map((s) => s.name).sort(), had.filter((name) => name !== "Heritage film"));
   assert.equal(data.kit.find((k) => k.id === id)?.removed, true);
-  await refused(as("Kasun", { do: "setKit", id: shoot("Rooftop session").id, item: id, on: true }), /inventory/);
+  await refused(as("Kasun", { do: "setKit", id: shoot("Rooftop session").id, item: id, on: true }), /kit list/);
   await as("Leah", { do: "addKit", name: "sony fx3 #1", category: "Camera" });
   assert.equal(data.kit.find((k) => k.id === id)?.removed, undefined);
   await refused(as("Leah", { do: "addKit", name: "SONY FX3 #1", category: "Camera" }), /already in/);
@@ -295,21 +307,17 @@ test("a sign-in lasts 30 days, cannot be forged, and ends with a new password", 
 
 // --- PDFs ---
 
-test("a PDF joins a shoot only if this person uploaded it", async () => {
+test("a PDF joins a project only if this person uploaded it", async () => {
   const add = async (first: string, ready = true) =>
     (await pg.db.proposalFile.create({ data: { name: "Idea.pdf", size: 2048, uploadedById: user(first), readyAt: ready ? new Date() : null } })).id;
-  const id = shoot("Showroom reveal").id;
+  const id = project("Showroom reveal").id;
   const file = await add("Dilan");
   await refused(as("Ruwan", { do: "addFile", id, file }), /upload/i);
   await refused(as("Dilan", { do: "addFile", id, file: await add("Dilan", false) }), /upload/i);
   await as("Dilan", { do: "addFile", id, file });
-  assert.deepEqual(shoot("Showroom reveal").files, [{ id: file, name: "Idea.pdf", size: 2048 }]);
+  assert.deepEqual(project("Showroom reveal").files, [{ id: file, name: "Idea.pdf", size: 2048 }]);
   const result = await as("Dilan", { do: "removeFile", id, file });
-  assert.deepEqual([shoot("Showroom reveal").files, result.unusedFiles], [[], [file]]);
-
-  const own = await add("Ruwan");
-  const made = await as("Ruwan", { do: "createShoot", shoot: plan({ files: [own] }) });
-  assert.equal(data.shoots.find((s) => s.id === made.id)?.files[0].id, own);
+  assert.deepEqual([project("Showroom reveal").files, result.unusedFiles], [[], [file]]);
 });
 
 // --- History ---
@@ -351,4 +359,14 @@ test("made-up input is refused before it reaches the database", async () => {
   ]) await refused(makeChange(pg.db, user("Nadia"), change, now));
   await refused(makeChange(pg.db, user("Nadia"), { do: "archive", id: "00000000-0000-4000-8000-000000000000" }, now), /not found|no longer/i);
   assert.equal(await count("history"), 0);
+});
+
+test("a manager can put anyone in any role, and only that shoot opens up for them", async () => {
+  await as("Ruwan", { do: "createShoot", shoot: plan({ code: "VS-0950", name: "Editor films", date: "2027-05-03", endDate: "2027-05-03", crew: { camera: user("Eva") } }) });
+  const kit = data.kit.find((item) => !item.removed)!.id;
+  await as("Eva", { do: "setKit", id: shoot("Editor films").id, item: kit, on: true });
+  await refused(as("Eva", { do: "setKit", id: shoot("Rooftop session").id, item: kit, on: true }));
+  await refused(as("Eva", { do: "editShoot", id: shoot("Editor films").id, shoot: { crew: { camera: user("Leah") } } }));
+  await as("Ruwan", { do: "editShoot", id: shoot("Editor films").id, shoot: { crew: { camera: user("Leah") } } });
+  await refused(as("Eva", { do: "setKit", id: shoot("Editor films").id, item: kit, on: false }));
 });

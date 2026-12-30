@@ -53,7 +53,7 @@ export function ProposalFiles({ files, canEdit, onAdd, onRemove }: Props) {
         </label>
       )}
       <p role="status" className="truncate text-small text-mute not-empty:mt-2">{uploading}</p>
-      <p role="alert" className="text-small text-alert not-empty:mt-2">{error}</p>
+      <p role="alert" className="text-small text-red not-empty:mt-2">{error}</p>
     </div>
   );
 }

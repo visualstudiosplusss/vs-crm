@@ -57,6 +57,12 @@ model User {
   email     String   @unique
   role      Role
   titleId   String?  @map("title_id") @db.Uuid
+  /// What else they do, like an editor who also films. Never admin or manager.
+  also      Role[]   @default([])
+  /// Set when the account is deleted. Finished work and the history still name them.
+  removedAt DateTime? @map("removed_at") @db.Timestamptz(3)
+  /// Projects they keep at the top.
+  pins      String[] @default([]) @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -68,8 +74,26 @@ model User {
   history  History[]
   tasks    Task[]
   comments TaskComment[]
+  projects Project[]
+  reviews  Review[]
+  devices  PushDevice[]
 
   @@map("users")
+}
+
+/// A browser that gets someone's notifications.
+model PushDevice {
+  /// Where the browser's push service takes them.
+  endpoint  String   @id
+  userId    String   @map("user_id") @db.Uuid
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_devices")
 }
 
 /// Apart from the account, so reading people can never include it.
@@ -86,9 +110,9 @@ model Password {
 }
 
 model Client {
-  id     String  @id @default(uuid(7)) @db.Uuid
-  name   String
-  shoots Shoot[]
+  id       String    @id @default(uuid(7)) @db.Uuid
+  name     String
+  projects Project[]
 
   @@map("clients")
 }
@@ -101,33 +125,100 @@ model Location {
   @@map("locations")
 }
 
-/// Dates and planned times are the shoot's local time, as typed.
-model Shoot {
+/// Holds projects that belong together.
+model Space {
+  id       String    @id @default(uuid(7)) @db.Uuid
+  name     String
+  projects Project[]
+
+  @@map("spaces")
+}
+
+enum Step {
+  proposal
+  approval
+  shooting
+  editing
+  published
+
+  @@map("project_step")
+}
+
+/// What a client asked for, from proposal to published. Has only the steps ticked for it.
+model Project {
   id         String    @id @default(uuid(7)) @db.Uuid
-  code       String    @unique
   name       String
   clientId   String    @map("client_id") @db.Uuid
-  locationId String    @map("location_id") @db.Uuid
-  startDate  DateTime  @map("start_date") @db.Date
-  endDate    DateTime  @map("end_date") @db.Date
-  movedFrom  DateTime? @map("moved_from") @db.Date
-  callTime   DateTime  @map("call_time") @db.Time(0)
-  wrapTime   DateTime  @map("wrap_time") @db.Time(0)
+  spaceId    String    @map("space_id") @db.Uuid
+  steps      Step[]
+  step       Step
+  /// The board's columns in the order people put them, as steps and stage ids. Empty is the usual order.
+  columns    String[]  @default([])
+  scope      String    @default("")
+  /// Who writes the proposal.
+  creativeId String?   @map("creative_id") @db.Uuid
   proposal   String    @default("")
   archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   client   Client         @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  location Location       @relation(fields: [locationId], references: [id], onDelete: Restrict)
-  crew     ShootCrew[]
-  kit      ShootKit[]
-  logs     DayLog[]
+  space    Space          @relation(fields: [spaceId], references: [id], onDelete: Restrict)
+  creative User?          @relation(fields: [creativeId], references: [id], onDelete: Restrict)
+  shoots   Shoot[]
   files    ProposalFile[]
+  reviews  Review[]
   stages   Stage[]
   tasks    Task[]
 
   @@index([clientId])
+  @@index([spaceId])
+  @@index([creativeId])
+  @@map("projects")
+}
+
+/// What the client said about a proposal. The author wrote it down.
+model Review {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  approved  Boolean
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author  User    @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([projectId, createdAt])
+  @@index([authorId])
+  @@map("reviews")
+}
+
+/// Dates and planned times are the shoot's local time, as typed.
+model Shoot {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  code       String    @unique
+  name       String
+  projectId  String    @map("project_id") @db.Uuid
+  locationId String    @map("location_id") @db.Uuid
+  startDate  DateTime  @map("start_date") @db.Date
+  endDate    DateTime  @map("end_date") @db.Date
+  movedFrom  DateTime? @map("moved_from") @db.Date
+  callTime   DateTime  @map("call_time") @db.Time(0)
+  wrapTime   DateTime  @map("wrap_time") @db.Time(0)
+  /// Where the photos and footage are, like a Google Drive folder.
+  link       String?
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  project  Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  location Location    @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  crew     ShootCrew[]
+  kit      ShootKit[]
+  logs     DayLog[]
+
+  @@index([projectId])
   @@index([locationId])
   @@index([endDate, startDate])
   @@map("shoots")
@@ -188,8 +279,8 @@ model DayLog {
 /// A PDF's details. The PDF is in object storage as "proposals/<id>.pdf".
 model ProposalFile {
   id           String    @id @default(uuid(7)) @db.Uuid
-  /// Empty until the upload is attached to a shoot.
-  shootId      String?   @map("shoot_id") @db.Uuid
+  /// Empty until the upload is attached to a project.
+  projectId    String?   @map("project_id") @db.Uuid
   name         String
   size         Int
   uploadedById String    @map("uploaded_by") @db.Uuid
@@ -197,10 +288,10 @@ model ProposalFile {
   readyAt      DateTime? @map("ready_at") @db.Timestamptz(3)
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  shoot      Shoot? @relation(fields: [shootId], references: [id], onDelete: Cascade)
-  uploadedBy User   @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  project    Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uploadedBy User     @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
 
-  @@index([shootId])
+  @@index([projectId])
   @@index([uploadedById])
   @@map("proposal_files")
 }
@@ -211,23 +302,28 @@ enum Subject {
   kit
   task
   title
+  project
+  space
 
   @@map("subject")
 }
 
 /// A column on a project's board. One per project is marked done.
 model Stage {
-  id       String  @id @default(uuid(7)) @db.Uuid
-  shootId  String  @map("shoot_id") @db.Uuid
-  name     String
-  position Int
-  done     Boolean @default(false)
+  id        String  @id @default(uuid(7)) @db.Uuid
+  projectId String  @map("project_id") @db.Uuid
+  name      String
+  position  Int
+  done      Boolean @default(false)
+  /// The client answers here.
+  review    Boolean @default(false)
+  locked    Boolean @default(false)
 
-  shoot Shoot  @relation(fields: [shootId], references: [id], onDelete: Cascade)
-  tasks Task[]
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks   Task[]
 
-  @@unique([id, shootId])
-  @@index([shootId, position])
+  @@unique([id, projectId])
+  @@index([projectId, position])
   @@map("stages")
 }
 
@@ -242,7 +338,7 @@ enum Priority {
 /// One piece of work on a project's board. `position` orders the whole board, all columns together.
 model Task {
   id         String    @id @default(uuid(7)) @db.Uuid
-  shootId    String    @map("shoot_id") @db.Uuid
+  projectId  String    @map("project_id") @db.Uuid
   title      String
   stageId    String    @map("stage_id") @db.Uuid
   position   Int
@@ -256,16 +352,31 @@ model Task {
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  shoot    Shoot         @relation(fields: [shootId], references: [id], onDelete: Cascade)
+  project  Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
   /// Both columns, so a task can only be in a stage of its own project.
-  stage    Stage         @relation(fields: [stageId, shootId], references: [id, shootId], onDelete: NoAction)
+  stage    Stage         @relation(fields: [stageId, projectId], references: [id, projectId], onDelete: NoAction)
   assignee User?         @relation(fields: [assigneeId], references: [id], onDelete: Restrict)
   comments TaskComment[]
+  todos    Todo[]
 
-  @@index([shootId, position])
+  @@index([projectId, position])
   @@index([stageId])
   @@index([assigneeId])
   @@map("tasks")
+}
+
+/// One line of the to-do list on a card.
+model Todo {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  taskId    String   @map("task_id") @db.Uuid
+  body      String
+  done      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt])
+  @@map("todos")
 }
 
 model TaskComment {
@@ -273,6 +384,8 @@ model TaskComment {
   taskId    String   @map("task_id") @db.Uuid
   authorId  String   @map("author_id") @db.Uuid
   body      String
+  /// Set when this is what the client said.
+  approved  Boolean?
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
@@ -299,6 +412,7 @@ model History {
 
   @@index([subjectId, at])
   @@index([actorId, at])
+  @@index([at])
   @@map("history")
 }
 

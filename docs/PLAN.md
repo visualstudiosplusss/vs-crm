@@ -1,23 +1,26 @@
 # Shoot planner: pages and layouts
 
-Mobile first. Floating glass bar on phones (Home, Calendar, New, Shoots, Me), left sidebar from 1024px.
+Mobile first. Floating glass bar on phones (Home, Calendar, New project, Projects, Menu), left sidebar from 768px.
 
 | Route | What it holds | Who |
 |---|---|---|
 | `/login` | Email and password from an admin | Everyone |
-| `/` | Today, your live or next shoot, next up, who is free, shoots missing something | Everyone; free crew and gaps for admin + manager |
+| `/` | The dashboard: numbers on top, then tasks, shoots and activity. Admins and managers get all projects and everyone's work. Everybody else gets only their own tasks, shoots and projects | Everyone |
 | `/calendar?date=&view=` | Month, then one day as Shoots (timeline), People, Kit | Everyone; People for admin + manager |
 | `/shoots?q=&status=` | Search and filter all shoots, past included | Everyone |
 | `/shoots/[id]` | Details, start/end times, crew, proposal, kit | Everyone views; see rules |
-| `/shoots/new`, `/shoots/[id]/edit` | Code, date, times, location, crew | Admin + manager |
+| `/projects` | All projects by space, with search and archive | Everyone |
+| `/projects/new`, `/projects/[id]/edit` | Name, client, space, creative, and ticks for the steps, the parts of the edit and what to deliver | Admin + manager |
+| `/projects/[id]` | Where it is, brief, proposal, what the client said, shoots, what to deliver | Everyone views; see rules |
+| `/shoots/new?project=`, `/shoots/[id]/edit` | Project, code, date, times, location, crew | Admin + manager |
 | `/shoots/[id]/reschedule` | New day and times, with crew and kit clashes | Admin + manager, any shoot. Days already shot keep their times and only the rest moves; a wrapped shoot gets an extra day |
 | Archive and delete (on `/shoots/[id]`) | Archive hides a shoot and frees its crew and kit. Archived shoots can be restored or deleted for good | Admin + manager, once no day is running |
 | `/shoots/[id]/kit` | Kit checklist for that day | Assigned camera person, admin |
-| `/shoots/[id]/board?view=&task=` | The project's tasks as a list, a board with drag and drop, or a timeline | Everyone views; see rules |
-| `/overview?project=` | Timeline, progress, totals and recent activity, for all projects or one | Admin + manager |
+| `/projects/[id]/board?view=&task=` | The whole job as a board: proposal, client approval and shooting, then the stages of the edit. Also a list and a timeline of the cards | Everyone views; see rules |
+| `/overview?project=` | The project timeline: timeline, progress, totals and activity, for all projects or one. Home shows the activity too: admins and managers see all of it, others only that of projects they work on | Admin + manager |
 | `/team` | Everyone's open tasks, one column per person | Admin + manager |
-| `/me` | Profile, my shoots, sign out | Everyone |
-| `/people` | Add accounts with a password to give them, assign titles, give a new password | Admin |
+| `/me` | Profile, my shoots, notifications, sign out | Everyone |
+| `/people` | Add accounts with a password to give them, assign titles, give a new password, delete accounts | Admin |
 | `/kit` | Inventory: add and remove kit. Removed kit comes off unfinished shoots, finished ones keep it | Admin + camera |
 
 ## Rules
@@ -25,9 +28,36 @@ Mobile first. Floating glass bar on phones (Home, Calendar, New, Shoots, Me), le
 - A person or a kit item can be on one shoot per day. A shoot over several days books them for all of it.
 - The assigned creative, managers and admins write the proposal and attach PDFs. Everyone can open them. The assigned camera person picks the kit.
 - Anyone assigned to the shoot can record its start and end, once per day. Ending the last day wraps the shoot.
-- Ending the last shoot day adds the usual to-do list, with deadlines counted from that day. A manager can also add it earlier.
+- Everything is a project. Its ticked steps run in order: proposal, client approval, shooting, editing, published.
+- Shooting dates are booked after the client approves. Tasks start in the first stage. Whoever has a task, project managers and admins can move it at any time, except in and out of stages set to "Only project managers move tasks here", and a note says when shooting is not finished yet. Starting the edit gives every card nobody has to the chosen editor.
+- In a stage where the client reviews, a manager writes down the answer. Approved moves the card on. Changes send it back a stage, and each line becomes a to-do.
+- Managers and admins add to-dos to a card. Whoever has the card ticks them.
+- The card's person adds its Drive link. The camera person or a manager adds the link of a shoot.
+- Managers and admins can put the board's columns in any order. The finished stage stays last. The order of the steps themselves does not change.
+- Notifications go to the people a change concerns, and to managers and admins when they have to act, never to the one who made it.
 - Managers and admins plan the tasks: who, when, priority, and the project's own stages. The last stage always means finished.
 - Only the person a task is assigned to, managers and admins can move it. Everyone on the project can comment.
+- Someone can have other roles besides their main one, like an editor who also films. They are then offered for that work, and get its rights. Admin and project manager can only be a main role.
+- Admins can delete any account but their own. The person is signed out at once and comes off open tasks and shoots that are not finished. Finished work, comments and the history keep their name.
 - Admins can add titles like Photographer. Each has the same rights as a standard title.
 
 Data, sign-in, history and limits: see [BACKEND.md](BACKEND.md).
+
+## Design rules
+
+- **Clear pastels with one meaning each.** Blue is under way, violet editing, amber soon or with the client, green live, free or finished, red late or urgent. Black is for actions and the current choice. Colour never stands alone: there is always a word with it.
+- **White page, no grey areas.** Cards are white with a thin edge. The desktop menu is flat. Glass is for the phone bar, floating buttons and what lies behind a window.
+- **One screen on desktop.** Home and the dashboard fit the window; a long list scrolls inside its own card.
+- **Headings never look like items.** A group title is extra bold and coloured with its count in brackets, and its items are set in below it.
+- **Size makes the hierarchy.** One round, heavy typeface (Nunito), everything flush left on an 8 point grid. One big title per page.
+- **A card shows few facts:** name, priority, person, date, counts. To-dos and the link form open when tapped, the rest is in the card's window.
+- **One page per project** with four tabs: Overview, List, Board, Timeline. What has to happen next stands above the tasks.
+- **Same words everywhere:** project, shoot, task, stage, due date, kit.
+- **Timelines:** project managers and admins see everybody's, and can open one person's. Everybody else sees only their own shoots and tasks.
+- **High priority first**, then by due date, in every list of tasks. The board and List keep the order people put them in.
+- **Say it once.** A message for a whole column stands on the column, not on every card.
+- **Easy to hit and read.** Text has at least 4.5:1 contrast. Controls are at least 40px high on phones and 32px on desktop cards. Whatever can be dragged can also be moved with a button.
+- **Phones keep the floating bar** with Dashboard, Calendar, New project, Projects and Menu. Menu slides a sheet up behind the bar with everything else.
+- **Important words in a sentence are marked** as with a highlighter.
+- **No decoration that says nothing:** no colour blobs, gradients, icons in coloured squares or filler text.
+- **Charts come from packages:** `vis-timeline` for every timeline (`components/ui/time-chart.tsx`), `recharts` for the others.

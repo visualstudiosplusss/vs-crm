@@ -15,19 +15,21 @@ const freePort = () =>
     });
   });
 
-/** A real, empty Postgres for one test run, with the real migrations. Never touches Neon. */
-export async function startTestDb() {
+/** A real, empty Postgres for one test run, with the real migrations, or only those before `until`. Never touches Neon. */
+export async function startTestDb(until = "~") {
   const dir = mkdtempSync(join(tmpdir(), "vs-shoots-"));
   const port = await freePort();
   const server = new EmbeddedPostgres({
     databaseDir: join(dir, "data"), port, user: "test", password: "test", persistent: true,
-    initdbFlags: ["--encoding=UTF8", "--locale=C"], onLog: () => {}, onError: () => {},
+    initdbFlags: ["--encoding=UTF8", "--locale=C"],
+    // Its separate read and write processes can outlive the server on Windows, and then stopping never ends.
+    postgresFlags: ["-c", "io_method=sync"], onLog: () => {}, onError: () => {},
   });
   await server.initialise();
   await server.start();
   const pool = new Pool({ connectionString: `postgresql://test:test@localhost:${port}/postgres`, max: 10 });
   const migrations = join(import.meta.dirname, "../../prisma/migrations");
-  for (const name of readdirSync(migrations, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort()) {
+  for (const name of readdirSync(migrations, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).filter((name) => name < until).sort()) {
     await pool.query(readFileSync(join(migrations, name, "migration.sql"), "utf8"));
   }
   const db = new PrismaClient({ adapter: new PrismaPg(pool) });
@@ -38,8 +40,8 @@ export async function startTestDb() {
       await db.$disconnect();
       await pool.end();
       await server.stop();
-      // Windows holds on to the files for a moment after the server stops.
-      rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
+      // Windows can hold on to the files after the server stops. A leftover temp folder is no reason to fail.
+      try { rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 }); } catch {}
     },
   };
 }

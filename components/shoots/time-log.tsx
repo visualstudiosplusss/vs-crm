@@ -29,7 +29,7 @@ export function TimeLog({ shoot }: { shoot: Shoot }) {
   const name = (day: Day) => dayLabel(shoot, day).replace(/ of .*/, "").toLowerCase() || "shoot";
 
   return (
-    <section className={`rounded-block p-4 sm:p-6 ${live ? "bg-lime" : "bg-white"}`}>
+    <section className={`rounded-block p-4 sm:p-6 ${live ? "bg-green" : "bg-white"}`}>
       <h2 key={heading} className="rise text-heading">{heading}</h2>
       {last && <p key={status} className="rise mt-4 text-display">{elapsed(live ? [last] : shoot.logs, now)}</p>}
       {live && shoot.logs.length > 1 && <p className="mt-2">{elapsed(shoot.logs, now)} in total</p>}

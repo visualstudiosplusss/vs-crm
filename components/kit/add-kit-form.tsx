@@ -18,7 +18,7 @@ export function AddKitForm() {
     const category = KIT_CATEGORIES.find((c) => c === values.get("category"));
     if (!name || !category) return setMessage({ text: "Fill in the name and type.", bad: true });
     const known = allKit.find((item) => item.name.toLowerCase() === name.toLowerCase());
-    if (known && !known.removed) return setMessage({ text: `${known.name} is already in the inventory. Give this one another name or number.`, bad: true });
+    if (known && !known.removed) return setMessage({ text: `${known.name} is already in the kit list. Give this one another name or number.`, bad: true });
     const { error } = await save({ do: "addKit", name, category });
     if (error) return setMessage({ text: error, bad: true });
     setMessage({ text: `${name} added.`, bad: false });
@@ -35,7 +35,7 @@ export function AddKitForm() {
         </select>
       </Labelled>
       <button className={`${button()} w-full`}>Add item</button>
-      <p role="status" className={`text-small ${message.bad ? "text-alert" : ""}`}>{message.text}</p>
+      <p role="status" className={`text-small ${message.bad ? "text-red" : ""}`}>{message.text}</p>
     </form>
   );
 }

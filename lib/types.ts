@@ -1,5 +1,7 @@
 export type Role = "admin" | "manager" | "creative" | "camera" | "helper" | "editor";
 export type CrewRole = "creative" | "camera" | "helper";
+/** The roles someone can have besides their main one. */
+export type WorkRole = CrewRole | "editor";
 
 /** A name an admin made up, like Photographer. What the person may do comes from its role. */
 export type Title = { id: string; name: string; role: Role };
@@ -10,6 +12,12 @@ export type User = {
   email: string;
   role: Role;
   title?: Title;
+  /** What else they do, like an editor who also films. */
+  also?: WorkRole[];
+  /** The account is deleted. Only their name is left, for finished work. */
+  removed?: boolean;
+  /** Projects they keep at the top. */
+  pins?: string[];
 };
 
 export type KitCategory = "Camera" | "Lens" | "Light" | "Sound" | "Support" | "Drone";
@@ -34,9 +42,12 @@ export type DayLog = { start: Stamp; end?: Stamp };
 export type ProposalFile = { id: string; name: string; size: number };
 
 /** A column on a project's board. Tasks in the one marked done are finished. */
-export type Stage = { id: string; name: string; done?: boolean };
+export type Stage = { id: string; name: string; done?: boolean; /** The client answers here. */ review?: boolean; /** Only those who manage move tasks in or out. */ locked?: boolean };
 
-export type TaskComment = { id: string; by: string; at: Stamp; text: string };
+export type TaskComment = { id: string; by: string; at: Stamp; text: string; /** Set when this is what the client said. */ approved?: boolean };
+
+/** One line of the to-do list on a card. */
+export type Todo = { id: string; text: string; done: boolean };
 
 export type Priority = "urgent" | "high" | "low";
 
@@ -55,13 +66,54 @@ export type Task = {
   details?: string;
   /** Not set means normal. */
   priority?: Priority;
+  /** Oldest first. */
+  todos: Todo[];
   comments: TaskComment[];
+};
+
+/** The part of a project that is being worked on. A project has the ones ticked for it, and ends as published. */
+export type Step = "proposal" | "approval" | "shooting" | "editing" | "published";
+
+/** Holds projects that belong together, like a client's or a department's. */
+export type Space = { id: string; name: string };
+
+/** What the client said about the proposal, written down by a project manager. */
+export type Review = { id: string; by: string; at: Stamp; approved: boolean; text: string };
+
+export type Project = {
+  id: string;
+  name: string;
+  client: string;
+  /** The space it is in. */
+  space: string;
+  /** The ticked steps in working order. Published is always the end, so it is not listed. */
+  steps: Step[];
+  step: Step;
+  /** What the client asked for. */
+  scope: string;
+  /** Who writes the proposal. */
+  creative?: string;
+  proposal: string;
+  files: ProposalFile[];
+  /** Oldest first. */
+  reviews: Review[];
+  /** The stages of the work, left to right on the board. */
+  stages: Stage[];
+  /** Every column of the board in the order people put them, as steps and stage ids. Left out for the usual order. */
+  columns?: string[];
+  /** Everything to deliver and any other work. In board order, all columns together. */
+  tasks: Task[];
+  /** Hidden everywhere but the archive, with its shoots. */
+  archived?: boolean;
 };
 
 export type Shoot = {
   id: string;
+  /** The project it is for. */
+  project: string;
   code: string;
   name: string;
+  /** The project's client. */
   client: string;
   location: string;
   /** First and last day, the same for a one-day shoot. */
@@ -73,19 +125,15 @@ export type Shoot = {
   call: string;
   wrap: string;
   crew: Partial<Record<CrewRole, string>>;
-  proposal: string;
-  files: ProposalFile[];
   kit: string[];
   /** Recorded times, one entry per day worked, oldest first. */
   logs: DayLog[];
-  /** The board's columns, left to right. Empty until the project first needs a board. */
-  stages: Stage[];
-  /** In board order, all columns together. */
-  tasks: Task[];
+  /** Where the photos and footage are, like a Google Drive folder. */
+  link?: string;
   /** Hidden everywhere but the archive, and holds no crew or kit. */
   archived?: boolean;
 };
 
 export type ShootStatus = "live" | "upcoming" | "between" | "done" | "unlogged" | "archived";
 
-export type Data = { users: User[]; shoots: Shoot[]; kit: KitItem[]; titles: Title[] };
+export type Data = { users: User[]; spaces: Space[]; projects: Project[]; shoots: Shoot[]; kit: KitItem[]; titles: Title[] };

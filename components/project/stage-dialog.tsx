@@ -1,26 +1,28 @@
 "use client";
 
 import { useState } from "react";
+import { columnsOf } from "@/lib/projects";
 import { save } from "@/lib/store";
 import type { Change } from "@/lib/server/input";
-import type { Shoot, Stage } from "@/lib/types";
+import type { Project, Stage } from "@/lib/types";
 import { Dialog } from "../ui/dialog";
 import { Labelled } from "../ui/labelled";
 import { button, field } from "../ui/styles";
 
 /** Adds a stage, or renames, moves and removes `stage`. */
-export function StageDialog({ shoot, stage, onClose }: { shoot: Shoot; stage?: Stage; onClose: () => void }) {
+export function StageDialog({ project, stage, onClose }: { project: Project; stage?: Stage; onClose: () => void }) {
   const [error, setError] = useState("");
-  const at = shoot.stages.findIndex((s) => s.id === stage?.id);
+  const columns = columnsOf(project);
+  const at = columns.indexOf(stage?.id ?? "");
   const run = async (change: Change, close = true) => {
     const result = await save(change);
     setError(result.error ?? "");
     if (!result.error && close) onClose();
   };
   // The finished stage always comes last, so nothing moves past it.
-  const left = at > 0 && !stage?.done ? shoot.stages[at - 1] : undefined;
-  const right = at >= 0 && !stage?.done && !shoot.stages[at + 1]?.done ? shoot.stages[at + 2] : undefined;
-  const move = (before: Stage) => run({ do: "moveStage", id: shoot.id, stage: stage!.id, before: before.id }, false);
+  const left = at > 0 && !stage?.done ? columns[at - 1] : undefined;
+  const right = at >= 0 && !stage?.done && at + 2 < columns.length ? columns[at + 2] : undefined;
+  const move = (before: string) => run({ do: "moveColumn", id: project.id, column: stage!.id, before } as Change, false);
 
   return (
     <Dialog title={stage ? "Edit stage" : "New stage"} onClose={onClose}>
@@ -28,18 +30,22 @@ export function StageDialog({ shoot, stage, onClose }: { shoot: Shoot; stage?: S
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          const name = String(new FormData(e.currentTarget).get("name"));
-          run(stage ? { do: "renameStage", id: shoot.id, stage: stage.id, name } : { do: "addStage", id: shoot.id, name });
+          const data = new FormData(e.currentTarget), name = String(data.get("name")), review = data.has("review"), locked = data.has("locked");
+          run(stage ? { do: "editStage", id: project.id, stage: stage.id, name, review, locked } : { do: "addStage", id: project.id, name, review, locked });
         }}
       >
         <Labelled label="Name"><input name="name" required maxLength={40} autoFocus={!stage} autoComplete="off" defaultValue={stage?.name} placeholder="Client review" className={field} /></Labelled>
-        <p role="alert" className="text-small text-alert empty:hidden">{error}</p>
-        <button className={`${button()} w-full`}>{stage ? "Save name" : "Add stage"}</button>
+        <div>
+        {!stage?.done && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="review" defaultChecked={stage?.review} className="size-5 accent-ink" /> The client reviews here</label>}
+          <label className="flex min-h-11 items-start gap-3 py-2.5"><input type="checkbox" name="locked" defaultChecked={stage?.locked} className="mt-0.5 size-5 shrink-0 accent-ink" /><span>Only project managers move tasks here<span className="block text-small text-mute">Others can&apos;t drag their tasks in or out of this stage. Admins can.</span></span></label>
+        </div>
+        <p role="alert" className="text-small text-red empty:hidden">{error}</p>
+        <button className={`${button()} w-full`}>{stage ? "Save" : "Add stage"}</button>
         {stage && !stage.done && (
           <div className="grid grid-cols-2 gap-2">
             <button type="button" disabled={!left} onClick={() => move(left!)} className={button("line")}>Move left</button>
             <button type="button" disabled={!right} onClick={() => move(right!)} className={button("line")}>Move right</button>
-            <button type="button" onClick={() => run({ do: "deleteStage", id: shoot.id, stage: stage.id })} className={`${button("line")} col-span-2 text-alert`}>Remove stage</button>
+            <button type="button" onClick={() => run({ do: "deleteStage", id: project.id, stage: stage.id })} className={`${button("line")} col-span-2 text-red`}>Remove stage</button>
           </div>
         )}
       </form>

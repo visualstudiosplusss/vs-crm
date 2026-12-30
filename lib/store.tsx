@@ -11,7 +11,7 @@ type Context = { data: Data; now: Stamp; userId: string };
 const StoreContext = createContext<Context | null>(null);
 
 /** Shown before the server answers, and taken back if it says no. The rest waits, because the server has a say in the result. */
-const AT_ONCE: Change["do"][] = ["archive", "startDay", "endDay", "undoDay", "setProposal", "removeFile", "setKit", "setRole", "removeKit", "editTask", "moveTask", "deleteTask", "renameStage", "moveStage", "deleteStage", "removeTitle"];
+const AT_ONCE: Change["do"][] = ["archive", "startDay", "endDay", "undoDay", "setProposal", "removeFile", "setKit", "setRole", "setAlso", "removeKit", "stepBack", "finishStep", "renameSpace", "editTask", "moveTask", "tickTodo", "removeTodo", "deleteTask", "editStage", "moveColumn", "deleteStage", "removeTitle"];
 
 /** What the server last said, for the person signed in here. */
 let saved: { userId: string; data: Data; at: number } | undefined;
@@ -81,8 +81,11 @@ export function StoreProvider({ children, ...value }: Context & { children: Reac
       const result = await reload().catch(() => undefined);
       if (result && "data" in result && saved.userId === userId) take(userId, result.data);
     };
+    // A notification came in, so there is something new. A page in the background waits until someone looks.
+    const changed = () => { if (saved) saved.at = 0; refresh(); };
     document.addEventListener("visibilitychange", refresh);
-    return () => document.removeEventListener("visibilitychange", refresh);
+    navigator.serviceWorker?.addEventListener("message", changed);
+    return () => { document.removeEventListener("visibilitychange", refresh); navigator.serviceWorker?.removeEventListener("message", changed); };
   }, [userId]);
   return <StoreContext value={value}>{children}</StoreContext>;
 }
@@ -96,7 +99,7 @@ function subscribeToClock(listener: () => void) {
 export function useApp() {
   const context = useContext(StoreContext);
   if (!context) throw new Error("useApp needs StoreProvider");
-  const { users, shoots, kit, titles } = useSyncExternalStore(
+  const { users, spaces, projects, shoots, kit, titles } = useSyncExternalStore(
     subscribe,
     () => (saved?.userId === context.userId && shown) || context.data,
     () => context.data,
@@ -104,8 +107,13 @@ export function useApp() {
   const now = useSyncExternalStore(subscribeToClock, () => localNow(), () => context.now);
   return {
     me: users.find((user) => user.id === context.userId)!,
-    users,
+    users: users.filter((user) => !user.removed),
+    /** With deleted accounts, to name who did finished work. */
+    everyone: users,
     titles,
+    spaces,
+    projects: projects.filter((project) => !project.archived),
+    oldProjects: projects.filter((project) => project.archived),
     shoots: shoots.filter((shoot) => !shoot.archived),
     archive: shoots.filter((shoot) => shoot.archived),
     kit: kit.filter((item) => !item.removed),

@@ -1,17 +1,18 @@
-import { crewOf, titleOf } from "@/lib/schedule";
+import Link from "next/link";
+import { crewOf, jobsOf } from "@/lib/schedule";
 import type { Shoot, User } from "@/lib/types";
 import { IconButton } from "../ui/icon-button";
 import { Person } from "../ui/person";
 import { Section } from "../ui/section";
-import { list } from "../ui/styles";
+import { chip, list } from "../ui/styles";
 
-export function CrewSection({ shoot, users }: { shoot: Shoot; users: User[] }) {
+export function CrewSection({ shoot, users, edit }: { shoot: Shoot; users: User[]; edit?: string }) {
   return (
-    <Section title="Crew">
+    <Section title="Crew" aside={edit && <Link href={edit} className={chip}>Change</Link>}>
       <ul className={list}>
         {crewOf(shoot, users).map((user) => (
           <li key={user.id}>
-            <Person user={user} detail={titleOf(user)} size={42}><IconButton icon="mail" label={`Email ${user.name}`} href={`mailto:${user.email}`} /></Person>
+            <Person user={user} detail={jobsOf(shoot, user.id)} size={42}><IconButton icon="mail" label={`Email ${user.name}`} href={`mailto:${user.email}`} /></Person>
           </li>
         ))}
       </ul>

@@ -1,28 +1,29 @@
 import type { IconName } from "../ui/icon";
-import { canEditInventory, canManage } from "@/lib/schedule";
+import { canEditInventory, canManage, does } from "@/lib/schedule";
 import type { User } from "@/lib/types";
 
-export type NavLink = { href: string; label: string; icon: IconName; phone: boolean };
+export type NavLink = { href: string; label: string; icon: IconName; phone: boolean; /** For running the studio, not for daily work. */ manage?: boolean };
 
 /** The pages this person can reach, in bar order. */
 export function linksFor(user: User): NavLink[] {
   const links: (NavLink | false)[] = [
-    { href: "/", label: "Home", icon: "home", phone: true },
+    { href: "/", label: "Dashboard", icon: "home", phone: true },
     { href: "/calendar", label: "Calendar", icon: "calendar", phone: true },
-    canManage(user) && { href: "/shoots/new", label: "New shoot", icon: "create", phone: true },
-    { href: "/shoots", label: "Shoots", icon: "search", phone: true },
-    // On phones these open from Me, because the bar is full.
-    canManage(user) && { href: "/overview", label: "Overview", icon: "chart", phone: false },
-    canManage(user) && { href: "/team", label: "Team tasks", icon: "board", phone: false },
-    // Admins already have five tabs, so on phones they reach it from Me.
-    canEditInventory(user) && { href: "/kit", label: "Inventory", icon: "camera", phone: user.role === "camera" },
-    user.role === "admin" && { href: "/people", label: "Accounts", icon: "people", phone: false },
+    canManage(user) && { href: "/projects/new", label: "New project", icon: "create", phone: true },
+    { href: "/projects", label: "Projects", icon: "folder", phone: true },
+    // On phones these are in the menu, because the bar is full.
+    { href: "/shoots", label: "Shoots", icon: "camera", phone: false },
+    canManage(user) && { href: "/overview", label: "Project timeline", icon: "chart", phone: false, manage: true },
+    canManage(user) && { href: "/team", label: "Team tasks", icon: "todo", phone: false, manage: true },
+    // Only the camera person needs it daily.
+    canEditInventory(user) && { href: "/kit", label: "Kit", icon: "box", phone: does(user, "camera"), manage: canManage(user) },
+    user.role === "admin" && { href: "/people", label: "Accounts", icon: "people", phone: false, manage: true },
     { href: "/me", label: "Me", icon: "person", phone: true },
   ];
   return links.filter((link) => link !== false);
 }
 
 export function isCurrent(href: string, pathname: string) {
-  if (href === "/shoots") return pathname.startsWith("/shoots") && pathname !== "/shoots/new";
+  if (href === "/shoots" || href === "/projects") return pathname.startsWith(href) && pathname !== "/projects/new";
   return pathname === href;
 }

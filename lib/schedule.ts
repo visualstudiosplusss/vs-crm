@@ -1,6 +1,8 @@
-import type { CrewRole, Data, Day, DayLog, Role, Shoot, ShootStatus, Stamp, User } from "./types";
+import { isDone } from "./tasks.ts";
+import type { CrewRole, Data, Day, DayLog, Project, Role, Shoot, ShootStatus, Stamp, Task, User, WorkRole } from "./types";
 
 export const CREW_ROLES: CrewRole[] = ["creative", "camera", "helper"];
+export const WORK_ROLES: WorkRole[] = [...CREW_ROLES, "editor"];
 
 export const TITLES: Record<Role, string> = {
   admin: "Admin",
@@ -11,7 +13,10 @@ export const TITLES: Record<Role, string> = {
   editor: "Editor",
 };
 
-export const titleOf = (user: User) => user.title?.name ?? TITLES[user.role];
+/** Whether this is their main role or one of their others. */
+export const does = (user: User, role: Role) => user.role === role || !!user.also?.some((r) => r === role);
+
+export const titleOf = (user: User) => [user.title?.name ?? TITLES[user.role], ...(user.also ?? []).map((role) => TITLES[role].toLowerCase())].join(", ").replace(/, ([^,]*)$/, " and $1");
 
 export const MAX_PDF_MB = 25;
 
@@ -135,8 +140,6 @@ export function formatDates(shoot: Shoot, options: Intl.DateTimeFormatOptions): 
   return shoot.date === shoot.endDate ? first : `${first} to ${formatDay(shoot.endDate, options)}`;
 }
 
-export const hasProposal = (shoot: Shoot) => !!shoot.proposal || shoot.files.length > 0;
-
 export const byDate = (a: Shoot, b: Shoot) =>
   `${a.date}${a.call}`.localeCompare(`${b.date}${b.call}`);
 
@@ -215,20 +218,44 @@ export function nextCode(shoots: Shoot[]): string {
 
 // --- Permissions ---
 
+/** The shoots someone is still needed on. */
+export const shootsAhead = (shoots: Shoot[], userId: string, today: Day) => shoots.filter((shoot) => isOn(shoot, userId) && (shoot.archived || isOpen(shoot, today)));
+
+/** Closes an account. They come off unfinished work. Finished work, comments and answers keep their name. */
+export function withoutUser(data: Data, userId: string, today: Day): Data {
+  const ahead = shootsAhead(data.shoots, userId, today);
+  const theirs = (project: Project) => (task: Task) => task.assignee === userId && !isDone(project, task);
+  const writes = (project: Project) => project.creative === userId && (project.step === "proposal" || project.step === "approval");
+  return {
+    ...data,
+    // Their address becomes free for a new account.
+    users: data.users.map((user) => (user.id === userId ? { id: user.id, name: user.name, role: user.role, email: `${user.id}@deleted.invalid`, removed: true } : user)),
+    shoots: data.shoots.map((shoot) => (ahead.includes(shoot) ? { ...shoot, crew: Object.fromEntries(Object.entries(shoot.crew).filter(([, id]) => id !== userId)) } : shoot)),
+    projects: data.projects.map((project) => (writes(project) || project.tasks.some(theirs(project))
+      ? { ...project, creative: writes(project) ? undefined : project.creative, tasks: project.tasks.map((task) => (theirs(project)(task) ? { ...task, assignee: undefined } : task)) } : project)),
+  };
+}
+
 export const canManage = (user: User) => user.role === "admin" || user.role === "manager";
-export const canWriteProposal = (user: User, shoot: Shoot) =>
-  !shoot.archived && (canManage(user) || shoot.crew.creative === user.id);
 export const canPickKit = (user: User, shoot: Shoot) =>
   !shoot.archived && (user.role === "admin" || shoot.crew.camera === user.id);
-export const canEditInventory = (user: User) => user.role === "admin" || user.role === "camera";
+export const canEditInventory = (user: User) => user.role === "admin" || does(user, "camera");
 export const canLogTime = (user: User, shoot: Shoot) =>
   !shoot.archived && (user.role === "admin" || isOn(shoot, user.id));
 
+/** The photographer uploads what was shot, so they say where it is. */
+export const canLinkShoot = (user: User, shoot: Shoot) =>
+  !shoot.archived && (canManage(user) || shoot.crew.camera === user.id);
+
 /** Editors first, because most tasks are theirs. */
-export const byWork = (a: User, b: User) => Number(b.role === "editor") - Number(a.role === "editor") || a.name.localeCompare(b.name);
+export const byWork = (a: User, b: User) => Number(does(b, "editor")) - Number(does(a, "editor")) || a.name.localeCompare(b.name);
 
 export const crewOf = (shoot: Shoot, users: User[]) =>
-  CREW_ROLES.flatMap((role) => users.find((user) => user.id === shoot.crew[role]) ?? []);
+  [...new Set(CREW_ROLES.flatMap((role) => users.find((user) => user.id === shoot.crew[role]) ?? []))];
+
+/** What someone does on this shoot, which can differ from their title. */
+export const jobsOf = (shoot: Shoot, userId: string) =>
+  CREW_ROLES.filter((role) => shoot.crew[role] === userId).map((role) => TITLES[role]).join(", ");
 
 export const elapsed = (logs: DayLog[], now: Stamp) =>
   formatDuration(logs.reduce((sum, log) => sum + minutesBetween(log.start, log.end ?? now), 0));

@@ -1,51 +1,70 @@
 @import "tailwindcss";
 
-@theme {
-  /* Colour: lime means live or now, lilac means planning, alert means something is missing. */
+/* Static: keeps every colour, also those only named while the app runs. */
+@theme static {
+  /* Playful and minimal: white page, round heavy type, highlighted words. Colour is a clear pastel on small labels, and always means the same:
+     blue is under way, violet is editing, amber is soon or with the client, green is live, free or finished, red is late or wrong.
+     The deep tones are for dots and thin parts. */
   --color-*: initial;
   --color-white: #fff;
-  --color-ground: #e5e5e4;
-  --color-ink: #0e0e0e;
-  --color-coal: #2a2a2a;
-  --color-mute: #5b5b5a;
-  --color-line: #cfcfcd;
-  --color-lime: #cbf73e;
-  --color-lilac: #c184f6;
-  --color-lilac-deep: #ad6be6;
-  /* Status labels only: green live, orange upcoming, blue between days, alert times missing. */
-  --color-green: #34c759;
-  --color-orange: #ff9f0a;
-  --color-blue: #1f66d6;
-  --color-alert: #c42a0c;
-  /* Board columns: the stage colours, pale enough for cards to stand out. */
-  --color-mute-soft: #ebebea;
-  --color-lilac-soft: #f0e3fd;
-  --color-orange-soft: #ffe9cb;
-  --color-blue-soft: #d9e5fa;
-  --color-green-soft: #d5f3dc;
+  --color-ground: #f3f7ff;
+  --color-well: #e3ebfb;
+  --color-ink: #1d1d1f;
+  --color-coal: #3a3a3d;
+  --color-mute: #5f5f66;
+  --color-line: #e1e7f3;
+  /* Edges of form fields, dark enough to see where to type. */
+  --color-edge: #87878f;
+  --color-blue: #c5dcff;
+  --color-blue-soft: #e8f1ff;
+  --color-blue-deep: #3d7bff;
+  --color-amber: #ffe08f;
+  --color-amber-soft: #fff4d6;
+  --color-amber-deep: #f5a800;
+  --color-green: #c3f0cd;
+  --color-green-soft: #e6f9ea;
+  --color-green-deep: #2fb65d;
+  --color-red: #dc2f26;
+  --color-red-soft: #ffe3e0;
+  --color-red-deep: #b01e16;
+  --color-violet: #dccdff;
+  --color-violet-soft: #f2ecff;
+  --color-violet-deep: #8a5cf6;
+  /* Together with violet these colour people's faces. */
+  --color-pink: #ffd2ec;
+  --color-sky: #c5eef6;
+  --color-peach: #ffdcc4;
 
-  /* Type: one family, six sizes. Size alone sets hierarchy, so weights stay at 400 and 500. */
-  --font-sans: var(--font-grotesk), "Helvetica Neue", Arial, sans-serif;
+  /* Type: one round family. Heavy words stand out, everything else stays at 500 and mostly grey. */
+  --font-sans: var(--font-nunito), "Arial Rounded MT Bold", "Helvetica Neue", Arial, sans-serif;
+  --font-weight-normal: 500;
+  --font-weight-medium: 700;
+  --font-weight-semibold: 800;
+  --font-weight-extrabold: 900;
   --text-*: initial;
-  --text-display: clamp(3.25rem, 15.5vw, 5.5rem);
-  --text-display--line-height: 0.88;
-  --text-display--letter-spacing: -0.06em;
-  --text-title: clamp(2.125rem, 9.5vw, 3rem);
-  --text-title--line-height: 0.94;
-  --text-title--letter-spacing: -0.05em;
-  --text-heading: 1.375rem;
-  --text-heading--line-height: 1.1;
-  --text-heading--letter-spacing: -0.03em;
+  --text-display: clamp(2.5rem, 11vw, 3.5rem);
+  --text-display--line-height: 1;
+  --text-display--letter-spacing: -0.03em;
+  --text-display--font-weight: 900;
+  --text-title: clamp(1.875rem, 8vw, 2.375rem);
+  --text-title--line-height: 1.08;
+  --text-title--letter-spacing: -0.025em;
+  --text-title--font-weight: 900;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.2;
+  --text-heading--letter-spacing: -0.015em;
+  --text-heading--font-weight: 800;
   --text-body: 1rem;
   --text-body--line-height: 1.4;
-  --text-body--letter-spacing: -0.012em;
+  --text-lead: 1.125rem;
+  --text-lead--line-height: 1.25;
+  --text-lead--letter-spacing: -0.01em;
   --text-small: 0.875rem;
   --text-small--line-height: 1.35;
-  --text-small--letter-spacing: -0.008em;
   --text-tiny: 0.75rem;
   --text-tiny--line-height: 1.25;
 
-  --radius-block: 1.5rem;
+  --radius-block: 1.125rem;
 
   /* A lightly damped spring, sampled: quick to leave, slow to settle, about 0.5% overshoot. */
   --ease-spring: linear(0, 0.071, 0.222, 0.393, 0.552, 0.685, 0.789, 0.866, 0.919, 0.956, 0.979, 0.992, 1, 1.004, 1.005, 1.005, 1.004, 1.003, 1.003, 1.002, 1);
@@ -59,25 +78,12 @@
   html {
     /* Keeps the floating bars the same width on pages too short to scroll. */
     scrollbar-gutter: stable;
-    background: var(--color-ground);
+    background: white;
     color: var(--color-ink);
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply text-body tabular-nums antialiased;
-    /* Neon glow behind every page. Stays light at the top, where headings sit straight on it.
-       A fixed layer, because iOS does not support background-attachment: fixed. */
-    &::before {
-      content: "";
-      position: fixed;
-      inset: 0 0 auto;
-      height: 100lvh;
-      z-index: -1;
-      background:
-        radial-gradient(70% 32% at 105% 58%, var(--color-lime), transparent),
-        radial-gradient(90% 38% at -5% 102%, var(--color-lime), transparent),
-        linear-gradient(168deg, var(--color-ground) 18%, var(--color-lilac) 58%, #8b3fe0 100%);
-    }
+    @apply text-body font-normal tabular-nums antialiased;
   }
   h1, h2, h3 {
     text-wrap: balance;
@@ -90,13 +96,13 @@
     outline-offset: 2px;
   }
   ::selection {
-    background: var(--color-lime);
+    background: var(--color-blue);
     color: var(--color-ink);
   }
 }
 
 /* Small motion for touch screens. Desktop stays still, and "reduce motion" turns it all off. */
-@custom-variant touch (@media (width < 64rem) and (prefers-reduced-motion: no-preference));
+@custom-variant touch (@media (width < 48rem) and (prefers-reduced-motion: no-preference));
 
 @keyframes rise {
   from { opacity: 0; translate: 0 1rem; scale: 0.98; }
@@ -154,6 +160,12 @@
       scale: 0.97;
       transition-duration: 0.12s;
     }
+    /* Cards in a row to swipe stay still, or they shake under the finger. */
+    main [data-swipe] article {
+      animation: none;
+      scale: none;
+      transition: none;
+    }
   }
 }
 
@@ -181,15 +193,98 @@
   }
 }
 
+/* Cards: white with a thin edge. */
+@utility pane {
+  background: white;
+  border: 1.5px solid var(--color-line);
+}
+
 /* Floating bars: content stays visible, blurred, behind them. */
 @utility glass {
-  background: linear-gradient(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.75));
+  background: linear-gradient(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.72));
   /* Bright rim top and bottom, thin dark edge, then the drop shadow. */
   box-shadow:
     inset 0 1.5px 1px rgb(255 255 255 / 0.95),
     inset 0 -1.5px 1px rgb(255 255 255 / 0.8),
-    inset 0 -8px 12px -8px rgb(14 14 14 / 0.12),
-    0 0 0 1px rgb(14 14 14 / 0.12),
-    0 8px 24px rgb(14 14 14 / 0.18);
+    inset 0 -8px 12px -8px rgb(29 29 31 / 0.06),
+    0 0 0 1px rgb(29 29 31 / 0.07),
+    0 8px 24px rgb(29 29 31 / 0.1);
   backdrop-filter: blur(24px) saturate(1.5);
 }
+
+/* Dropdowns, drawn by us where the browser allows it. Others keep their own list, which works the same. */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { align-items: center; cursor: pointer; }
+  ::picker(select) {
+    min-width: max(anchor-size(width), 11rem);
+    max-height: 20rem;
+    margin-block: 0.25rem;
+    padding: 0.375rem;
+    border: 1px solid var(--color-line);
+    border-radius: 1rem;
+    background: white;
+    color: var(--color-ink);
+    box-shadow: 0 8px 32px rgb(29 29 31 / 0.18);
+    font-size: var(--text-small);
+    font-weight: 600;
+    scrollbar-width: thin;
+  }
+  select::picker-icon {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    margin: -0.25rem 0.25rem 0 auto;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    rotate: 45deg;
+  }
+  option {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.5rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 0.625rem;
+    cursor: pointer;
+  }
+  option:hover, option:focus-visible { background: var(--color-ground); outline: none; }
+  option:focus-visible { box-shadow: inset 0 0 0 1.5px var(--color-ink); }
+  option:checked { background: var(--color-ground); font-weight: 800; }
+  option:disabled { color: var(--color-mute); opacity: 0.6; cursor: default; }
+  option::checkmark { content: "✓"; order: 1; margin-left: auto; }
+}
+
+/* The days a task runs past its due date. */
+@utility late-stripes {
+  background: repeating-linear-gradient(135deg, var(--color-red) 0 3px, rgb(214 48 42 / 0.15) 3px 8px);
+}
+
+/* The menu on phones. */
+@utility sheet-up {
+  @media (prefers-reduced-motion: no-preference) { animation: sheet-up 0.3s ease-out; }
+}
+@keyframes sheet-up { from { transform: translateY(100%); } }
+
+/* vis-timeline, in our colours. Its own sheet is not in a layer, so these have to be as specific as they are. */
+.time-chart .vis-timeline { border: 0; font-family: inherit; }
+.time-chart .vis-panel { border-color: var(--color-line); }
+.time-chart .vis-panel.vis-left, .time-chart .vis-panel.vis-center, .time-chart .vis-panel.vis-top, .time-chart .vis-panel.vis-bottom { border-width: 0; }
+.time-chart .vis-labelset .vis-label { border-color: var(--color-line); color: inherit; }
+.time-chart .vis-labelset .vis-label .vis-inner { padding: 0; }
+.time-chart .vis-foreground .vis-group { border-color: var(--color-line); }
+.time-chart .vis-group.time-heading, .time-chart .vis-label.time-heading { background: var(--color-ground); }
+.time-chart .vis-time-axis .vis-text { color: var(--color-mute); font-size: 0.8125rem; padding: 4px 6px; }
+.time-chart .vis-time-axis .vis-text.vis-major { color: var(--color-ink); font-weight: 800; }
+.time-chart .vis-time-axis .vis-grid.vis-minor, .time-chart .vis-time-axis .vis-grid.vis-major { border-color: var(--color-line); }
+.time-chart .vis-current-time { width: 2px; background: var(--color-ink); }
+.time-chart .vis-item.vis-range { border: 0; background: var(--bar); border-radius: 0.625rem; color: var(--color-ink); cursor: pointer; }
+.time-chart .vis-item.vis-background { background: var(--color-ground); }
+/* A short bar has its name beside it instead of cut off. */
+.time-chart .vis-item .vis-item-overflow { overflow: visible; }
+.time-clip .vis-item .vis-item-overflow { overflow: hidden; }
+.time-chart .vis-item .vis-item-content { padding: 0.3125rem 0.625rem; line-height: 1.25; font-size: 0.8125rem; }
+.time-chart .vis-item-content span { display: block; }
+.time-chart .vis-item-content span:first-child { font-weight: 800; }
+/* The page still scrolls under a finger; only sideways moves the days. */
+.time-chart .vis-timeline, .time-chart .vis-timeline * { touch-action: pan-y !important; }

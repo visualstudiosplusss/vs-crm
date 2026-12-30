@@ -11,7 +11,7 @@ export async function GET(request: Request, { params }: RouteContext<"/files/[id
   if (!userId) redirect("/login");
   if (!(await withinLimit(db, `open:${userId}`, 60, 60))) return new Response("Too many files opened. Wait a minute.", { status: 429 });
   const id = z.uuid().safeParse((await params).id).data;
-  const file = id && (await db.proposalFile.findFirst({ where: { id, readyAt: { not: null }, OR: [{ shootId: { not: null } }, { uploadedById: userId }] } }));
+  const file = id && (await db.proposalFile.findFirst({ where: { id, readyAt: { not: null }, OR: [{ projectId: { not: null } }, { uploadedById: userId }] } }));
   if (!file) return new Response("This PDF no longer exists.", { status: 404 });
   redirect(await openLink(file.id, file.name, new URL(request.url).searchParams.has("download")));
 }

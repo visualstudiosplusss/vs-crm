@@ -19,7 +19,7 @@ export function LoginScreen() {
           <Labelled label="Email"><input name="email" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={field} /></Labelled>
           <Labelled label="Password"><input name="password" type="password" required autoComplete="current-password" className={field} /></Labelled>
           <button disabled={busy} className={`${button()} w-full`}>{busy ? "Signing in" : "Sign in"}</button>
-          <p role="alert" className="text-small text-alert empty:hidden">{!busy && error}</p>
+          <p role="alert" className="text-small text-red empty:hidden">{!busy && error}</p>
           <p className="text-small text-mute">No account, or forgot your password? Ask your admin.</p>
         </form>
       </Section>

@@ -24,16 +24,21 @@ Postgres on Neon (pooled)        tables, constraints, history
 | `users` | Name, email, title | Email is unique, ignoring capitals |
 | `passwords` | A scrypt hash per account, and a version | Kept apart, so reading people can never include it |
 | `clients`, `locations` | Name | Unique, ignoring capitals. Shoots point to them, so each is stored once |
-| `shoots` | Code, name, first and last day, call and wrap times, proposal text, archived time | Code is unique. Last day is not before the first |
+| `shoots` | Code, name, first and last day, call and wrap times, link to the photos, archived time | Belongs to one project. Code is unique. Last day is not before the first |
+| `spaces` | Name | Holds projects. Only an empty one can go |
+| `projects` | Name, client, space, steps and the current one, brief, creative, proposal text, column order, archived time | Its shoots, cards and PDFs go when it goes |
+| `reviews` | What the client said about a proposal | Go with the project |
 | `shoot_crew` | Which person has which job on a shoot | One person per job per shoot |
 | `titles` | Titles an admin added, and the standard title each one works like | Name is unique, ignoring capitals |
-| `stages` | The columns of a project's board, in order | One per project is marked done. Name is unique in its project |
+| `stages` | The columns of a project's board, in order | One per project is marked done. The client answers in those marked review. Name is unique in its project |
 | `tasks` | Title, stage, person, start, deadline, priority, link, description, place on the board | Only in a stage of its own project. Deadline is not before the start |
-| `task_comments` | Who said what about a task, and when | Go when the task goes |
+| `todos` | The to-do list on a card | Go when the card goes |
+| `task_comments` | Who said what about a task, and when. With a verdict it is the client's answer | Go when the task goes |
 | `kit_items` | Name, type, removed time | Name is unique, ignoring capitals |
 | `shoot_kit` | Which kit is on which shoot | Each item once per shoot |
 | `day_logs` | Start and end time of each day worked | One per shoot per day. End is not before start |
-| `proposal_files` | PDF name, size, where it is stored | Belongs to one shoot. The PDF itself is in the private `pdf` bucket, not in the database |
+| `proposal_files` | PDF name, size, where it is stored | Belongs to one project. The PDF itself is in the private `pdf` bucket, not in the database |
+| `push_devices` | The browsers that get someone's notifications | Go on sign-out and with a new password |
 | `rate_limits` | How many requests a person or IP address made in the current window | One row per key, old rows are cleared |
 | `history` | Who did what, to what, when, and the values before and after | Only ever added to |
 
@@ -48,6 +53,10 @@ An admin adds an account with a password and gives it to the person. Signing in 
 ## PDFs
 
 The browser shrinks large photos inside a PDF, then sends it straight to S3-compatible storage with a link that works for 5 minutes and only for that size. The server checks that a real PDF arrived before it can join a shoot. Everyone signed in can open and download them through `/files/[id]`. Up to 25 MB after compression.
+
+## Notifications
+
+After a change is saved, `lib/server/notices.ts` works out who should hear about it and `lib/server/push.ts` sends it to their browsers through the browser's own push service, encrypted. `public/sw.js` shows it, also when no tab is open. It needs `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (set before the build) and `VAPID_PRIVATE_KEY`. New keys mean everyone has to turn notifications on again. An iPhone only gets them after adding the app to the home screen.
 
 ## History
 

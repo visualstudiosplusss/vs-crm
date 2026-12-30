@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { canManage, earliestMove, isDay, nextCode, reschedule } from "@/lib/schedule";
+import { canShoot } from "@/lib/projects";
 import { useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
 import { ShootForm } from "../shoots/shoot-form";
@@ -14,21 +15,24 @@ import { TopBar } from "../ui/top-bar";
 export function ManagersOnly({ children }: { children: React.ReactNode }) {
   const { me } = useApp();
   if (canManage(me)) return children;
-  return <Section title="Plan a shoot"><Empty href="/" action="Home">Only project managers and admins can plan shoots.</Empty></Section>;
+  return <Section title="For project managers"><Empty href="/" action="Home">Only project managers and admins can plan projects and shoots.</Empty></Section>;
 }
 
 export function NewShootScreen() {
-  const { shoots, archive, today } = useApp();
-  const asked = useSearchParams().get("date");
+  const { projects, shoots, archive, today } = useApp();
+  const params = useSearchParams();
+  const asked = params.get("date");
+  const ready = projects.filter(canShoot);
+  const project = ready.find((p) => p.id === params.get("project")) ?? ready[0];
   const date = isDay(asked) ? asked : today;
   const code = nextCode([...shoots, ...archive]);
   return (
     <ManagersOnly>
       <PageHeader title="New shoot" sub={code} />
-      <ShootForm shoot={{
-        id: "", code, name: "", client: "", location: "", date, endDate: date,
-        call: "09:00", wrap: "17:00", crew: {}, proposal: "", files: [], kit: [], logs: [], stages: [], tasks: [],
-      }} />
+      {!project ? <Section title="No project is ready"><Empty href="/projects/new" action="New project">A shoot belongs to a project. Start one with Shooting ticked, or finish the steps before it.</Empty></Section> : <ShootForm shoot={{
+        id: "", project: project.id, code, name: project.name, client: project.client, location: "", date, endDate: date,
+        call: "09:00", wrap: "17:00", crew: {}, kit: [], logs: [],
+      }} />}
     </ManagersOnly>
   );
 }

@@ -1,31 +1,76 @@
-import type { PrismaClient } from "../generated/prisma/client.ts";
+import type { Prisma, PrismaClient } from "../generated/prisma/client.ts";
 import { canManage, localNow } from "../schedule.ts";
-import type { Stamp } from "../types.ts";
+import { STEP_NAMES } from "../projects.ts";
+import type { Stamp, Step } from "../types.ts";
 
-export type Activity = { id: string; by: string; at: Stamp; text: string };
-
-const SHOOT_WORDS: Record<string, string> = {
-  createShoot: "planned", editShoot: "edited", reschedule: "rescheduled", archive: "archived", restore: "restored", deleteShoot: "deleted",
-  setProposal: "wrote the proposal for", addFile: "added a PDF to", removeFile: "removed a PDF from", setKit: "changed the kit for",
-  startDay: "started shooting", endDay: "ended the day for", undoDay: "undid a time for", addSteps: "added the usual steps to",
-  addStage: "added a stage to", renameStage: "renamed a stage in", moveStage: "moved a stage in", deleteStage: "removed a stage from",
-  addTask: "added", editTask: "edited", commentTask: "commented on", deleteTask: "deleted",
+/** One thing somebody did: "Eva moved Launch: Reel to Client review". */
+export type Activity = {
+  id: string; by: string; at: Stamp; about: "project" | "shoot" | "task"; verb: string; name: string;
+  /** Where it went, or what the client said. */
+  to?: string;
+  /** Amber is with the client, green finished or approved, red deleted or not approved. */
+  tone?: "amber" | "green" | "red" | "blue";
+  /** What was written. */
+  said?: string;
+  /** Not there when it has been deleted since. */
+  href?: string;
 };
 
-function describe(action: string, name: string, after: unknown): string {
-  const stage = (after as { stage?: string }).stage;
-  if (action === "moveTask") return stage ? `moved ${name} to ${stage}` : `reordered ${name}`;
-  return `${SHOOT_WORDS[action] ?? "changed"} ${name}`;
+const VERBS: Record<string, string> = {
+  createShoot: "planned", editShoot: "edited", reschedule: "rescheduled", archive: "archived", restore: "restored", deleteShoot: "deleted",
+  setProposal: "wrote the proposal for", addFile: "added a PDF to", removeFile: "removed a PDF from", setKit: "changed the kit for",
+  startDay: "started shooting", endDay: "ended the day for", undoDay: "undid a time for", linkShoot: "changed the link of",
+  addStage: "added a stage to", editStage: "changed a stage in", moveColumn: "moved a column in", deleteStage: "removed a stage from",
+  createProject: "started", editProject: "edited", finishStep: "finished a step of", stepBack: "took back a step of", reviewProposal: "wrote down the client's answer for",
+  archiveProject: "archived", restoreProject: "restored", deleteProject: "deleted",
+  addTask: "added", editTask: "edited", commentTask: "commented on", reviewTask: "wrote down the client's answer about", addTodo: "added a to-do to", tickTodo: "updated the to-dos of", removeTodo: "removed a to-do from", deleteTask: "deleted",
+};
+
+type After = { stage?: string; step?: Step; comments?: string[] };
+type StageKind = { name: string; done: boolean; review: boolean };
+
+function describe(action: string, after: After, stages: StageKind[]): Pick<Activity, "verb" | "to" | "tone" | "said"> {
+  if (action === "moveTask") {
+    const stage = stages.find((s) => s.name === after.stage);
+    return after.stage ? { verb: "moved", to: after.stage, tone: stage?.done ? "green" : stage?.review ? "amber" : "blue" } : { verb: "reordered" };
+  }
+  if (after.step && ["finishStep", "stepBack", "reviewProposal"].includes(action)) {
+    return { verb: "moved", to: STEP_NAMES[after.step], tone: after.step === "published" ? "green" : after.step === "approval" ? "amber" : "blue" };
+  }
+  const verb = VERBS[action] ?? "changed", said = after.comments?.at(-1);
+  if (action === "commentTask" && said) return { verb, said };
+  const answer = action === "reviewTask" && said?.match(/^Client (approved|wants changes)[.:] ?/);
+  if (answer) return { verb, to: `Client ${answer[1]}`, tone: answer[1] === "approved" ? "green" : "red", said: said!.slice(answer[0].length) || undefined };
+  return action.startsWith("delete") ? { verb, tone: "red" } : { verb };
 }
 
-/** The latest changes to projects and tasks, for people who manage them. With a shoot, only that project's. */
-export async function readActivity(db: PrismaClient, viewerId: string, shootId?: string): Promise<Activity[]> {
-  const viewer = await db.user.findUnique({ where: { id: viewerId } });
-  if (!viewer || !canManage(viewer)) return [];
-  const tasks = shootId ? await db.task.findMany({ where: { shootId }, select: { id: true } }) : [];
+/** The latest changes. Those who manage see all of them, everybody else only those to projects they work on. With a project, only that one's. */
+export async function readActivity(db: PrismaClient, viewerId: string, projectId?: string): Promise<Activity[]> {
+  const viewer = await db.user.findUnique({ where: { id: viewerId }, omit: { also: true } });
+  if (!viewer) return [];
+  const all = canManage(viewer) && !projectId;
+  const visible: Prisma.ProjectWhereInput = {
+    id: projectId,
+    ...(!canManage(viewer) && { OR: [{ creativeId: viewerId }, { tasks: { some: { assigneeId: viewerId } } }, { shoots: { some: { crew: { some: { userId: viewerId } } } } }] }),
+  };
+  const projects = all ? [] : await db.project.findMany({ where: visible, select: { id: true, tasks: { select: { id: true } }, shoots: { select: { id: true } } } });
   const rows = await db.history.findMany({
-    where: { subject: { in: ["shoot", "task"] }, ...(shootId && { subjectId: { in: [shootId, ...tasks.map(({ id }) => id)] } }) },
+    where: { subject: { in: ["project", "shoot", "task"] }, ...(!all && { subjectId: { in: projects.flatMap((p) => [p.id, ...p.tasks.map((t) => t.id), ...p.shoots.map((s) => s.id)]) } }) },
     orderBy: { at: "desc" }, take: 8,
   });
-  return rows.map(({ id, actorId, at, action, subjectName, after }) => ({ id: String(id), by: actorId, at: localNow(at), text: describe(action, subjectName, after) }));
+  // What still exists can be opened.
+  const id = { in: rows.map((row) => row.subjectId) };
+  const [tasks, shoots, still] = await Promise.all([
+    db.task.findMany({ where: { id }, select: { id: true, projectId: true, project: { select: { stages: { select: { name: true, done: true, review: true } } } } } }),
+    db.shoot.findMany({ where: { id }, select: { id: true } }),
+    db.project.findMany({ where: { id }, select: { id: true } }),
+  ]);
+  return rows.map((row) => {
+    const task = tasks.find((t) => t.id === row.subjectId);
+    const href = task ? `/projects/${task.projectId}/board?task=${task.id}` : shoots.some((s) => s.id === row.subjectId) ? `/shoots/${row.subjectId}` : still.some((p) => p.id === row.subjectId) ? `/projects/${row.subjectId}` : undefined;
+    return {
+      id: String(row.id), by: row.actorId, at: localNow(row.at), about: row.subject as Activity["about"], name: row.subjectName, ...(href && { href }),
+      ...describe(row.action, row.after as After, task?.project.stages ?? []),
+    };
+  });
 }

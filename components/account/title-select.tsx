@@ -1,5 +1,5 @@
-import { TITLES } from "@/lib/schedule";
-import type { Role, Title, User } from "@/lib/types";
+import { TITLES, WORK_ROLES } from "@/lib/schedule";
+import type { Role, Title, User, WorkRole } from "@/lib/types";
 
 export const ROLES = Object.keys(TITLES) as Role[];
 
@@ -10,6 +10,19 @@ export const TitleOptions = ({ titles }: { titles: Title[] }) => (
     {titles.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
   </>
 );
+
+/** Ticks for what else someone does. */
+export function AlsoPicker({ main, also, label, onChange }: { main?: Role; also: WorkRole[]; label: string; onChange: (also: WorkRole[]) => void }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5">
+      <span className="mr-1 text-small text-mute">Also</span>
+      {WORK_ROLES.filter((role) => role !== main).map((role) => {
+        const on = also.includes(role);
+        return <button key={role} type="button" aria-pressed={on} onClick={() => onChange(on ? also.filter((r) => r !== role) : [...also, role])} className="min-h-11 rounded-lg border-[1.5px] border-line px-3 text-small font-medium text-mute hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white md:min-h-9">{TITLES[role]}</button>;
+      })}
+    </div>
+  );
+}
 
 export const titleValue = (user: User) => user.title?.id ?? user.role;
 

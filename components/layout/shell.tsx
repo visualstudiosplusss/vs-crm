@@ -13,7 +13,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <Sidebar {...nav} />
-      <main className="mx-auto max-w-6xl px-2 pt-2 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:mx-0 lg:px-4 lg:ml-56 lg:max-w-none lg:pb-4">
+      <main className="mx-auto max-w-6xl px-2 pt-2 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:mr-0 md:ml-60 md:max-w-none md:px-5 md:pb-6">
         {children}
       </main>
       <BottomBar {...nav} />
@@ -28,7 +28,7 @@ function Notice() {
   return (
     <div role="alert" className="fixed inset-x-2 top-2 z-50 mx-auto max-w-lg">
       {text && (
-        <div key={text} className="shake flex items-center justify-between gap-4 rounded-block bg-white p-4 text-alert shadow-lg">
+        <div key={text} className="shake flex items-center justify-between gap-4 rounded-block bg-white p-4 text-red shadow-lg">
           {text} <IconButton icon="close" label="Close message" onClick={() => setNotice("")} />
         </div>
       )}

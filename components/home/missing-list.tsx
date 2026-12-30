@@ -1,36 +1,32 @@
 import Link from "next/link";
-import { canManage, canPickKit, canWriteProposal, formatDay, hasProposal } from "@/lib/schedule";
-import type { Shoot, User } from "@/lib/types";
-import { Section } from "../ui/section";
-import { list } from "../ui/styles";
+import { addDays, canPickKit } from "@/lib/schedule";
+import { shortDay } from "@/lib/tasks";
+import type { Day, Shoot, User } from "@/lib/types";
+import { Icon } from "../ui/icon";
+import { tile } from "../ui/styles";
 
-/** Managers see every gap. Crew see only the gaps they can fill. */
-export function MissingList({ shoots, me }: { shoots: Shoot[]; me: User }) {
-  const manages = canManage(me);
-  const gaps = shoots.flatMap((shoot) => {
-    const picks = canPickKit(me, shoot);
-    return [
-      ...(!hasProposal(shoot) && (manages || canWriteProposal(me, shoot)) ? [{ shoot, what: "No proposal yet", href: `/shoots/${shoot.id}` }] : []),
-      ...(!shoot.kit.length && (manages || picks) ? [{ shoot, what: "No kit picked", href: `/shoots/${shoot.id}${picks ? "/kit" : ""}` }] : []),
-    ];
-  });
-  if (!gaps.length) return null;
-
+/** Shoots nobody picked kit for. Managers see all of them, crew only the ones they pick for. */
+export function MissingList({ gaps, users, me, today }: { gaps: Shoot[]; users: User[]; me: User; today: Day }) {
   return (
-    <Section title={manages ? "Still missing" : "Waiting on you"}>
-      <ul className={list}>
-        {gaps.map(({ shoot, what, href }) => (
-          <li key={shoot.id + what}>
-            <Link href={href} className="group flex items-baseline justify-between gap-4 py-4">
-              <span className="min-w-0">
-                <span className="block font-medium underline-offset-4 group-hover:underline">{shoot.name}</span>
-                <span className="text-small text-mute">{formatDay(shoot.date, { day: "numeric", month: "short" })}</span>
-              </span>
-              <span className="shrink-0 text-small text-alert">{what}</span>
-            </Link>
-          </li>
-        ))}
+      <ul className="grid grid-cols-1 gap-2.5">
+        {gaps.map((shoot) => {
+          const picks = canPickKit(me, shoot);
+          const camera = users.find((user) => user.id === shoot.crew.camera);
+          const day = shoot.date <= today ? "Today" : shoot.date === addDays(today, 1) ? "Tomorrow" : shortDay(shoot.date);
+          return (
+            <li key={shoot.id}>
+              <Link href={`/shoots/${shoot.id}${picks ? "/kit" : ""}`} className={tile}>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate leading-tight font-semibold">{shoot.name}</span>
+                  <span className="mt-0.5 block truncate text-small text-mute">{picks ? "Pick the kit" : camera ? `${camera.name.split(" ")[0]} picks it` : "No camera person yet"}</span>
+                </span>
+                {/* Amber when it is today or tomorrow. */}
+                <span className={`shrink-0 text-small ${shoot.date <= addDays(today, 1) ? "rounded-lg bg-amber-soft px-2 py-1 text-tiny font-medium text-[#8f5c00]" : "text-mute"}`}>{day}</span>
+                <span className="shrink-0 text-mute"><Icon name="next" size={14} /></span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
-    </Section>
   );
 }

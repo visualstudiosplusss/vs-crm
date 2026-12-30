@@ -1,29 +1,14 @@
-import { addDays, canManage, formatDay, isOn } from "./schedule.ts";
-import type { Day, Shoot, Stage, Task, User } from "./types.ts";
+import { canManage, formatDay, isOn } from "./schedule.ts";
+import type { Day, Project, Shoot, Stage, Task, User } from "./types.ts";
 
-const STAGES = ["To do", "In progress", "In review", "Done"];
+/** Gives a project's board its columns: the ticked parts of the edit between To do and the last one, which means finished. */
+const REVIEWS = ["Client review", "Final approval"];
+export const newStages = (edits: string[]): Stage[] =>
+  ["To do", ...(edits.length ? edits : ["In progress"]), edits.length ? "Published" : "Done"]
+    .map((name, i, all) => ({ id: crypto.randomUUID(), name, ...(i === all.length - 1 && { done: true }), ...(REVIEWS.includes(name) && { review: true }) }));
 
-/** The usual work after a shoot: first and last day of each step, counted from the last shoot day. */
-const STEPS: [title: string, from: number, to: number][] = [
-  ["Back up and pick the best", 1, 2],
-  ["Rough cut", 3, 6],
-  ["Rough cut review", 7, 8],
-  ["Changes, colour and sound", 9, 12],
-  ["Final review", 13, 14],
-  ["Deliver", 15, 15],
-];
-
-/** Gives a project its board the first time it needs one. */
-export const withStages = (shoot: Shoot): Shoot =>
-  shoot.stages.length ? shoot : { ...shoot, stages: STAGES.map((name, i) => ({ id: crypto.randomUUID(), name, ...(i === STAGES.length - 1 && { done: true }) })) };
-
-export function withSteps(shoot: Shoot): Shoot {
-  const board = withStages(shoot);
-  const tasks = STEPS.map(([title, from, to]): Task => ({
-    id: crypto.randomUUID(), title, stage: board.stages[0].id, start: addDays(shoot.endDate, from), due: addDays(shoot.endDate, to), comments: [],
-  }));
-  return { ...board, tasks };
-}
+/** What the client last said about a card. */
+export const lastReview = (task: Task) => task.comments.findLast((comment) => comment.approved !== undefined);
 
 /** Puts something before another one in the list, or at the end. */
 export function placeBefore<T extends { id: string }>(items: T[], item: T, before: string | null | undefined): T[] {
@@ -32,38 +17,45 @@ export function placeBefore<T extends { id: string }>(items: T[], item: T, befor
   return at < 0 ? [...others, item] : [...others.slice(0, at), item, ...others.slice(at)];
 }
 
-export const isDone = (shoot: Shoot, task: Task) => !!shoot.stages.find((stage) => stage.id === task.stage)?.done;
-export const isLate = (shoot: Shoot, task: Task, today: Day) => !!task.due && task.due < today && !isDone(shoot, task);
+export const isDone = (project: Project, task: Task) => !!project.stages.find((stage) => stage.id === task.stage)?.done;
+export const isLate = (project: Project, task: Task, today: Day) => !!task.due && task.due < today && !isDone(project, task);
 export const shortDay = (day: Day) => formatDay(day, { day: "numeric", month: "short" });
 
 const LOOKS = {
-  start: { tone: "bg-mute", pill: "bg-mute text-white", column: "bg-mute-soft" },
-  between: [
-    { tone: "bg-orange", pill: "bg-orange text-ink", column: "bg-orange-soft" },
-    { tone: "bg-lilac", pill: "bg-lilac text-ink", column: "bg-lilac-soft" },
-    { tone: "bg-blue", pill: "bg-blue text-white", column: "bg-blue-soft" },
-  ],
-  done: { tone: "bg-green", pill: "bg-green text-ink", column: "bg-green-soft" },
+  review: { tag: "bg-amber-soft text-[#8f5c00]", tone: "bg-amber-deep", bar: "bg-amber", pill: "bg-amber", column: "bg-amber-soft" },
+  start: { tag: "bg-well text-coal", tone: "bg-edge", bar: "bg-well", pill: "bg-white", column: "bg-well" },
+  between: { tag: "bg-blue-soft text-[#1f5fe0]", tone: "bg-blue-deep", bar: "bg-blue", pill: "bg-blue", column: "bg-blue-soft" },
+  done: { tag: "bg-green-soft text-[#1a7a3a]", tone: "bg-green-deep", bar: "bg-green", pill: "bg-green", column: "bg-green-soft" },
 };
 
-/** The colours of a stage: grey to start, green when done, then one each for what is between. */
+/** The colours of a stage: neutral to start, blue while under way, amber with the client, green when done. */
 export function stageLook(stages: Stage[], id: string) {
   const at = stages.findIndex((stage) => stage.id === id);
-  if (stages[at]?.done) return LOOKS.done;
-  return at <= 0 ? LOOKS.start : LOOKS.between[(at - 1) % 3];
+  return stages[at]?.review ? LOOKS.review : stages[at]?.done ? LOOKS.done : at <= 0 ? LOOKS.start : LOOKS.between;
 }
 
-export type ProjectTask = { shoot: Shoot; task: Task };
+export type ProjectTask = { project: Project; task: Task };
 
-/** Unfinished tasks with their project, nearest deadline first and those without one last. */
-export const openTasks = (shoots: Shoot[], keep: (task: Task) => boolean): ProjectTask[] =>
-  shoots.flatMap((shoot) => shoot.tasks.filter((task) => keep(task) && !isDone(shoot, task)).map((task) => ({ shoot, task })))
-    .sort((a, b) => (a.task.due ?? "9").localeCompare(b.task.due ?? "9"));
+/** The first and last day of work on a task, if it has any date. */
+export const spanOf = ({ start, due }: Task): [Day, Day] | undefined => (start || due ? [(start ?? due)!, (due ?? start)!] : undefined);
+
+const RANK = { urgent: 0, high: 1, low: 3 };
+const rank = (task: Task) => (task.priority ? RANK[task.priority] : 2);
+export const isPressing = (task: Task) => rank(task) < 2;
+
+/** Unfinished tasks with their project: highest priority first, then the nearest due date, and those without one last. */
+export const openTasks = (projects: Project[], keep: (task: Task) => boolean): ProjectTask[] =>
+  projects.flatMap((project) => project.tasks.filter((task) => keep(task) && !isDone(project, task)).map((task) => ({ project, task })))
+    .sort((a, b) => rank(a.task) - rank(b.task) || (a.task.due ?? "9").localeCompare(b.task.due ?? "9"));
 
 // --- Permissions ---
 
-/** Only the person a task is assigned to, and those who manage the project. */
-export const canMoveTask = (user: User, shoot: Shoot, task: Task) =>
-  !shoot.archived && (canManage(user) || task.assignee === user.id);
-export const canComment = (user: User, shoot: Shoot) =>
-  !shoot.archived && (canManage(user) || isOn(shoot, user.id) || shoot.tasks.some((task) => task.assignee === user.id));
+/** Only the person a task is assigned to, and those who manage the project. Also for its link and to-dos. */
+export const canMoveTask = (user: User, project: Project, task: Task) =>
+  !project.archived && (canManage(user) || task.assignee === user.id);
+/** Some stages only those who manage move tasks into or out of. */
+export const canMoveTo = (user: User, project: Project, task: Task, stageId: string) =>
+  canMoveTask(user, project, task) && (canManage(user) || !project.stages.some((stage) => stage.locked && (stage.id === stageId || stage.id === task.stage)));
+export const canComment = (user: User, project: Project, shoots: Shoot[]) =>
+  !project.archived && (canManage(user) || project.creative === user.id || project.tasks.some((task) => task.assignee === user.id) ||
+    shoots.some((shoot) => shoot.project === project.id && isOn(shoot, user.id)));

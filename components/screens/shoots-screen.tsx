@@ -11,7 +11,7 @@ import { Icon } from "../ui/icon";
 import { PageHeader } from "../ui/page-header";
 import { Section } from "../ui/section";
 import { Segmented } from "../ui/segmented";
-import { field, modules } from "../ui/styles";
+import { pinned, search, modules } from "../ui/styles";
 
 const FILTERS = [
   { value: "all", label: "All" },
@@ -48,14 +48,14 @@ export function ShootsScreen() {
 
   return (
     <>
-      <PageHeader title="Shoots" sub={`${found.length} found`} />
-      <div className="glass sticky top-[calc(0.5rem+env(safe-area-inset-top))] z-10 mb-4 grid gap-2 rounded-block p-2 lg:grid-cols-2 lg:gap-4 xl:grid-cols-[1fr_2fr]">
-        <label className="relative block">
+      <PageHeader title="Shoots" count={found.length} />
+      <div className={pinned}>
+        <label className="relative block w-full max-w-xl">
           <span className="sr-only">Search shoots</span>
-          <span className="absolute inset-y-0 left-4 grid place-items-center text-mute"><Icon name="search" size={20} /></span>
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} onBlur={() => sync(query, filter)} placeholder="Code, client, place or person" className={`${field} pl-12`} />
+          <span className="absolute inset-y-0 left-4 z-1 grid place-items-center text-mute"><Icon name="search" size={20} /></span>
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} onBlur={() => sync(query, filter)} placeholder="Code, client, place or person" className={search} />
         </label>
-        <Segmented label="Filter" options={filters} value={filter} onChange={(next) => { setFilter(next); sync(query, next); }} />
+        <div className="w-full max-w-xl"><Segmented label="Filter" options={filters} value={filter} onChange={(next) => { setFilter(next); sync(query, next); }} /></div>
       </div>
       <div className={modules}>
         {months.map((month) => (

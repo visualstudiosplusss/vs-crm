@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
-import { dayLabel, logOn, minutesBetween } from "@/lib/schedule";
+import { addDays, dayLabel, logOn, minutesBetween } from "@/lib/schedule";
 import type { Day, Shoot, Stamp, User } from "@/lib/types";
+import { paintOf, TimeChart, type TimeBar } from "../ui/time-chart";
 import { CrewStack } from "./crew-stack";
 
 type Props = { date: Day; shoots: Shoot[]; users: User[]; now: Stamp };
@@ -33,54 +36,23 @@ export function DayTimeline({ date, shoots, users, now }: Props) {
   );
 }
 
-/** Decorative: the list below it says the same in words. */
+/** What was planned against what was recorded, hour by hour. */
 function HourChart({ date, shoots, now }: Omit<Props, "users">) {
-  const minute = (stamp: Stamp) => Math.min(1440, minutesBetween(`${date}T00:00`, stamp));
-  const rows = shoots.map((shoot) => {
-    const log = logOn(shoot, date);
-    return {
-      shoot,
-      plan: [minute(`${date}T${shoot.call}`), minute(`${date}T${shoot.wrap}`)],
-      actual: log && [minute(log.start), minute(log.end ?? now)],
-      live: log && !log.end,
-    };
+  const midnight = `${addDays(date, 1)}T00:00`;
+  const bars = shoots.flatMap((shoot): TimeBar[] => {
+    const log = logOn(shoot, date), end = log?.end ?? now;
+    const plan = { id: shoot.id, row: shoot.id, from: `${date}T${shoot.call}`, to: `${date}T${shoot.wrap}`, name: shoot.name, note: `${shoot.call} to ${shoot.wrap}`, paint: paintOf("bg-well"), href: `/shoots/${shoot.id}` };
+    return log ? [plan, { ...plan, id: `${shoot.id} log`, from: log.start, to: end > midnight ? midnight : end, name: log.end ? "Recorded" : "Shooting now", note: `${log.start.slice(11)} to ${log.end?.slice(11) ?? "now"}`, paint: paintOf(log.end ? "bg-blue" : "bg-green") }] : [plan];
   });
-  const times = rows.flatMap((row) => [...row.plan, ...(row.actual ?? [])]);
-  const from = Math.floor(Math.min(480, ...times) / 60);
-  const to = Math.ceil(Math.max(1080, ...times) / 60);
-  const step = to - from > 12 ? 4 : 2;
-  const hours = Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
-  const at = (min: number) => ((min / 60 - from) / (to - from)) * 100;
-  const span = ([start, end]: number[]) => ({ left: `${at(start)}%`, width: `${at(end) - at(start)}%` });
-  const nowAt = now.startsWith(date) ? at(minute(now)) : -1;
-  const showNow = nowAt >= 0 && nowAt <= 100;
-
+  const hour = (when: Stamp) => minutesBetween(`${date}T00:00`, when) / 60;
+  const from = Math.max(0, Math.floor(Math.min(8, ...bars.map((bar) => hour(bar.from)))));
+  const to = Math.min(24, Math.ceil(Math.max(18, ...bars.map((bar) => hour(bar.to)))));
   return (
-    <div aria-hidden>
-      <div className="relative mx-2 pt-12 pb-1">
-        {hours.map((hour) => (
-          <span key={hour} className="absolute top-6 bottom-0 w-px bg-line" style={{ left: `${at(hour * 60)}%` }}>
-            <span className="absolute top-0 left-1/2 -translate-x-1/2 bg-white px-1 pb-1 text-tiny text-mute">{String(hour).padStart(2, "0")}</span>
-          </span>
-        ))}
-        {rows.map(({ shoot, plan, actual, live }) => (
-          <div key={shoot.id} className="relative mb-4 h-11">
-            <span className="absolute top-0 h-7 truncate rounded-lg bg-ink/12 px-2 text-tiny leading-7 font-medium" style={span(plan)}>{shoot.name}</span>
-            {actual && <span className={`grow absolute bottom-0 h-3 min-w-3 rounded-full border border-ink ${live ? "bg-lime" : "bg-ink"}`} style={span(actual)} />}
-          </div>
-        ))}
-        {showNow && (
-          <>
-            <span className="absolute top-5 bottom-0 w-0.5 -translate-x-1/2 bg-ink" style={{ left: `${nowAt}%` }} />
-            <span className="absolute top-0 -translate-x-1/2 rounded-full bg-ink px-2 py-1 text-tiny font-medium text-white" style={{ left: `clamp(1rem, ${nowAt}%, 100% - 1rem)` }}>{now.slice(11)}</span>
-          </>
-        )}
-      </div>
-      <p className="mt-2 flex gap-4 text-tiny text-mute">
-        <span className="flex items-center gap-2"><span className="h-3 w-5 rounded bg-ink/12" /> Planned</span>
-        <span className="flex items-center gap-2"><span className="h-2.5 w-5 rounded-full border border-ink bg-lime" /> Shooting now</span>
-        <span className="flex items-center gap-2"><span className="h-2.5 w-5 rounded-full bg-ink" /> Recorded</span>
+    <>
+      <TimeChart label="Hours" from={`${date}T${String(from).padStart(2, "0")}:00`} days={(to - from) / 24} rows={shoots.map(({ id }) => ({ id }))} bars={bars} />
+      <p aria-hidden className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-tiny text-mute">
+        {[["bg-well", "Planned"], ["bg-green", "Shooting now"], ["bg-blue", "Recorded"]].map(([look, label]) => <span key={label} className="flex items-center gap-2"><span className={`h-3 w-5 rounded ${look}`} />{label}</span>)}
       </p>
-    </div>
+    </>
   );
 }

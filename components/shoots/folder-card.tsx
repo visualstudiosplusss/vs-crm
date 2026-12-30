@@ -7,9 +7,9 @@ import { CrewStack } from "./crew-stack";
 
 /** A shoot as a project folder: code on the tab, name and crew on the card, then its times. */
 export function FolderCard({ shoot, users, now, href, tone = "white", heading: Heading = "h2" }: {
-  shoot: Shoot; users: User[]; now: Stamp; href?: string; tone?: "white" | "lime"; heading?: "h1" | "h2";
+  shoot: Shoot; users: User[]; now: Stamp; href?: string; tone?: "white" | "green"; heading?: "h1" | "h2";
 }) {
-  const look = tone === "white" ? "bg-white" : "bg-lime";
+  const look = tone === "white" ? "bg-blue-soft" : "bg-green";
   const page = Heading === "h1";
   const today = now.slice(0, 10);
   const status = statusOf(shoot, today);
@@ -22,7 +22,7 @@ export function FolderCard({ shoot, users, now, href, tone = "white", heading: H
   const line = page ? "" : "truncate";
 
   return (
-    <article className="relative flex flex-col" style={{ "--tab": `var(--color-${tone})` } as React.CSSProperties}>
+    <article className="relative flex flex-col" style={{ "--tab": `var(--color-${tone === "white" ? "blue-soft" : tone})` } as React.CSSProperties}>
       <div className={`folder-tab flex w-fit items-center gap-4 px-4 pt-2 pb-0.5 sm:px-6 ${look}`}>
         <span className="text-small font-medium">{shoot.code}</span>
         <StatusPill status={status} />
