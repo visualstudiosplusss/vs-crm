@@ -95,6 +95,7 @@ model User {
   devices  PushDevice[]
   errands      Errand[] @relation("who")
   errandsGiven Errand[] @relation("author")
+  leaves   Leave[]
 
   @@map("users")
 }
@@ -323,6 +324,7 @@ enum Subject {
   project
   space
   errand
+  leave
 
   @@map("subject")
 }
@@ -433,6 +435,23 @@ model Errand {
   @@index([whoId])
   @@index([doneOn])
   @@map("errands")
+}
+
+/// When someone is away. With times it is a short leave, for a few hours of one day.
+model Leave {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  whoId     String    @map("who_id") @db.Uuid
+  startDate DateTime  @map("start_date") @db.Date
+  endDate   DateTime  @map("end_date") @db.Date
+  startTime DateTime? @map("start_time") @db.Time(0)
+  endTime   DateTime? @map("end_time") @db.Time(0)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  who User @relation(fields: [whoId], references: [id], onDelete: Restrict)
+
+  @@index([whoId])
+  @@index([endDate])
+  @@map("leaves")
 }
 
 model History {

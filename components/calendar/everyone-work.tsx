@@ -2,7 +2,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { byWork, isOn, titleOf } from "@/lib/schedule";
 import { shortDay, type ProjectTask } from "@/lib/tasks";
-import type { Day, Shoot, User } from "@/lib/types";
+import type { Day, Leave, Shoot, User } from "@/lib/types";
 import { Avatar } from "../ui/avatar";
 import { TimeChart } from "../ui/time-chart";
 import { barsOf, chartBars, WeekDays, WeekLegend, weekOf } from "./week";
@@ -11,7 +11,7 @@ const ROW = "grid grid-cols-[11rem_minmax(34rem,1fr)]";
 const SIDE = "sticky left-0 z-1 bg-white";
 
 /** The week of every person, one row each. An empty stretch is a day they are free. */
-export function EveryoneWork({ day, users, shoots, tasks, onPick, onPerson }: { day: Day; users: User[]; shoots: Shoot[]; tasks: ProjectTask[]; onPick: (day: Day) => void; onPerson: (id: string) => void }) {
+export function EveryoneWork({ day, users, shoots, tasks, leaves, onPick, onPerson }: { day: Day; users: User[]; shoots: Shoot[]; tasks: ProjectTask[]; leaves: Leave[]; onPick: (day: Day) => void; onPerson: (id: string) => void }) {
   const week = weekOf(day);
   const at = week.indexOf(day);
   // A narrow card shows part of the week, so start at the chosen one.
@@ -19,7 +19,7 @@ export function EveryoneWork({ day, users, shoots, tasks, onPick, onPerson }: { 
   const days = useRef<HTMLDivElement>(null);
   useEffect(() => { if (scroller.current && days.current) scroller.current.scrollLeft = (days.current.offsetWidth / 7) * at; }, [at]);
   const rows = [...users].sort(byWork)
-    .map((user) => ({ user, bars: barsOf(week, shoots.filter((shoot) => isOn(shoot, user.id)), tasks.filter(({ task }) => task.assignee === user.id)) }))
+    .map((user) => ({ user, bars: barsOf(week, shoots.filter((shoot) => isOn(shoot, user.id)), tasks.filter(({ task }) => task.assignee === user.id), leaves.filter((leave) => leave.who === user.id)) }))
     .sort((a, b) => Number(!a.bars.length) - Number(!b.bars.length));
   const nobody = barsOf(week, [], tasks.filter(({ task }) => !task.assignee));
   const onDay = [...(nobody.length ? [{ user: undefined, bars: nobody }] : []), ...rows]

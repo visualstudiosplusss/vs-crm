@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import { Refused } from "../changes.ts";
-import { localNow } from "../schedule.ts";
+import { addDays, localNow } from "../schedule.ts";
 import { seed } from "../seed.ts";
 import type { Data, Task } from "../types.ts";
 import { readActivity } from "./activity.ts";
@@ -332,6 +332,32 @@ test("to-dos without a project: your own, and those a manager gives", async () =
   await act("Nadia", { do: "tickErrand", id: given.id, done: false });
   await act("Nadia", { do: "deleteErrand", id: own.id });
   assert.deepEqual((await readData(pg.db)).errands.map((e) => [e.text, e.who]), [["Call the printer", undefined]]);
+});
+
+test("leave: whole days and short leave, your own or by a manager", async () => {
+  const [eva, ravi] = [user("Eva"), user("Ravi")];
+  const day = localNow().slice(0, 10), plus = (days: number) => addDays(day, days);
+  const act = (first: string, change: Record<string, unknown>) => makeChange(pg.db, user(first), change, `${day}T08:00`);
+  const leave = (who: string, from: number, to = from, start: string | null = null, end: string | null = null) => ({ do: "addLeave", leave: { who, from: plus(from), to: plus(to), start, end } });
+  const seen = async (first: string) => (await readData(pg.db, user(first))).leaves.map(({ who, from, to, start, end }) => [who, from, to, start, end]);
+  const { id, notices } = await act("Eva", leave(eva, 40, 42));
+  assert.deepEqual(notices.map((n) => n.title), ["Eva Mendis: on leave"]);
+  assert.ok(notices[0].to.includes(user("Ruwan")) && !notices[0].to.includes(eva));
+  await refused(act("Eva", leave(ravi, 40)), /Only project managers/);
+  await act("Ruwan", leave(ravi, 41, 41, "09:00", "11:00"));
+  await act("Ruwan", leave(ravi, 41, 41, "11:00", "12:30"));
+  for (const [change, why] of [[leave(ravi, 41), /Already/], [leave(ravi, 41, 41, "10:00", "11:30"), /Already/], [leave(eva, 42, 44), /Already/], [leave(eva, 50, 49), /last day/], [leave(eva, 50, 51, "09:00", "10:00"), /one day/], [leave(eva, 50, 50, "10:00", "09:00"), /end time/], [leave(eva, 50, 50, "10:00"), /both/]] as const) await refused(act("Nadia", change), why);
+  // Only those who plan see everyone's.
+  assert.deepEqual(await seen("Eva"), [[eva, plus(40), plus(42), undefined, undefined]]);
+  assert.deepEqual((await seen("Ruwan")).length, 3);
+  assert.deepEqual((await seen("Ravi"))[0], [ravi, plus(41), plus(41), "09:00", "11:00"]);
+  await refused(act("Ravi", { do: "removeLeave", id }));
+  await act("Eva", { do: "removeLeave", id });
+  assert.deepEqual(await seen("Eva"), []);
+  // Managers hear when it falls on a shoot.
+  const shoot = data.shoots.find((s) => s.crew.camera && !s.archived && s.date > today)!;
+  const told = await makeChange(pg.db, user("Ruwan"), { do: "addLeave", leave: { who: shoot.crew.camera, from: shoot.date, to: shoot.date, start: null, end: null } }, now);
+  assert.ok(told.notices[0].body.includes(`Booked on ${shoot.name}`));
 });
 
 test("managers see all activity, others only that of projects they work on", async () => {

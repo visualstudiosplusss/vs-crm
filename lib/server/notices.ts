@@ -1,3 +1,4 @@
+import { leaveDates, leaveName } from "../leave.ts";
 import { stepNeeds } from "../projects.ts";
 import { can, formatDay } from "../schedule.ts";
 import { isDone, shortDay } from "../tasks.ts";
@@ -55,6 +56,12 @@ export function noticesFor(change: Change, before: Data, after: Data, actorId: s
       if (isDone(project, task)) say(managers, `${task.title} is finished`, project.name, card(task));
       else if (project.stages.find((stage) => stage.id === task.stage)?.review) say(managers, `${task.title} is ready for the client`, project.name, card(task));
     }
+  }
+
+  const [leave] = change.do === "addLeave" ? after.leaves.filter((l) => !before.leaves.includes(l)) : change.do === "removeLeave" ? before.leaves.filter((l) => l.id === change.id) : [];
+  if (leave && leave.to >= today) {
+    const name = after.users.find((user) => user.id === leave.who)?.name, booked = after.shoots.map((shoot) => shoot.name).join(", ");
+    say([leave.who, ...managers, ...bookers], change.do === "removeLeave" ? `${name}'s leave is removed` : `${name}: ${leaveName(leave).toLowerCase()}`, `${leaveDates(leave)}${change.do === "addLeave" && booked ? `. Booked on ${booked} then` : ""}`, "/leave");
   }
 
   for (const errand of after.errands) {

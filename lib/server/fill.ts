@@ -4,7 +4,7 @@ import type { CrewRole, Data } from "../types.ts";
 import { fromDay, fromStamp, fromTime, projectRow, stageRow, taskRow } from "./data.ts";
 
 /** Puts sample data into empty tables. `known` keeps the ids of the same people, kit, projects and shoots from an earlier fill. */
-export async function fillDatabase(db: PrismaClient, { users, kit, spaces, projects, shoots }: Omit<Data, "titles" | "errands">, known?: Data) {
+export async function fillDatabase(db: PrismaClient, { users, kit, spaces, projects, shoots }: Omit<Data, "titles" | "errands" | "leaves">, known?: Data) {
   const ids = new Map<string, string>();
   for (const user of users) ids.set(user.id, known?.users.find((u) => u.name === user.name)?.id ?? randomUUID());
   for (const item of kit) ids.set(item.id, known?.kit.find((k) => k.name === item.name)?.id ?? randomUUID());

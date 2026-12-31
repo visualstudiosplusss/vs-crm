@@ -112,7 +112,7 @@ export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoo
           {lostKit > 0 && <p className="mt-4 text-small text-red">Kit already out on these days: {lostKit}. Saving takes it off this shoot.</p>}
         </Section>
         <Section title="Crew" className="xl:col-span-2">
-          <CrewPicker users={users} busy={busy} crew={crew} onPick={(role, id) => set({ crew: { ...draft.crew, [role]: id } })} />
+          <CrewPicker users={users} busy={busy} crew={crew} from={draft.date} to={draft.endDate} onPick={(role, id) => set({ crew: { ...draft.crew, [role]: id } })} />
         </Section>
       </div>
       <FloatingAction>

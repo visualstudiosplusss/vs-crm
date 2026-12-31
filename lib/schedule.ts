@@ -159,7 +159,7 @@ export function dayLabel(shoot: Shoot, day: Day): string {
 
 export const logOn = (shoot: Shoot, day: Day) => shoot.logs.find((log) => log.start.startsWith(day));
 
-export function formatDates(shoot: Shoot, options: Intl.DateTimeFormatOptions): string {
+export function formatDates(shoot: Pick<Shoot, "date" | "endDate">, options: Intl.DateTimeFormatOptions): string {
   const first = formatDay(shoot.date, options);
   return shoot.date === shoot.endDate ? first : `${first} to ${formatDay(shoot.endDate, options)}`;
 }

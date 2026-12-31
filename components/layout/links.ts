@@ -13,6 +13,7 @@ export function linksFor(user: User): NavLink[] {
     { href: "/projects", label: "Projects", icon: "folder", phone: true },
     // Those who start projects or need the kit have a full bar, so it is in their menu.
     { href: "/todos", label: "To-dos", icon: "tick", phone: !can(user, "projects") && !does(user, "camera") },
+    { href: "/leave", label: "Leave", icon: "leave", phone: false },
     // On phones these are in the menu, because the bar is full.
     { href: "/shoots", label: "Shoots", icon: "camera", phone: false },
     can(user, "see") && { href: "/overview", label: "Project timeline", icon: "chart", phone: false, manage: true },

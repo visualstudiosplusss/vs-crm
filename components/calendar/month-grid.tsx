@@ -1,10 +1,15 @@
 import { formatDay, monthGrid, runsOn } from "@/lib/schedule";
+import { isAway, leaveName } from "@/lib/leave";
+import { useApp } from "@/lib/store";
 import type { ProjectTask } from "@/lib/tasks";
-import type { Day, Shoot } from "@/lib/types";
+import type { Day, Leave, Shoot } from "@/lib/types";
 
 /** Round cells on phones, cells with shoot names from tablet width. */
-export function MonthGrid({ day, until = day, today, shoots, tasks = [], onPick }: { day: Day; until?: Day; today: Day; shoots: Shoot[]; tasks?: ProjectTask[]; onPick: (day: Day) => void }) {
+export function MonthGrid({ day, until = day, today, shoots, tasks = [], leaves = [], onPick }: { day: Day; until?: Day; today: Day; shoots: Shoot[]; tasks?: ProjectTask[]; leaves?: Leave[]; onPick: (day: Day) => void }) {
+  const { users } = useApp();
   const days = monthGrid(day);
+  // People whose account is gone are not away, they left.
+  const away = leaves.flatMap((leave) => { const user = users.find((u) => u.id === leave.who); return user ? [{ ...leave, name: `${user.name.split(" ")[0]}: ${leaveName(leave).toLowerCase()}` }] : []; });
   return (
     <>
       <div aria-hidden className="mt-6 grid grid-cols-7 text-center text-tiny">
@@ -15,7 +20,7 @@ export function MonthGrid({ day, until = day, today, shoots, tasks = [], onPick 
           <DayCell
             key={date}
             date={date}
-            items={[...shoots.filter((s) => runsOn(s, date)), ...tasks.flatMap(({ task }) => (task.due === date ? [{ id: task.id, name: `${task.title} due` }] : []))]}
+            items={[...away.filter((leave) => isAway(leave, date)), ...shoots.filter((s) => runsOn(s, date)), ...tasks.flatMap(({ task }) => (task.due === date ? [{ id: task.id, name: `${task.title} due` }] : []))]}
             selected={date >= day && date <= until}
             isToday={date === today}
             dim={date.slice(0, 7) !== day.slice(0, 7)}

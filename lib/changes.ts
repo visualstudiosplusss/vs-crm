@@ -1,8 +1,9 @@
 import {
-  busyPeople, canAddNames, canEditInventory, canLinkShoot, canLogTime, can, canPickKit, CREW_ROLES, WORK_ROLES, dayCount, daysLeft,
+  addDays, busyPeople, canAddNames, canEditInventory, canLinkShoot, canLogTime, can, canPickKit, CREW_ROLES, WORK_ROLES, dayCount, daysLeft,
   earliestMove, formatDay, logOn, nextDay, reschedule, statusOf, takenKit, TITLES, unarchive, withoutKit, withoutUser,
 } from "./schedule.ts";
 import { canEditErrand, canTickErrand } from "./errands.ts";
+import { isAway, leaveDates, plansLeave } from "./leave.ts";
 import { canFinishStep, columnsOf, canShoot, canWriteProposal, EDITS, inOrder, nextStep, stepBefore, stepNeeds } from "./projects.ts";
 import type { Change, TaskInput } from "./server/input.ts";
 import { canComment, canMoveTask, canMoveTo, newStages, placeBefore, stageBeside } from "./tasks.ts";
@@ -530,6 +531,28 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       const errand = findErrand(change.id);
       must(canEditErrand(me, errand), NOT_YOURS);
       return { ...data, errands: data.errands.filter((e) => e !== errand) };
+    }
+
+    case "addLeave": {
+      const { who, from, to, start, end } = change.leave;
+      must(who === me.id || plansLeave(me), "Only project managers add leave for other people.");
+      must(hasAccount(data, who), "This person no longer has an account.");
+      must(to >= from, "The last day must be on or after the first day.");
+      must(to <= addDays(from, 365), "Leave can last up to a year.");
+      must(!start === !end, "Fill in both times.");
+      must(!start || from === to, "A short leave is on one day.");
+      must(!start || !end || end > start, "The end time must be after the start time.");
+      const leave = { id, who, from, to, ...(start && end && { start, end }) };
+      // Two short leaves on one day are fine, as long as they do not meet.
+      const same = data.leaves.find((l) => l.who === who && isAway(l, from, to) && !(start && end && l.start && l.end && (l.end <= start || l.start >= end)));
+      must(!same, `Already on leave then: ${same && leaveDates(same)}. Remove that one first.`);
+      return { ...data, leaves: [...data.leaves, leave] };
+    }
+    case "removeLeave": {
+      const leave = data.leaves.find((l) => l.id === change.id);
+      must(leave, "This leave was already removed.");
+      must(leave.who === me.id || plansLeave(me), NOT_YOURS);
+      return { ...data, leaves: data.leaves.filter((l) => l !== leave) };
     }
 
     case "addKit": {

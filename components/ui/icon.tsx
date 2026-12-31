@@ -28,6 +28,7 @@ const paths = {
   chart: <path d="M4 20V11h4v9M10 20V4h4v16M16 20v-6h4v6M2.5 20h19" />,
   todo: <path d="m3 6 2 2 3.5-4M3 16l2 2 3.5-4M12.5 6.5H21M12.5 16.5H21" />,
   tick: <path d="M4 4h16v16H4zM8 12l3 3 5-6" />,
+  leave: <path d="M12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9ZM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5" />,
   clip: <path d="M20 11.5 12 19.5a5 5 0 0 1-7-7l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8L10 17a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4" />,
   flag: <path fill="currentColor" d="M5 21V4h13l-3 4.5 3 4.5H5" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,

@@ -1,11 +1,11 @@
 "use client";
 
-import { byWork, can, canAddNames, titleOf } from "@/lib/schedule";
+import { byWork, can, canAddNames } from "@/lib/schedule";
 import { tap, useApp } from "@/lib/store";
 import { canMoveTo } from "@/lib/tasks";
 import type { TaskInput } from "@/lib/server/input";
 import type { Project, Task } from "@/lib/types";
-import { askName, NEW_NAME } from "../account/person-select";
+import { askName, NEW_NAME, useAbout } from "../account/person-select";
 import { Avatar } from "../ui/avatar";
 import { Icon } from "../ui/icon";
 import { meta } from "../ui/styles";
@@ -18,6 +18,7 @@ const usePlans = (project: Project) => can(useApp().me, "tasks") && !project.arc
 /** Who does it. A tap changes it, for those who plan. */
 export function WhoField({ project, task }: Props) {
   const { me, users } = useApp();
+  const about = useAbout();
   const who = users.find((user) => user.id === task.assignee);
   const person = who && <><Avatar user={who} size={24} /><span className="truncate">{who.name.split(" ")[0]}</span></>;
   if (!usePlans(project)) return person ? <span className={meta}>{person}</span> : null;
@@ -26,7 +27,7 @@ export function WhoField({ project, task }: Props) {
         const id = value === NEW_NAME ? await askName("editor") : value;
         if (id !== undefined) edit({ project, task }, { assignee: id || null });
       }}
-      options={[["", "Nobody yet"], ...[...users].sort(byWork).map((user): [string, string] => [user.id, `${user.name}, ${titleOf(user).toLowerCase()}`]), ...(canAddNames(me) ? [[NEW_NAME, "+ Add a new name"] as [string, string]] : [])]}
+      options={[["", "Nobody yet"], ...[...users].sort(byWork).map((user): [string, string] => [user.id, `${user.name}, ${about(user)}`]), ...(canAddNames(me) ? [[NEW_NAME, "+ Add a new name"] as [string, string]] : [])]}
       className={`${meta} ${person ? "" : "text-mute"}`}>
       {person ?? <><Icon name="person" size={16} /> Assign</>}
     </Pick>

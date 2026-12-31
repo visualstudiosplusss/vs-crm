@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { leaveDates, leaveName, leaveOf } from "@/lib/leave";
 import { busyPeople, crewOf, daysLeft, earliestMove, formatDates, formatDay, reschedule, takenKit } from "@/lib/schedule";
 import { save, useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
@@ -26,7 +27,7 @@ export function RescheduleScreen({ id }: { id: string }) {
 }
 
 function Reschedule({ shoot }: { shoot: Shoot }) {
-  const { users, shoots, kit, today } = useApp();
+  const { users, shoots, leaves, kit, today } = useApp();
   const router = useRouter();
   const [draft, setDraft] = useState<Shoot>(() => daysLeft(shoot, today));
   const [saving, setSaving] = useState(false);
@@ -42,7 +43,7 @@ function Reschedule({ shoot }: { shoot: Shoot }) {
   const taken = takenKit(shoots, draft.date, draft.endDate, shoot.id);
   const clashes = crew.filter((user) => busy.has(user.id));
   const lostKit = kit.filter((item) => shoot.kit.includes(item.id) && taken.has(item.id));
-  // Black days in the month: someone on this crew is on another shoot.
+  // Marked days in the month: someone on this crew is on another shoot or on leave.
   const crewShoots = shoots.filter((s) => s.id !== shoot.id && crew.some((user) => busyPeople([s], s.date).has(user.id)));
 
   const same = !left.extra && draft.date === left.date && draft.call === shoot.call && draft.wrap === shoot.wrap;
@@ -67,20 +68,20 @@ function Reschedule({ shoot }: { shoot: Shoot }) {
       <PageHeader title="Reschedule" sub={shoot.name}>
         <p className="mt-4 lg:mt-0">{left.extra ? `Every planned day of ${shoot.name} is used. Pick a day to add.` : `${shoot.name}, ${started ? "days left" : "now"} ${formatDates(left, long)}, ${shoot.call} to ${shoot.wrap}.`}</p>
         {started && <p className="mt-1 text-small text-mute">Days already shot keep their recorded times.</p>}
-        <p className="mt-1 text-small text-mute">On black days, someone in this crew is on another shoot.</p>
+        <p className="mt-1 text-small text-mute">On blue days, someone in this crew is on another shoot or on leave.</p>
       </PageHeader>
       <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
-        <MonthCard day={draft.date} until={draft.endDate} today={today} shoots={crewShoots} onPick={(date) => setDraft({ ...draft, ...pickDates(reschedule(shoot, date, today)) })} />
+        <MonthCard day={draft.date} until={draft.endDate} today={today} shoots={crewShoots} leaves={leaves.filter((leave) => crew.some((user) => user.id === leave.who))} onPick={(date) => setDraft({ ...draft, ...pickDates(reschedule(shoot, date, today)) })} />
         <Section title={formatDates(draft, long)}>
           <div className="grid grid-cols-2 gap-4">{time("call", "Daily start")}{time("wrap", "Daily end")}</div>
           {(problem || refusal) && <p role="alert" className="mt-4 text-small text-red">{problem || refusal}</p>}
           <ul className={`mt-4 ${list}`}>
             {crew.map((user) => {
-              const other = busy.get(user.id);
+              const other = busy.get(user.id), leave = leaveOf(leaves, user.id, draft.date, draft.endDate);
               return (
                 <li key={user.id}>
-                  <Person user={user} detail={other && `On ${other.name}, ${formatDates(other, { day: "numeric", month: "short" })}`}>
-                    <span className={`shrink-0 rounded-full px-2 py-1 text-tiny font-medium ${other ? "border border-red text-red" : "bg-green"}`}>{other ? "Busy" : "Free"}</span>
+                  <Person user={user} detail={other ? `On ${other.name}, ${formatDates(other, { day: "numeric", month: "short" })}` : leave && leaveDates(leave)}>
+                    <span className={`shrink-0 rounded-full px-2 py-1 text-tiny font-medium ${other ? "border border-red text-red" : leave ? "bg-violet" : "bg-green"}`}>{other ? "Busy" : leave ? leaveName(leave) : "Free"}</span>
                   </Person>
                 </li>
               );

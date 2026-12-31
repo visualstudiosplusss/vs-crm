@@ -9,6 +9,7 @@ import { DayKit } from "../calendar/day-kit";
 import { EveryoneWork } from "../calendar/everyone-work";
 import { PersonWork } from "../calendar/person-work";
 import { MonthCard } from "../calendar/month-card";
+import { DayLeave } from "../leave/day-leave";
 import { TaskRows } from "../project/task-rows";
 import { DayTimeline } from "../shoots/day-timeline";
 import { Empty } from "../ui/empty";
@@ -28,7 +29,7 @@ type View = (typeof VIEWS)[number]["value"];
 
 /** Those who manage see everyone's work, or one person's. Everybody else sees their own. */
 export function CalendarScreen() {
-  const { me, users, everyone, projects, shoots, now, today } = useApp();
+  const { me, users, everyone, projects, shoots, leaves, now, today } = useApp();
   const params = useSearchParams();
   const manages = can(me, "see");
   const asked = params.get("date");
@@ -39,6 +40,7 @@ export function CalendarScreen() {
   const views: { value: View; label: string }[] = !person ? [...VIEWS] : !manages && picksKit ? [{ value: "shoots", label: "Your work" }, { value: "kit", label: "Kit" }] : [];
   const view = views.find((v) => v.value === params.get("view"))?.value ?? views[0]?.value ?? "shoots";
   const seen = person ? shoots.filter((shoot) => isOn(shoot, person.id)) : shoots;
+  const away = person ? leaves.filter((leave) => leave.who === person.id) : leaves;
   const tasks = projects.flatMap((project) => project.tasks.filter((task) => !person || task.assignee === person.id).map((task) => ({ project, task })));
   const monthTasks = tasks.filter(({ task }) => task.due?.startsWith(day.slice(0, 7))).length;
   const monthShoots = seen.filter((s) => daysOf(s).some((d) => d.startsWith(day.slice(0, 7)))).length;
@@ -65,7 +67,7 @@ export function CalendarScreen() {
         </label>
       )}
       <div className={`grid grid-cols-1 items-start gap-4 ${view === "people" ? "" : "xl:grid-cols-2"}`}>
-        <MonthCard day={day} today={today} shoots={seen} tasks={person && tasks} onPick={(date) => go(date)} />
+        <MonthCard day={day} today={today} shoots={seen} tasks={person && tasks} leaves={away} onPick={(date) => go(date)} />
 
         {/* On desktop the month sets the height and a long day scrolls inside its card. */}
         <section className={`min-w-0 rounded-block pane px-4 pb-4 sm:px-6 sm:pb-6 ${view === "people" ? "-order-1" : "xl:h-0 xl:min-h-full xl:overflow-y-auto"}`}>
@@ -74,14 +76,17 @@ export function CalendarScreen() {
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <h2 key={day} className="rise text-heading">{formatDay(day, { weekday: "long" })} <span className="text-mute">{formatDay(day, { day: "numeric", month: "long" })}</span></h2>
               {view === "people" && <span className="ml-auto flex gap-1 max-md:hidden"><IconButton icon="left" label="Week before" onClick={() => go(addDays(day, -7))} /><IconButton icon="right" label="Week after" onClick={() => go(addDays(day, 7))} /></span>}
+              <Link href="/leave" className={chip}>Leave</Link>
               {can(me, "shoots") && day >= today && <Link href={`/shoots/new?date=${day}`} className={`${chip} gap-2`}><Icon name="plus" size={16} /> Plan a shoot</Link>}
             </div>
           </div>
           <div key={`${day}${view}${person?.id}`} className="rise pt-2">
-          {view === "shoots" && person && <PersonWork day={day} shoots={seen} tasks={tasks} onPick={(date) => go(date)} />}
-          {view === "shoots" && !person && (dayShoots.length ? <DayTimeline date={day} shoots={dayShoots} users={everyone} now={now} /> : <Empty>No shoots on this day. Everyone and all kit is free.</Empty>)}
+          {/* With everyone in view their rows show it. */}
+          {view !== "people" && <DayLeave day={day} leaves={away} users={users} />}
+          {view === "shoots" && person && <PersonWork day={day} shoots={seen} tasks={tasks} leaves={away} onPick={(date) => go(date)} />}
+          {view === "shoots" && !person && (dayShoots.length ? <DayTimeline date={day} shoots={dayShoots} users={everyone} now={now} /> : <Empty>No shoots on this day.</Empty>)}
           {view === "shoots" && due.length > 0 && <div className="mt-6"><h3 className="text-small text-mute">Due this day</h3><TaskRows tasks={due} /></div>}
-          {view === "people" && <EveryoneWork day={day} users={users} shoots={shoots} tasks={tasks} onPick={(date) => go(date)} onPerson={(id) => go(day, "shoots", id)} />}
+          {view === "people" && <EveryoneWork day={day} users={users} shoots={shoots} tasks={tasks} leaves={leaves} onPick={(date) => go(date)} onPerson={(id) => go(day, "shoots", id)} />}
           {view === "kit" && <DayKit shoots={shoots} day={day} />}
           </div>
         </section>

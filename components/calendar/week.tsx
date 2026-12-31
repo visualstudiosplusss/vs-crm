@@ -1,6 +1,7 @@
 import { addDays, formatDay } from "@/lib/schedule";
+import { isShort, leaveDates, leaveName } from "@/lib/leave";
 import { spanOf, stageLook, type ProjectTask } from "@/lib/tasks";
-import type { Day, Shoot } from "@/lib/types";
+import type { Day, Leave, Shoot } from "@/lib/types";
 import { paintOf, type TimeBar } from "../ui/time-chart";
 
 export const weekOf = (day: Day): Day[] => {
@@ -23,9 +24,10 @@ export function WeekDays({ week, day, onPick }: { week: Day[]; day: Day; onPick:
 
 export type WeekBar = { id: string; name: string; note: string; href: string; from: Day; to: Day; look: string };
 
-/** Shoots and tasks that fall in the week, the first one first. */
-export function barsOf(week: Day[], shoots: Shoot[], tasks: ProjectTask[]): WeekBar[] {
+/** Leave, shoots and tasks that fall in the week, the first one first. */
+export function barsOf(week: Day[], shoots: Shoot[], tasks: ProjectTask[], leaves: Leave[] = []): WeekBar[] {
   return [
+    ...leaves.map((leave) => ({ id: leave.id, name: leaveName(leave), note: isShort(leave) ? `${leave.start} to ${leave.end}` : leaveDates(leave), href: "/leave", from: leave.from, to: leave.to, look: "bg-violet" })),
     ...shoots.map((shoot) => ({ id: shoot.id, name: shoot.name, note: `Shoot, ${shoot.call} to ${shoot.wrap}`, href: `/shoots/${shoot.id}`, from: shoot.date, to: shoot.endDate, look: "bg-pink" })),
     ...tasks.flatMap(({ project, task }) => {
       const span = spanOf(task);
@@ -39,6 +41,6 @@ export const chartBars = (row: string, bars: WeekBar[]): TimeBar[] => bars.map((
 
 export const WeekLegend = () => (
   <p className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-tiny text-mute">
-    {[["bg-pink", "Shoot"], ["bg-well", "To do"], ["bg-blue", "Under way"], ["bg-amber", "With the client"], ["bg-green", "Finished"]].map(([look, label]) => <span key={label} className="flex items-center gap-2"><span className={`h-3 w-5 rounded ${look}`} />{label}</span>)}
+    {[["bg-violet", "Leave"], ["bg-pink", "Shoot"], ["bg-well", "To do"], ["bg-blue", "Under way"], ["bg-amber", "With the client"], ["bg-green", "Finished"]].map(([look, label]) => <span key={label} className="flex items-center gap-2"><span className={`h-3 w-5 rounded ${look}`} />{label}</span>)}
   </p>
 );
