@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { canFinishStep, nextStep, STEP_NAMES, stepNeeds } from "@/lib/projects";
-import { byWork, can, titleOf } from "@/lib/schedule";
+import { byWork, can } from "@/lib/schedule";
 import { tap, useApp } from "@/lib/store";
 import type { Project } from "@/lib/types";
+import { PersonSelect } from "../account/person-select";
 import { Icon } from "../ui/icon";
-import { button, field } from "../ui/styles";
+import { button } from "../ui/styles";
 
 /** The one button that takes the project further. When the edit starts, the cards nobody has yet go to an editor. */
 export function FinishStep({ project, short }: { project: Project; /** For on the board, where the columns already say what is next. */ short?: boolean }) {
@@ -24,11 +25,10 @@ export function FinishStep({ project, short }: { project: Project; /** For on th
       {free > 0 && (
         <label className="block sm:min-w-64">
           <span className="mb-2 block text-small font-medium">Who edits?</span>
-          <select required value={editor} onChange={(e) => setEditor(e.target.value)} className={field}>
+          <PersonSelect required role="editor" people={[...users].sort(byWork)} value={editor} onPick={setEditor}>
             <option value="" disabled>Choose the editor</option>
-            {[...users].sort(byWork).map((user) => <option key={user.id} value={user.id}>{user.name}, {titleOf(user).toLowerCase()}</option>)}
             <option value="each">I assign each task myself</option>
-          </select>
+          </PersonSelect>
         </label>
       )}
       <button className={`${button()} ${short ? "w-full" : "w-full sm:w-auto"}`}><Icon name="check" size={20} /> {{ proposal: "Go to proposal", approval: "Send to client", shooting: "Go to shooting", editing: "Start editing", published: "Publish" }[next]}</button>

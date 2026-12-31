@@ -3,49 +3,55 @@
 import { useState } from "react";
 import { newPassword } from "@/lib/new-password";
 import { save, useApp } from "@/lib/store";
-import type { WorkRole } from "@/lib/types";
+import type { User, WorkRole } from "@/lib/types";
 import { Labelled } from "../ui/labelled";
 import { button, field } from "../ui/styles";
-import { AlsoPicker, readTitle, TitleOptions } from "./title-select";
+import { AlsoPicker, readTitle, TitleOptions, titleValue } from "./title-select";
 
-export function AddPersonForm() {
+/** Adds an account, or makes one for `user`, who was only a name until now. */
+export function AddPersonForm({ user }: { user?: User }) {
   const { users, titles } = useApp();
-  const [also, setAlso] = useState<WorkRole[]>([]);
+  const [also, setAlso] = useState<WorkRole[]>(user?.also ?? []);
   const [message, setMessage] = useState({ text: "", bad: false });
+
+  const [made, setMade] = useState(false);
 
   async function add(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const values = new FormData(form);
-    const name = String(values.get("name")).trim();
+    const name = user?.name ?? String(values.get("name")).trim();
     const email = String(values.get("email")).trim().toLowerCase();
     const password = String(values.get("password"));
     const title = readTitle(String(values.get("role")), titles);
     if (!name || !title) return setMessage({ text: "Fill in the name and role.", bad: true });
     if (users.some((u) => u.email.toLowerCase() === email)) return setMessage({ text: `${email} already has an account.`, bad: true });
-    const { error } = await save({ do: "addUser", name, email, ...title, also, password });
+    const { error } = await save(user ? { do: "giveAccount", id: user.id, email, ...title, also, password } : { do: "addUser", name, email, ...title, also, password });
     if (error) return setMessage({ text: error, bad: true });
     setMessage({ text: `${name} added. Give them this password: ${password}`, bad: false });
+    // The window for one person stays open on the password, with nothing left to send.
+    if (user) return setMade(true);
     form.reset();
     setAlso([]);
   }
 
+  if (made) return <p role="status" className="break-words">{message.text}</p>;
   return (
     <form onSubmit={add} className="space-y-4">
-      <Labelled label="Name"><input name="name" required autoComplete="off" className={field} /></Labelled>
+      {!user && <Labelled label="Name"><input name="name" required maxLength={80} autoComplete="off" className={field} /></Labelled>}
       <Labelled label="Email"><input name="email" type="email" required autoComplete="off" className={field} /></Labelled>
       <Labelled label="Role">
-        <select name="role" required defaultValue="" className={field}>
+        <select name="role" required defaultValue={user ? titleValue(user) : ""} className={field}>
           <option value="" disabled>Choose a role</option>
           <TitleOptions titles={titles} />
         </select>
       </Labelled>
-      <AlsoPicker also={also} label="What else they do" onChange={setAlso} />
+      <AlsoPicker main={user?.role} also={also} label="What else they do" onChange={setAlso} />
       <Labelled label="Password to give them">
         <input name="password" required minLength={10} maxLength={200} autoComplete="off" spellCheck={false} placeholder="At least 10 characters" className={field} />
       </Labelled>
       <button type="button" onClick={(e) => { (e.currentTarget.form!.elements.namedItem("password") as HTMLInputElement).value = newPassword(); }} className={`${button("line")} w-full`}>Make a strong password</button>
-      <button className={`${button()} w-full`}>Add account</button>
+      <button className={`${button()} w-full`}>{user ? "Make account" : "Add account"}</button>
       <p role="status" className={`text-small break-words ${message.bad ? "text-red" : ""}`}>{message.text}</p>
     </form>
   );

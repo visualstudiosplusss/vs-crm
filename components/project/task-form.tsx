@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { byWork, titleOf } from "@/lib/schedule";
+import { byWork } from "@/lib/schedule";
 import type { TaskInput } from "@/lib/server/input";
 import { save, useApp } from "@/lib/store";
 import type { Project, Task } from "@/lib/types";
+import { PersonSelect } from "../account/person-select";
 import { Labelled } from "../ui/labelled";
 import { button, field } from "../ui/styles";
 import { PRIORITY } from "./task-labels";
@@ -14,6 +15,7 @@ const FIELDS = ["title", "assignee", "priority", "start", "due", "link", "detail
 /** Plans a task: what, who and by when. Adds a new one to `stage`, or changes `task`. */
 export function TaskForm({ project, task, stage, onDone }: { project: Project; task?: Task; stage?: string; onDone: () => void }) {
   const { users } = useApp();
+  const [assignee, setAssignee] = useState(task?.assignee ?? "");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -37,10 +39,7 @@ export function TaskForm({ project, task, stage, onDone }: { project: Project; t
       <Labelled label="Task"><input name="title" required maxLength={120} defaultValue={task?.title} autoFocus={!task} autoComplete="off" placeholder="Rough cut" className={field} /></Labelled>
       <div className="grid grid-cols-2 gap-4">
         <Labelled label="Assigned to">
-          <select name="assignee" defaultValue={task?.assignee ?? ""} className={field}>
-            <option value="">Nobody yet</option>
-            {[...users].sort(byWork).map((user) => <option key={user.id} value={user.id}>{user.name}, {titleOf(user).toLowerCase()}</option>)}
-          </select>
+          <PersonSelect name="assignee" role="editor" people={[...users].sort(byWork)} value={assignee} onPick={setAssignee}><option value="">Nobody yet</option></PersonSelect>
         </Labelled>
         <Labelled label="Priority">
           <select name="priority" defaultValue={task?.priority ?? ""} className={field}>

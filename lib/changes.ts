@@ -1,5 +1,5 @@
 import {
-  busyPeople, canEditInventory, canLinkShoot, canLogTime, can, canPickKit, CREW_ROLES, WORK_ROLES, dayCount, daysLeft,
+  busyPeople, canAddNames, canEditInventory, canLinkShoot, canLogTime, can, canPickKit, CREW_ROLES, WORK_ROLES, dayCount, daysLeft,
   earliestMove, formatDay, logOn, nextDay, reschedule, statusOf, takenKit, TITLES, unarchive, withoutKit, withoutUser,
 } from "./schedule.ts";
 import { canFinishStep, columnsOf, canShoot, canWriteProposal, EDITS, inOrder, nextStep, stepBefore, stepNeeds } from "./projects.ts";
@@ -16,6 +16,9 @@ function must(ok: unknown, message: string): asserts ok {
 
 /** A deleted account keeps its name in the app, but cannot be given anything. */
 const hasAccount = (data: Data, id?: string) => data.users.some((user) => user.id === id && !user.removed);
+
+/** Every person needs an address of their own in the database. This one stands in until an admin makes the account, and no mail or sign-in can use it. */
+export const NO_ACCOUNT = "@no-account.invalid";
 
 type Context = {
   now: Stamp;
@@ -141,6 +144,10 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
 
   const checkTitle = (name: string, except?: string) =>
     must(![...Object.values(TITLES), ...data.titles.filter((t) => t.id !== except).map((t) => t.name)].some((other) => other.toLowerCase() === name.toLowerCase()), `${name} already exists.`);
+
+  const sameName = (user: User, name: string) => !user.removed && user.name.toLowerCase() === name.toLowerCase();
+  const checkPerson = (name: string) => must(!data.users.some((u) => sameName(u, name)), `${name} is already on the list. Add a last name or initial to tell them apart.`);
+  const checkEmail = (email: string) => must(!data.users.some((u) => u.email === email), `${email} already has an account.`);
 
   switch (change.do) {
     case "addSpace": {
@@ -446,9 +453,25 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       return { ...data, titles: data.titles.filter((t) => t !== title) };
     }
 
+    case "addName": {
+      must(canAddNames(me), NOT_YOURS);
+      checkPerson(change.name);
+      return { ...data, users: [...data.users, { id, name: change.name, email: `${id}${NO_ACCOUNT}`, role: change.role, noAccount: true }] };
+    }
+    case "giveAccount": {
+      must(me.role === "admin", NOT_YOURS);
+      const user = data.users.find((u) => u.id === change.id && !u.removed);
+      must(user, "This person is no longer on the list.");
+      must(user.noAccount, `${user.name} already has an account.`);
+      checkEmail(change.email);
+      // The same person as before, so everything given to them stays theirs.
+      const full: User = { id: user.id, name: user.name, email: change.email, role: change.role, title: titleFor(change.role, change.title), also: others(change.role, change.also) };
+      return { ...data, users: data.users.map((u) => (u === user ? full : u)) };
+    }
     case "addUser": {
       must(me.role === "admin", NOT_YOURS);
-      must(!data.users.some((u) => u.email === change.email), `${change.email} already has an account.`);
+      must(!data.users.some((u) => u.noAccount && sameName(u, change.name)), `${change.name} is already on the list without an account. Use Make account next to their name.`);
+      checkEmail(change.email);
       return { ...data, users: [...data.users, { id, name: change.name, email: change.email, role: change.role, title: titleFor(change.role, change.title), also: others(change.role, change.also) }] };
     }
     case "setRole": {
@@ -473,7 +496,7 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
 
     case "setPassword": {
       must(me.role === "admin", NOT_YOURS);
-      must(hasAccount(data, change.id), "This account no longer exists.");
+      must(data.users.some((u) => u.id === change.id && !u.removed && !u.noAccount), "This account no longer exists.");
       // The password itself is never part of what the app reads, so there is nothing to show.
       return data;
     }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { newPassword } from "@/lib/new-password";
 import { shootsAhead } from "@/lib/schedule";
 import { openTasks } from "@/lib/tasks";
@@ -9,16 +10,18 @@ import type { User } from "@/lib/types";
 import { AddPersonForm } from "../account/add-person-form";
 import { AlsoPicker, readTitle, TitleOptions, titleValue } from "../account/title-select";
 import { TitlesSection } from "../account/titles-section";
+import { Dialog } from "../ui/dialog";
 import { Empty } from "../ui/empty";
 import { IconButton } from "../ui/icon-button";
 import { PageHeader } from "../ui/page-header";
 import { Person } from "../ui/person";
 import { Section } from "../ui/section";
-import { list } from "../ui/styles";
+import { chip, list } from "../ui/styles";
 
 export function PeopleScreen() {
   const { me, users, titles, projects, shoots, today } = useApp();
   const router = useRouter();
+  const [making, setMaking] = useState<User>();
   if (me.role !== "admin") {
     return <Section title="Accounts"><Empty href="/" action="Home">Only admins can manage accounts.</Empty></Section>;
   }
@@ -35,12 +38,12 @@ export function PeopleScreen() {
   const remove = (user: User) => {
     const ahead = shootsAhead(shoots, user.id, today).length, tasks = openTasks(projects, (task) => task.assignee === user.id).length;
     const loses = [ahead && `${ahead} ${ahead === 1 ? "shoot" : "shoots"}`, tasks && `${tasks} open ${tasks === 1 ? "task" : "tasks"}`].filter(Boolean).join(" and ");
-    if (confirm(`Delete the account of ${user.name}? They are signed out at once and cannot come back in.${loses ? ` ${loses} will need someone else.` : ""} Finished work keeps their name. This cannot be undone.`)) tap({ do: "removeUser", id: user.id });
+    if (confirm(`${user.noAccount ? `Remove ${user.name} from the list?` : `Delete the account of ${user.name}? They are signed out at once and cannot come back in.`}${loses ? ` ${loses} will need someone else.` : ""} Finished work keeps their name. This cannot be undone.`)) tap({ do: "removeUser", id: user.id });
   };
 
   return (
     <>
-      <PageHeader title="Accounts" count={users.length} />
+      <PageHeader title="Accounts" count={users.filter((user) => !user.noAccount).length} />
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 xl:grid-cols-[1fr_2fr]">
         <div className="grid gap-4">
           <Section title="Add someone"><AddPersonForm /></Section>
@@ -48,11 +51,14 @@ export function PeopleScreen() {
         </div>
         <Section title="Everyone">
           <ul className={list}>
-            {users.map((user) => (
+            {/* Those who still need an account come first. */}
+            {users.toSorted((a, b) => Number(!!b.noAccount) - Number(!!a.noAccount)).map((user) => (
               <li key={user.id}>
-                <Person user={user} detail={user.email}>
-                  {user.id !== me.id && <IconButton icon="trash" label={`Delete the account of ${user.name}`} onClick={() => remove(user)} />}
-                  <IconButton icon="key" label={`New password for ${user.name}`} onClick={() => reset(user)} />
+                <Person user={user} detail={user.noAccount ? "No account yet, cannot sign in" : user.email}>
+                  {user.id !== me.id && <IconButton icon="trash" label={user.noAccount ? `Remove ${user.name}` : `Delete the account of ${user.name}`} onClick={() => remove(user)} />}
+                  {user.noAccount
+                    ? <button type="button" onClick={() => setMaking(user)} className={chip}>Make account<span className="sr-only"> for {user.name}</span></button>
+                    : <IconButton icon="key" label={`New password for ${user.name}`} onClick={() => reset(user)} />}
                 </Person>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-3 sm:pl-13">
                   <select
@@ -71,6 +77,7 @@ export function PeopleScreen() {
           </ul>
         </Section>
       </div>
+      {making && <Dialog title={`Account for ${making.name}`} onClose={() => setMaking(undefined)}><AddPersonForm user={making} /></Dialog>}
     </>
   );
 }

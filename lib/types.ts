@@ -17,6 +17,8 @@ export type User = {
   title?: Title;
   /** What else they do, like an editor who also films. */
   also?: WorkRole[];
+  /** Only a name so far: they can be given work, but not sign in. */
+  noAccount?: boolean;
   /** The account is deleted. Only their name is left, for finished work. */
   removed?: boolean;
   /** Projects they keep at the top. */

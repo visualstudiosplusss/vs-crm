@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { EDITS, inOrder, STEP_NAMES, STEPS } from "@/lib/projects";
-import { does, titleOf } from "@/lib/schedule";
+import { does } from "@/lib/schedule";
 import { save, useApp } from "@/lib/store";
 import type { Project, Step } from "@/lib/types";
+import { PersonSelect } from "../account/person-select";
 import { FloatingAction } from "../ui/floating-action";
 import { Icon } from "../ui/icon";
 import { Labelled } from "../ui/labelled";
@@ -22,6 +23,7 @@ const FIELDS = ["name", "client", "space", "scope", "creative"] as const;
 export function ProjectForm({ project, space }: { project?: Project; /** The space a new project starts in. */ space?: string }) {
   const { users, spaces, projects } = useApp();
   const router = useRouter();
+  const [creative, setCreative] = useState(project?.creative ?? "");
   const [steps, setSteps] = useState<Step[]>(project?.steps ?? [...STEPS]);
   const [edits, setEdits] = useState<(typeof EDITS)[number][]>([...EDITS]);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -60,10 +62,7 @@ export function ProjectForm({ project, space }: { project?: Project; /** The spa
             </Labelled>
             <Labelled label="Space"><select name="space" defaultValue={spaces.find(({ id }) => id === (project?.space ?? space))?.id ?? spaces[0]?.id} className={field}>{spaces.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></Labelled>
             <Labelled label="Who writes the proposal">
-              <select name="creative" defaultValue={project?.creative ?? ""} className={field}>
-                <option value="">Nobody yet</option>
-                {[...users].sort((a, b) => Number(does(b, "creative")) - Number(does(a, "creative"))).map((user) => <option key={user.id} value={user.id}>{user.name}, {titleOf(user).toLowerCase()}</option>)}
-              </select>
+              <PersonSelect name="creative" role="creative" people={[...users].sort((a, b) => Number(does(b, "creative")) - Number(does(a, "creative")))} value={creative} onPick={setCreative}><option value="">Nobody yet</option></PersonSelect>
             </Labelled>
           </div>
         </Section>

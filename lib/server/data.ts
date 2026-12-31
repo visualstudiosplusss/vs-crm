@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { applyChange, Refused } from "../changes.ts";
+import { applyChange, NO_ACCOUNT, Refused } from "../changes.ts";
 import { Prisma, type PrismaClient } from "../generated/prisma/client.ts";
 import { inOrder } from "../projects.ts";
 import { localNow } from "../schedule.ts";
@@ -66,7 +66,7 @@ async function read(db: PrismaClient | Tx, where?: Prisma.ShootWhereInput, which
     db.shoot.findMany({ where, include: parts, orderBy: [{ startDate: "asc" }, { callTime: "asc" }] }),
   ]);
   return {
-    users: users.map(({ title, also, pins, removedAt, ...user }) => ({ ...user, ...(removedAt && { removed: true }), ...(title && { title }), ...(also.length > 0 && { also: also as WorkRole[] }), ...(pins.length > 0 && { pins }) })), titles, spaces,
+    users: users.map(({ title, also, pins, removedAt, ...user }) => ({ ...user, ...(user.email.endsWith(NO_ACCOUNT) && { noAccount: true }), ...(removedAt && { removed: true }), ...(title && { title }), ...(also.length > 0 && { also: also as WorkRole[] }), ...(pins.length > 0 && { pins }) })), titles, spaces,
     projects: projects.map(toProject), shoots: shoots.map(toShoot),
     kit: kit.map(({ id, name, category, removedAt }) => ({ id, name, category, ...(removedAt && { removed: true }) })),
   };
@@ -88,7 +88,7 @@ async function shootsFor(tx: Tx, change: Change, today: Day): Promise<Prisma.Sho
   if (change.do === "removeKit") return { kit: { some: { kitItemId: change.id } } };
   if (change.do === "removeUser") return { crew: { some: { userId: change.id } } };
   const matter: Prisma.ShootWhereInput[] = [];
-  const id = "id" in change && !["setRole", "setAlso", "removeUser", "setPassword", "editTitle", "removeTitle"].includes(change.do) ? change.id : undefined;
+  const id = "id" in change && !["setRole", "setAlso", "removeUser", "setPassword", "giveAccount", "editTitle", "removeTitle"].includes(change.do) ? change.id : undefined;
   if (id) matter.push({ id }, { projectId: id });
   // The last day of the last shoot finishes the shooting.
   if (change.do === "endDay") matter.push({ project: { shoots: { some: { id } } } });
@@ -178,7 +178,8 @@ export const taskRow = (projectId: string, task: Task, position: number) => ({
 });
 
 export const stageRow = (projectId: string, stage: Stage, position: number) => ({ id: stage.id, projectId, name: stage.name, position, done: !!stage.done, review: !!stage.review, locked: !!stage.locked });
-export const userRow = ({ title, removed, ...user }: User) => ({ ...user, ...(removed && { removedAt: new Date(), pins: [] }), also: user.also ?? [], titleId: title?.id ?? null });
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- what the app works out itself is not a column
+export const userRow = ({ title, removed, noAccount, ...user }: User) => ({ ...user, ...(removed && { removedAt: new Date(), pins: [] }), also: user.also ?? [], titleId: title?.id ?? null });
 
 async function writeStages(tx: Tx, projectId: string, old: Stage[], stages: Stage[]) {
   if (old === stages) return;
@@ -248,9 +249,9 @@ const projectWithNames = (project: Project | undefined, { users, spaces }: Data)
 async function writeHistory(tx: Tx, actorId: string, change: Change, before: Data, after: Data, subjectId: string, newId: string) {
   const find = <T extends { id: string }>(list: T[]) => list.find((x) => x.id === subjectId);
   const record = { actorId, action: change.do, subjectId };
-  if (change.do === "addUser" || change.do === "setRole" || change.do === "setAlso" || change.do === "removeUser" || change.do === "setPassword") {
+  if (change.do === "addUser" || change.do === "addName" || change.do === "giveAccount" || change.do === "setRole" || change.do === "setAlso" || change.do === "removeUser" || change.do === "setPassword") {
     const user = find(after.users)!;
-    const named = (u?: User) => u && { ...u, title: u.title?.name };
+    const named = (u?: User) => u && { ...u, email: u.noAccount ? undefined : u.email, title: u.title?.name };
     await tx.history.create({ data: { ...record, subject: "user", subjectName: user.name, ...differences(named(find(before.users)), named(user)) } });
   } else if (change.do === "addTitle" || change.do === "editTitle" || change.do === "removeTitle") {
     const [a, b] = [find(before.titles), find(after.titles)];

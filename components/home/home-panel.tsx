@@ -23,7 +23,7 @@ export function HomePanel({ waiting, mine, gaps, others, crew, plans, shoots, us
     gaps.length > 0 && { value: "kit", label: `Kit (${gaps.length})`, title: "Kit to pick", look: "aria-pressed:bg-amber" },
     crew && { value: "crew", label: "Crew", title: "Crew today", look: "aria-pressed:bg-green" },
     others.length > 0 && { value: "others", label: "Other shoots", title: "Other shoots", look: "aria-pressed:bg-blue" },
-  ].filter((tab) => tab !== false) as { value: string; label: string; title: string; look: string }[];
+  ].filter(Boolean) as { value: string; label: string; title: string; look: string }[];
   const [picked, setPicked] = useState("");
   const tab = tabs.find(({ value }) => value === picked) ?? tabs[0];
   if (!tab) return null;

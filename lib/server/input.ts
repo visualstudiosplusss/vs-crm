@@ -12,6 +12,7 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const role = z.enum(["admin", "manager", "creative", "camera", "helper", "editor"]);
 const rules = z.array(z.enum(Object.keys(RULES) as [Rule, ...Rule[]])).max(20);
 const also = z.array(role.exclude(["admin", "manager"])).max(4);
+const email = z.string().trim().toLowerCase().max(200).pipe(z.email());
 const password = z.string().min(10).max(200);
 const proposal = z.string().trim().max(20_000);
 
@@ -89,7 +90,10 @@ export const changeInput = z.discriminatedUnion("do", [
   z.strictObject({ do: z.literal("editStage"), id, stage: id, name: shortName, review: z.boolean(), locked: z.boolean().default(false) }),
   z.strictObject({ do: z.literal("moveColumn"), id, column, before: column }),
   z.strictObject({ do: z.literal("deleteStage"), id, stage: id }),
-  z.strictObject({ do: z.literal("addUser"), name: text(80), email: z.string().trim().toLowerCase().max(200).pipe(z.email()), role, title: id.optional(), also: also.optional(), password }),
+  // Someone without an account, to give work to.
+  z.strictObject({ do: z.literal("addName"), name: text(80), role: role.exclude(["admin", "manager"]) }),
+  z.strictObject({ do: z.literal("giveAccount"), id, email, role, title: id.optional(), also: also.optional(), password }),
+  z.strictObject({ do: z.literal("addUser"), name: text(80), email, role, title: id.optional(), also: also.optional(), password }),
   z.strictObject({ do: z.literal("setRole"), id, role, title: id.optional() }),
   z.strictObject({ do: z.literal("setAlso"), id, also }),
   z.strictObject({ do: z.literal("removeUser"), id }),

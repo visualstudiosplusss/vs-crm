@@ -6,6 +6,7 @@ import type { Data, Task } from "../types.ts";
 import { readActivity } from "./activity.ts";
 import { makeChange, readData } from "./data.ts";
 import { fillDatabase } from "./fill.ts";
+import { checkLogin } from "./login.ts";
 import { startTestDb } from "./test-db.ts";
 
 const today = "2026-12-29";
@@ -268,6 +269,28 @@ test("a deleted account loses its sign-in and open work, and keeps its name on w
   // The address is free again, for a new person.
   await as("Nadia", { do: "addUser", name: "Eva Two", email: "eva@example.com", role: "editor", password: "a new password 1" });
   assert.equal(data.users.filter((u) => u.email === "eva@example.com").length, 1);
+});
+
+test("a name gets work before it has an account, and keeps it when an admin makes one", async () => {
+  await refused(as("Eva", { do: "addName", name: "Sam", role: "editor" }));
+  await refused(as("Ruwan", { do: "addName", name: "Sam", role: "manager" } as never));
+  await as("Ruwan", { do: "addName", name: "Sam", role: "editor" });
+  const sam = () => data.users.find((u) => u.name === "Sam")!;
+  const id = sam().id;
+  assert.equal(sam().noAccount, true);
+  await refused(as("Ruwan", { do: "addName", name: "sam", role: "camera" }), /already on the list/);
+  await add("Teaser", { assignee: id });
+  // Nothing to sign in with, and only an admin can change that.
+  assert.equal(await checkLogin(pg.db, sam().email, ""), undefined);
+  await refused(as("Nadia", { do: "setPassword", id, password: "long enough 1" }), /no longer exists/);
+  await refused(as("Ruwan", { do: "giveAccount", id, email: "sam@example.com", role: "editor", password: "long enough 1" }));
+  await refused(as("Nadia", { do: "giveAccount", id, email: "eva@example.com", role: "editor", password: "long enough 1" }), /already has an account/);
+  await refused(as("Nadia", { do: "addUser", name: "Sam", email: "sam@example.com", role: "editor", password: "long enough 1" }), /Make account/);
+  await as("Nadia", { do: "giveAccount", id, email: "Sam@example.com", role: "camera", also: ["editor"], password: "long enough 1" });
+  assert.deepEqual([sam().id, sam().email, sam().role, sam().also, sam().noAccount], [id, "sam@example.com", "camera", ["editor"], undefined]);
+  assert.equal(data.projects.flatMap((p) => p.tasks).find((t) => t.title === "Teaser")!.assignee, id);
+  assert.equal((await checkLogin(pg.db, "sam@example.com", "long enough 1"))?.id, id);
+  await refused(as("Nadia", { do: "giveAccount", id, email: "sam2@example.com", role: "editor", password: "long enough 1" }), /already has an account/);
 });
 
 test("managers see all activity, others only that of projects they work on", async () => {

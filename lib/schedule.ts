@@ -37,7 +37,10 @@ export const can = (user: { role: Role; title?: Pick<Title, "rules"> | null; als
 /** Whether this is their main role or one of their others. */
 export const does = (user: User, role: Role) => user.role === role || !!user.also?.some((r) => r === role);
 
-export const titleOf = (user: User) => [user.title?.name ?? TITLES[user.role], ...(user.also ?? []).map((role) => TITLES[role].toLowerCase())].join(", ").replace(/, ([^,]*)$/, " and $1");
+/** Whoever hands out work can add a name to give it to. */
+export const canAddNames = (user: User) => can(user, "tasks") || can(user, "shoots") || can(user, "projects");
+
+export const titleOf = (user: User) => [user.title?.name ?? TITLES[user.role], ...(user.also ?? []).map((role) => TITLES[role].toLowerCase())].join(", ").replace(/, ([^,]*)$/, " and $1") + (user.noAccount ? ", no account yet" : "");
 
 export const MAX_PDF_MB = 25;
 
