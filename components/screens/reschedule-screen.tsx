@@ -93,7 +93,7 @@ function Reschedule({ shoot }: { shoot: Shoot }) {
         {clashes.length > 0 && !same && !problem ? (
           <Link href={`${back}/edit?${new URLSearchParams({ date: draft.date, call: draft.call, wrap: draft.wrap })}`} className={`${button()} w-full`}><Icon name="people" size={20} /> Change crew for these dates</Link>
         ) : (
-          <button disabled={same || !!problem || saving} onClick={move} className={`${button()} w-full disabled:bg-coal disabled:opacity-100 disabled:text-white/60`}><Icon name="reschedule" size={20} /> {same ? "Pick a new day" : left.extra ? "Add shoot day" : started ? "Move days left" : "Move shoot"}</button>
+          <button disabled={same || !!problem || saving} onClick={move} className={`${button()} w-full disabled:opacity-100 disabled:text-mute`}><Icon name="reschedule" size={20} /> {same ? "Pick a new day" : left.extra ? "Add shoot day" : started ? "Move days left" : "Move shoot"}</button>
         )}
       </FloatingAction>
     </>

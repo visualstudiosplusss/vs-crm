@@ -66,7 +66,7 @@ const solid: Partial<Record<IconName, React.ReactNode>> = {
 
 export function Icon({ name, size = 22, active = false }: { name: IconName; size?: number; active?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active && !solid[name] ? 3.25 : 2.25} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active && !solid[name] ? 3.25 : 2.25} strokeLinecap="round" strokeLinejoin="round" aria-hidden data-icon={name} className="shrink-0">
       {(active && solid[name]) || paths[name]}
     </svg>
   );

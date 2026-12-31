@@ -101,7 +101,7 @@ function Comments({ project, task }: { project: Project; task: Task }) {
       {canComment(me, project, shoots) && (
         <form onSubmit={send} className="mt-4 flex items-end gap-2">
           <textarea name="text" required rows={1} maxLength={2000} aria-label="Write a comment" placeholder="Write a comment" className={`${field} field-sizing-content`} />
-          <button disabled={sending} aria-label="Send comment" className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-white disabled:opacity-40"><Icon name="send" size={20} /></button>
+          <button disabled={sending} aria-label="Send comment" className="grid size-12 shrink-0 place-items-center rounded-full glass-clear press disabled:opacity-40"><Icon name="send" size={20} /></button>
         </form>
       )}
       <p role="alert" className="mt-2 text-small text-red empty:hidden">{error}</p>

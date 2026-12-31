@@ -54,7 +54,7 @@ export function EveryoneWork({ day, users, shoots, tasks, onPick, onPerson }: { 
             <li>
               <p className="font-medium">Free this day <span className="font-normal text-mute">({free.length})</span></p>
               <ul className="mt-2 flex flex-wrap gap-2">
-                {free.map((user) => <li key={user.id}><button type="button" onClick={() => onPerson(user.id)} title={`Timeline of ${user.name}`} className="flex min-h-11 items-center gap-2 rounded-full bg-green-soft pr-3 pl-1.5 text-small"><Avatar user={user} size={28} />{user.name}</button></li>)}
+                {free.map((user) => <li key={user.id}><button type="button" onClick={() => onPerson(user.id)} title={`Timeline of ${user.name}`} className="flex min-h-11 items-center gap-2 rounded-full glass-clear press bg-green-soft! pr-3 pl-1.5 text-small"><Avatar user={user} size={28} />{user.name}</button></li>)}
               </ul>
             </li>
           )}

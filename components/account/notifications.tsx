@@ -41,7 +41,7 @@ export function NotificationsBanner() {
     <aside aria-label="Notifications" className="mb-4 rounded-block pane py-2 pr-2 pl-4">
       <div className="flex items-center gap-4">
         <Icon name="bell" size={24} />
-        <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4"><span className="font-medium">Hear about new work on this device</span><button onClick={turnOn} className="min-h-8 font-medium underline underline-offset-4">Turn on</button></p>
+        <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4"><span className="font-medium">Hear about new work on this device</span><button onClick={turnOn} className="min-h-10 rounded-full glass-clear press px-4 text-small font-medium">Turn on</button></p>
         <IconButton icon="close" label="Not now" onClick={() => { localStorage.setItem(HIDDEN, "1"); dispatchEvent(new Event("storage")); }} />
       </div>
       <p role="alert" className="text-small empty:hidden">{error}</p>

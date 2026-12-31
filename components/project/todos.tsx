@@ -55,10 +55,10 @@ export function Todos({ project, task, short }: { project: Project; task: Task; 
       {plans && (adding ? (
         <form onSubmit={add} className="mt-2 flex items-center gap-2">
           <input name="todo" required maxLength={200} autoFocus={short} autoComplete="off" aria-label={`New to-do for ${task.title}`} placeholder="New to-do" onKeyDown={(e) => { if (short && e.key === "Escape") setAdding(false); }} onBlur={(e) => { if (short && !e.target.value) setAdding(false); }} className={`${field} ${short ? "min-h-10! px-2!" : ""}`} />
-          <button aria-label="Add to-do" onMouseDown={(e) => e.preventDefault()} className={`grid shrink-0 place-items-center rounded-full bg-ink text-white ${short ? "size-10" : "size-12"}`}><Icon name="plus" size={18} /></button>
+          <button aria-label="Add to-do" onMouseDown={(e) => e.preventDefault()} className={`grid shrink-0 place-items-center rounded-full glass-clear press ${short ? "size-10" : "size-12"}`}><Icon name="plus" size={18} /></button>
         </form>
       ) : (
-        <button type="button" onClick={() => setAdding(true)} className="flex min-h-10 items-center gap-2 text-mute hover:text-ink"><Icon name="plus" size={16} /> Add to-do</button>
+        <button type="button" onClick={() => setAdding(true)} className="mt-1 flex min-h-10 items-center gap-2 rounded-full glass-clear press px-4 text-small font-medium"><Icon name="plus" size={16} /> Add to-do</button>
       ))}
       <p role="alert" className="mt-1 text-small text-red empty:hidden">{error}</p>
     </div>

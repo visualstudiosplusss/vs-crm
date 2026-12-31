@@ -50,7 +50,7 @@ export function ProjectCard({ project, users, href }: { project: Project; users:
           </div>
         </div>
       </article>
-      {!project.archived && <button type="button" aria-pressed={pinned} aria-label={`Pin ${project.name}`} title={pinned ? "Unpin" : "Pin to the top"} onClick={() => tap({ do: "pinProject", id: project.id, on: !pinned })} className="absolute top-0 right-1 z-2 grid size-10 place-items-center rounded-full text-mute transition-colors hover:bg-white hover:text-ink aria-pressed:bg-ink aria-pressed:text-white"><Icon name="tack" size={17} active={pinned} /></button>}
+      {!project.archived && <button type="button" aria-pressed={pinned} aria-label={`Pin ${project.name}`} title={pinned ? "Unpin" : "Pin to the top"} onClick={() => tap({ do: "pinProject", id: project.id, on: !pinned })} className="absolute top-0 right-1 z-2 grid size-10 place-items-center rounded-full text-mute press hover:glass-clear hover:text-ink aria-pressed:glass-clear aria-pressed:text-ink"><Icon name="tack" size={17} active={pinned} /></button>}
     </li>
   );
 }

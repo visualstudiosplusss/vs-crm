@@ -38,7 +38,7 @@ export function ProposalFiles({ files, canEdit, onAdd, onRemove }: Props) {
                 <a href={`/files/${file.id}`} target="_blank" rel="noreferrer" className="block truncate font-medium underline underline-offset-4">{file.name}</a>
                 <span className="text-small text-mute">{fileSize(file.size)}</span>
               </span>
-              <a href={`/files/${file.id}?download`} aria-label={`Download ${file.name}`} title={`Download ${file.name}`} className="grid size-11 shrink-0 place-items-center rounded-full bg-ink/8 transition duration-500 ease-spring hover:bg-ink hover:text-white active:scale-90 active:duration-100 lg:duration-150">
+              <a href={`/files/${file.id}?download`} aria-label={`Download ${file.name}`} title={`Download ${file.name}`} className="grid size-11 shrink-0 place-items-center rounded-full glass-clear press">
                 <Icon name="download" size={20} />
               </a>
               {canEdit && <IconButton icon="close" label={`Remove ${file.name}`} onClick={() => onRemove(file.id)} />}

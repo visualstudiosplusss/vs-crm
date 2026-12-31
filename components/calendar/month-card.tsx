@@ -5,7 +5,7 @@ import { Headline } from "../ui/headline";
 import { Icon } from "../ui/icon";
 import { MonthGrid } from "./month-grid";
 
-const monthButton = "grid h-11 min-w-11 place-items-center rounded-full bg-well text-small font-medium lg:transition-colors hover:bg-ink hover:text-white";
+const monthButton = "grid h-11 min-w-11 place-items-center rounded-full glass-clear press text-small font-medium";
 
 /** A month to pick a day from. Days with one of `shoots`, or on which one of `tasks` is due, are blue, the picked day black. */
 export function MonthCard({ day, until, today, shoots, tasks, onPick }: {

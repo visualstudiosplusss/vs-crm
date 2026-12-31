@@ -19,7 +19,7 @@ const DELIVER = [["Commercial", "Commercials"], ["Video", "Videos"], ["Reel", "R
 const FIELDS = ["name", "client", "space", "scope", "creative"] as const;
 
 /** Starts a project, or edits one. The ticks decide which steps and board columns it gets. */
-export function ProjectForm({ project }: { project?: Project }) {
+export function ProjectForm({ project, space }: { project?: Project; /** The space a new project starts in. */ space?: string }) {
   const { users, spaces, projects } = useApp();
   const router = useRouter();
   const [steps, setSteps] = useState<Step[]>(project?.steps ?? [...STEPS]);
@@ -58,7 +58,7 @@ export function ProjectForm({ project }: { project?: Project }) {
             <Labelled label="Client">
               <Suggest name="client" required maxLength={120} defaultValue={project?.client} options={[...new Set(projects.map((p) => p.client))].sort()} />
             </Labelled>
-            <Labelled label="Space"><select name="space" defaultValue={project?.space ?? spaces[0]?.id} className={field}>{spaces.map((space) => <option key={space.id} value={space.id}>{space.name}</option>)}</select></Labelled>
+            <Labelled label="Space"><select name="space" defaultValue={spaces.find(({ id }) => id === (project?.space ?? space))?.id ?? spaces[0]?.id} className={field}>{spaces.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></Labelled>
             <Labelled label="Who writes the proposal">
               <select name="creative" defaultValue={project?.creative ?? ""} className={field}>
                 <option value="">Nobody yet</option>

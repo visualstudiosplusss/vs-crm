@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { can, titleOf } from "@/lib/schedule";
 import { useApp } from "@/lib/store";
 import { canComment, isDone, isLate } from "@/lib/tasks";
-import type { Project, User } from "@/lib/types";
+import type { Project, Space, User } from "@/lib/types";
+import { SpaceDialog } from "../project/space-dialog";
 import { FillIcon } from "../project/task-labels";
 import { Avatar } from "../ui/avatar";
 import { Icon } from "../ui/icon";
@@ -11,6 +12,10 @@ import { Count } from "../ui/section";
 import { isCurrent, type NavLink } from "./links";
 
 const ROW = "flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-small font-medium text-coal transition-colors hover:bg-ground hover:text-ink aria-[current]:bg-blue-soft aria-[current]:font-extrabold aria-[current]:text-ink";
+
+/** A space keeps its colour, whatever it is called and whichever others there are. */
+const TONES = ["bg-violet", "bg-blue", "bg-peach", "bg-green", "bg-pink", "bg-amber"];
+const SMALL = "grid size-7 max-md:size-11 place-items-center rounded-full glass-clear press";
 
 type Nav = { links: NavLink[]; pathname: string; me: User };
 
@@ -43,6 +48,7 @@ export function MenuSheet({ onClose, ...nav }: Nav & { onClose: () => void }) {
 function Menu({ links, pathname, me, phone }: Nav & { phone?: boolean }) {
   const { projects, spaces, shoots, today } = useApp();
   const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState<{ space?: Space }>();
   const search = useRef<HTMLInputElement>(null);
   const manages = can(me, "see");
   const create = links.find((link) => link.icon === "create");
@@ -106,22 +112,39 @@ function Menu({ links, pathname, me, phone }: Nav & { phone?: boolean }) {
             {!phone && <div className="grid gap-0.5">{pages.filter((link) => !link.manage).map(page)}</div>}
             {!phone && pages.some((link) => link.manage) && <Group title="Manage"><div className="grid gap-0.5">{pages.filter((link) => link.manage).map(page)}</div></Group>}
             {pinned.length > 0 && <Group title="Pinned" count={pinned.length}><Projects projects={pinned} pathname={pathname} me={me} most={50} /></Group>}
-            <Group title={manages ? "Spaces" : "Your projects"} count={manages ? undefined : rest.length}
-              aside={create && <Link href={create.href} aria-label="New project" title="New project" className="grid size-7 place-items-center rounded-lg hover:bg-white"><Icon name="plus" size={16} /></Link>}>
-              {manages ? spaces.map(({ id, name }) => {
+            <Group title="Spaces"
+              aside={create && <button type="button" aria-label="New space" title="New space" onClick={() => setEditing({})} className={SMALL}><Icon name="plus" size={16} /></button>}>
+              {spaces.map((space) => {
+                const { id, name } = space;
                 const inside = rest.filter((project) => project.space === id);
+                if (!inside.length && !manages) return null;
                 return (
-                  <details key={id} open className="group/space">
-                    <summary className={`${ROW} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}><Icon name="folder" size={19} /><span className="flex min-w-0 flex-1 gap-1.5"><span className="truncate text-ink">{name}</span><Count>{inside.length}</Count></span><span className="text-mute transition-transform group-open/space:rotate-90"><Icon name="next" size={14} /></span></summary>
-                    <div className="pl-3"><Projects projects={inside} pathname={pathname} me={me} most={6} /></div>
-                  </details>
+                  <div key={id} className="relative">
+                    <details open className="group/space">
+                      {/* The name opens the space, the rest of the line folds it. */}
+                      <summary className={`${ROW} ${create ? "pr-18 max-md:pr-26" : ""} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+                        <span className="-mx-1 text-mute transition-transform group-open/space:rotate-90"><Icon name="next" size={12} /></span>
+                        <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-lg text-tiny font-extrabold text-ink ${TONES[parseInt(id.slice(0, 8), 16) % TONES.length]}`}>{name.charAt(0).toUpperCase()}</span>
+                        <Link href={`/projects#space-${id}`} title={name} className="flex min-w-0 items-center gap-1.5 text-ink hover:underline"><span className="truncate">{name}</span><Count>{inside.length}</Count></Link>
+                      </summary>
+                      <div className="pl-3">{!inside.length && create ? <Link href={`/projects/new?space=${id}`} className={ROW}><span className="grid w-5 place-items-center"><Icon name="plus" size={16} /></span> New project</Link> : <Projects projects={inside} pathname={pathname} me={me} most={6} />}</div>
+                    </details>
+                    {create && (
+                      <div className="absolute top-1.5 right-1.5 flex gap-1 max-md:top-0 max-md:right-0">
+                        <button type="button" aria-label={`Edit space ${name}`} title="Rename or remove" onClick={() => setEditing({ space })} className="grid size-7 place-items-center rounded-full text-mute press hover:text-ink max-md:size-11"><Icon name="more" size={16} /></button>
+                        <Link href={`/projects/new?space=${id}`} aria-label={`New project in ${name}`} title={`New project in ${name}`} className={SMALL}><Icon name="plus" size={16} /></Link>
+                      </div>
+                    )}
+                  </div>
                 );
-              }) : <Projects projects={rest} pathname={pathname} me={me} most={8} />}
+              })}
+              {!manages && !rest.length && <p className="px-3 py-2 text-small text-mute">Nothing here</p>}
             </Group>
           </>
         )}
       </div>
       {!phone && own}
+      {editing && <SpaceDialog space={editing.space} onClose={() => setEditing(undefined)} />}
     </>
   );
 }
@@ -136,7 +159,7 @@ function Group({ title, count, aside, children }: { title: string; count?: numbe
         </summary>
         {children}
       </details>
-      {aside && <div className="absolute top-0 right-1.5">{aside}</div>}
+      {aside && <div className="absolute top-0 right-1.5 max-md:right-0">{aside}</div>}
     </div>
   );
 }

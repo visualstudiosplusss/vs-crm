@@ -15,9 +15,9 @@ export function Menu({ items }: { items: MenuItem[] }) {
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}
       onKeyDown={(e) => { if (e.key === "Escape") e.currentTarget.open = false; }}
     >
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full px-4 glass text-small font-medium [&::-webkit-details-marker]:hidden"><Icon name="more" size={18} /> More</summary>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full px-4 glass press text-small font-medium [&::-webkit-details-marker]:hidden"><Icon name="more" size={18} /> More</summary>
       {/* Pressing must not take the focus away first, or the menu closes before the click. */}
-      <ul onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.currentTarget.closest("details")!.open = false; }} className="absolute top-full right-0 z-30 mt-2 w-60 rounded-2xl bg-white/85 p-2 backdrop-blur-2xl shadow-[0_8px_32px_rgb(29_29_31/0.2)]">
+      <ul onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.currentTarget.closest("details")!.open = false; }} className="absolute top-full right-0 z-30 mt-2 w-60 rounded-2xl glass-card p-2">
         {items.map(({ label, icon, href, onClick }) => (
           <li key={label}>{href ? <Link href={href} className={ROW}><Icon name={icon} size={18} /> {label}</Link> : <button type="button" onClick={onClick} className={ROW}><Icon name={icon} size={18} /> {label}</button>}</li>
         ))}

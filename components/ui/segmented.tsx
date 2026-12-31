@@ -1,3 +1,5 @@
+import { GlassDrop } from "./glass-drop";
+
 type Props<T extends string> = {
   label: string;
   options: readonly { value: T; label: string }[];
@@ -9,21 +11,17 @@ type Props<T extends string> = {
 export function Segmented<T extends string>({ label, options, value, onChange }: Props<T>) {
   const chosen = options.findIndex((option) => option.value === value);
   return (
-    <div role="group" aria-label={label} className="overflow-x-auto rounded-full bg-well p-1 [scrollbar-width:none]">
-      {/* Equal widths let the highlight slide by whole steps. */}
+    <div role="group" aria-label={label} className="overflow-x-auto rounded-full bg-ink/7 p-1 shadow-[inset_0_1px_3px_rgb(0_0_0/0.08)] [scrollbar-width:none]">
+      {/* Equal widths, so the drop knows where each one is. */}
       <div className="relative grid min-w-max auto-cols-fr grid-flow-col">
-      <span
-        aria-hidden
-        className="absolute inset-y-0 left-0 glass rounded-full transition-[translate] duration-500 ease-spring lg:transition-none"
-        style={{ width: `${100 / options.length}%`, translate: `${chosen * 100}%` }}
-      />
+      <GlassDrop at={chosen} count={options.length} />
       {options.map((option) => (
         <button
           key={option.value}
           type="button"
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
-          className="relative min-h-11 rounded-full px-0.5 text-small font-medium text-mute transition-colors hover:text-ink aria-pressed:text-ink sm:px-4"
+          className="press relative min-h-11 rounded-full px-0.5 text-small font-medium text-mute hover:text-ink aria-pressed:text-ink sm:px-4"
         >
           {option.label}
         </button>

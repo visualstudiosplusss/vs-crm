@@ -205,7 +205,7 @@ function Card({ project, task, lifted, onOpen }: { project: Project; task: Task;
       {waits && <p className="mt-3 flex items-center gap-2 text-small text-mute"><Icon name="lock" size={16} /> A project manager moves it on</p>}
       {next && (
         <button type="button" onClick={() => tap({ do: "moveTask", id: project.id, task: task.id, stage: next.id, before: null })}
-          className="relative z-1 mt-4 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-ground px-2 text-small font-medium transition-colors hover:bg-ink hover:text-white">
+          className="relative z-1 mt-4 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl glass-clear press px-2 text-small font-medium">
           <span className="truncate">Move<span className="sr-only"> {task.title}</span> to {next.name}</span><Icon name="right" size={16} />
         </button>
       )}

@@ -3,7 +3,7 @@ import { Icon, type IconName } from "./icon";
 
 const looks = {
   /** Beside a title or in a row. */
-  soft: "size-10 border-2 border-line bg-white hover:bg-ground",
+  soft: "size-10 glass-clear",
   /** Among many others, where a filled button would shout. */
   bare: "size-10 text-mute hover:bg-ink/8 hover:text-ink",
   /** Floating over the page. */
@@ -24,7 +24,7 @@ export function IconButton({ icon, label, look = "soft", active, href, onClick }
   const shared = {
     "aria-label": label,
     title: label,
-    className: `grid shrink-0 place-items-center rounded-full transition duration-500 ease-spring active:scale-90 active:duration-100 lg:duration-150 ${looks[look]}`,
+    className: `grid shrink-0 place-items-center rounded-full press ${looks[look]}`,
   };
   const content = <Icon name={icon} size={look === "glass" ? 23 : 20} active={active} />;
   if (href === undefined) return <button type="button" onClick={onClick} {...shared}>{content}</button>;

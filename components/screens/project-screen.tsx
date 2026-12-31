@@ -59,7 +59,7 @@ export function ProjectScreen({ id }: { id: string }) {
         return (
           <>
             <TopBar back="/projects" backLabel="projects">
-              {plans && project.stages.length > 0 && <button onClick={() => setAdding(true)} className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-small font-medium text-white sm:hidden"><Icon name="plus" size={16} /> Add task</button>}
+              {plans && project.stages.length > 0 && <button onClick={() => setAdding(true)} className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full glass-clear press px-4 text-small font-medium sm:hidden"><Icon name="plus" size={16} /> Add task</button>}
               {!project.archived && <span className={plans || edits ? "max-sm:hidden" : ""}><IconButton look="glass" icon="tack" active={pinned} label={pinned ? "Unpin project" : "Pin project"} onClick={() => tap({ do: "pinProject", id, on: !pinned })} /></span>}
               {(plans || edits) && <Menu items={[
                 { label: pinned ? "Unpin project" : "Pin project", icon: "tack", onClick: () => tap({ do: "pinProject", id, on: !pinned }) },
@@ -127,7 +127,7 @@ function Overview({ project }: { project: Project }) {
           {(asksClient || hasProposal(project)) && <Proposal project={project} />}
         </div>
         <div className="grid min-w-0 gap-4">
-      {(project.scope || edits) && <Section title="Brief">{project.scope ? <p className="break-words whitespace-pre-line">{project.scope}</p> : <Link href={`/projects/${project.id}/edit`} className="flex min-h-10 items-center gap-2 text-small text-mute hover:text-ink"><Icon name="plus" size={16} /> Write what the client asked for</Link>}</Section>}
+      {(project.scope || edits) && <Section title="Brief">{project.scope ? <p className="break-words whitespace-pre-line">{project.scope}</p> : <Link href={`/projects/${project.id}/edit`} className="inline-flex min-h-10 items-center gap-2 rounded-full glass-clear press px-4 text-small font-medium"><Icon name="plus" size={16} /> Write what the client asked for</Link>}</Section>}
       {project.steps.includes("shooting") && (
         <Section title="Shoots" aside={books && <Link href={`/shoots/new?project=${project.id}`} className={chip}>Book dates</Link>}>
           {own.length ? <ShootRows shoots={own} /> : <Empty>{canShoot(project) ? "Nothing planned yet. A project can have as many shoots as it needs, on any days." : "Shoots are planned after the client approves."}</Empty>}

@@ -96,7 +96,7 @@ export function Timeline({ project, onOpen }: { project: Project; onOpen: (taskI
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <button type="button" onClick={() => setFrom(addDays(today, -2))} className="glass flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full text-small font-medium sm:px-4 transition-[scale] duration-500 ease-spring active:scale-95"><Icon name="calendar" size={16} /><span className="max-sm:sr-only">Today</span></button>
+          <button type="button" onClick={() => setFrom(addDays(today, -2))} className="glass flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full text-small font-medium sm:px-4 press"><Icon name="calendar" size={16} /><span className="max-sm:sr-only">Today</span></button>
           <IconButton icon="left" label="Earlier" onClick={() => setFrom(addDays(from, -Math.round(days / 3)))} />
           <IconButton icon="right" label="Later" onClick={() => setFrom(addDays(from, Math.round(days / 3)))} />
           <div className="w-34 sm:w-44"><Segmented label="Zoom" value={zoom} onChange={setZoom} options={[{ value: "days", label: "Days" }, { value: "weeks", label: "Weeks" }]} /></div>

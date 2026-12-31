@@ -39,7 +39,7 @@ export function DriveLink({ link, of, change, short }: { link?: string; of: stri
       {editing ? (
         <form onSubmit={submit} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setEditing(false); setError(""); } }} className="flex items-center gap-2">
           <input name="link" inputMode="url" autoFocus autoComplete="off" maxLength={1000} defaultValue={link} aria-label={`Google Drive link of ${of}`} placeholder="Paste Drive link" className={`${field} ${short ? "min-h-10! px-2!" : ""}`} />
-          <button disabled={saving} aria-label="Save link" className={`grid shrink-0 place-items-center rounded-full bg-ink text-white disabled:opacity-40 ${short ? "size-10" : "size-12"}`}><Icon name="check" size={18} /></button>
+          <button disabled={saving} aria-label="Save link" className={`grid shrink-0 place-items-center rounded-full glass-clear press disabled:opacity-40 ${short ? "size-10" : "size-12"}`}><Icon name="check" size={18} /></button>
         </form>
       ) : link ? (
         <div className="flex items-center gap-2">

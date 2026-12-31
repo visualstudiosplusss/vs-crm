@@ -46,7 +46,7 @@ Data, sign-in, history and limits: see [BACKEND.md](BACKEND.md).
 ## Design rules
 
 - **Clear pastels with one meaning each.** Blue is under way, violet editing, amber soon or with the client, green live, free or finished, red late or urgent. Black is for actions and the current choice. Colour never stands alone: there is always a word with it.
-- **White page, no grey areas.** Cards are white with a thin edge. The desktop menu is flat. Glass is for the phone bar, floating buttons and what lies behind a window.
+- **White page, no grey areas.** Cards are white with a thin edge. The desktop menu is flat. Glass is for buttons, switches, the phone bar and what lies behind a window. It is clear and has no colour of its own; what is chosen is a raised piece of it. Buttons give when pressed (`press`).
 - **One screen on desktop.** Home and the dashboard fit the window; a long list scrolls inside its own card.
 - **Headings never look like items.** A group title is extra bold and coloured with its count in brackets, and its items are set in below it.
 - **Size makes the hierarchy.** One round, heavy typeface (Nunito), everything flush left on an 8 point grid. One big title per page.

@@ -13,7 +13,7 @@ export function WeekDays({ week, day, onPick }: { week: Day[]; day: Day; onPick:
   return (
     <div className="grid grid-cols-7 text-center">
       {week.map((d) => (
-        <button key={d} type="button" aria-pressed={d === day} aria-label={formatDay(d, { weekday: "long", day: "numeric", month: "long" })} onClick={() => onPick(d)} className="flex min-h-12 min-w-0 flex-col items-center justify-center rounded-xl text-tiny hover:bg-ground aria-pressed:bg-ink aria-pressed:text-white">
+        <button key={d} type="button" aria-pressed={d === day} aria-label={formatDay(d, { weekday: "long", day: "numeric", month: "long" })} onClick={() => onPick(d)} className="flex min-h-12 min-w-0 flex-col items-center justify-center rounded-xl press text-tiny hover:bg-ground aria-pressed:glass-clear aria-pressed:font-extrabold">
           <span className="opacity-70">{formatDay(d, { weekday: "short" })}</span><span className="text-small font-medium">{Number(d.slice(8))}</span>
         </button>
       ))}
