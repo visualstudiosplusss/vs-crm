@@ -11,7 +11,7 @@ type Props<T extends string> = {
 export function Segmented<T extends string>({ label, options, value, onChange }: Props<T>) {
   const chosen = options.findIndex((option) => option.value === value);
   return (
-    <div role="group" aria-label={label} className="overflow-x-auto rounded-full bg-ink/7 p-1 shadow-[inset_0_1px_3px_rgb(0_0_0/0.08)] [scrollbar-width:none]">
+    <div role="group" aria-label={label} className="overflow-x-auto rounded-full glass p-1 [scrollbar-width:none]">
       {/* Equal widths, so the drop knows where each one is. */}
       <div className="relative grid min-w-max auto-cols-fr grid-flow-col">
       <GlassDrop at={chosen} count={options.length} />

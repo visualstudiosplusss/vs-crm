@@ -17,7 +17,7 @@ import { IconButton } from "../ui/icon-button";
 import { Mark } from "../ui/mark";
 import { PageHeader } from "../ui/page-header";
 import { Segmented } from "../ui/segmented";
-import { chip, field } from "../ui/styles";
+import { chip, field, pinned } from "../ui/styles";
 
 const VIEWS = [
   { value: "people", label: "Everyone" },
@@ -51,6 +51,8 @@ export function CalendarScreen() {
 
   return (
     <>
+      {/* First on the page, so it rests where it floats and never moves, however far down you were. Wide screens have room for it beside the title. */}
+      {views.length > 0 && <div className={`${pinned} max-md:mb-3 xl:mb-0 xl:h-0 xl:before:hidden`}><div className="mx-auto w-full max-w-md"><Segmented label="Show" options={views} value={view} onChange={(next) => go(day, next)} /></div></div>}
       {/* Phones go straight to the month; the title is still read out there. */}
       <div className="max-md:sr-only"><PageHeader title={person ? (person.id === me.id ? "Your calendar" : person.name) : "Calendar"} sub={<><Mark tint="pink">{monthShoots} {monthShoots === 1 ? "shoot" : "shoots"}</Mark> and <Mark tint="amber">{monthTasks} {monthTasks === 1 ? "task" : "tasks"}</Mark> due this month</>} /></div>
       {manages && (
@@ -67,14 +69,13 @@ export function CalendarScreen() {
 
         {/* On desktop the month sets the height and a long day scrolls inside its card. */}
         <section className={`min-w-0 rounded-block pane px-4 pb-4 sm:px-6 sm:pb-6 ${view === "people" ? "-order-1" : "xl:h-0 xl:min-h-full xl:overflow-y-auto"}`}>
-          {/* The day and the choice stay in sight while the rest scrolls. */}
-          <div className="sticky top-0 z-10 -mx-4 rounded-t-block bg-white px-4 pt-4 pb-2 sm:-mx-6 sm:px-6 sm:pt-6">
+          {/* The day stays in sight while the rest scrolls, below the switch when the whole page does. */}
+          <div className={`sticky z-5 ${views.length ? "top-15 md:top-17" : "top-0"} ${view === "people" ? "" : "xl:top-0"} -mx-4 rounded-t-block bg-white px-4 pt-4 pb-2 sm:-mx-6 sm:px-6 sm:pt-6`}>
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <h2 key={day} className="rise text-heading">{formatDay(day, { weekday: "long" })} <span className="text-mute">{formatDay(day, { day: "numeric", month: "long" })}</span></h2>
-              {view === "people" && <span className="ml-auto flex gap-1"><IconButton icon="left" label="Week before" onClick={() => go(addDays(day, -7))} /><IconButton icon="right" label="Week after" onClick={() => go(addDays(day, 7))} /></span>}
+              {view === "people" && <span className="ml-auto flex gap-1 max-md:hidden"><IconButton icon="left" label="Week before" onClick={() => go(addDays(day, -7))} /><IconButton icon="right" label="Week after" onClick={() => go(addDays(day, 7))} /></span>}
               {can(me, "shoots") && day >= today && <Link href={`/shoots/new?date=${day}`} className={`${chip} gap-2`}><Icon name="plus" size={16} /> Plan a shoot</Link>}
             </div>
-            {views.length > 0 && <div className="mt-2 max-w-md"><Segmented label="Show" options={views} value={view} onChange={(next) => go(day, next)} /></div>}
           </div>
           <div key={`${day}${view}${person?.id}`} className="rise pt-2">
           {view === "shoots" && person && <PersonWork day={day} shoots={seen} tasks={tasks} onPick={(date) => go(date)} />}
