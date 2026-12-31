@@ -88,5 +88,5 @@ export function seed(now: Stamp): Data {
     { ...base("Tea harvest", "Ridge Roasters"), creative: "mina", scope: "One film for the website and four reels, before the season starts." },
     { ...base("Harbour launch", "Axis Motors"), creative: "dilan", step: "approval", scope: "A 60 second commercial and photos.", proposal: "The car waits on the quay all night. We only see it when the sun does." },
   );
-  return { users, spaces, projects, shoots, kit: KIT, titles: [] };
+  return { users, spaces, projects, shoots, kit: KIT, titles: [], errands: [] };
 }

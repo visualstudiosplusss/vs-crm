@@ -5,7 +5,7 @@ const buttons = {
 };
 
 export const button = (kind: keyof typeof buttons = "main") =>
-  `inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-body press disabled:opacity-40 disabled:pointer-events-none ${buttons[kind]}`;
+  `inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-center text-body press disabled:opacity-40 disabled:pointer-events-none ${buttons[kind]}`;
 
 export const field =
   "w-full min-h-12 rounded-2xl border-[1.5px] border-edge bg-white px-4 py-2 text-body outline-none placeholder:text-mute focus:border-ink focus:ring-1 focus:ring-ink disabled:border-line disabled:bg-ground disabled:text-mute";

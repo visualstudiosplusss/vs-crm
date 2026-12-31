@@ -17,6 +17,10 @@ export function placeBefore<T extends { id: string }>(items: T[], item: T, befor
   return at < 0 ? [...others, item] : [...others.slice(0, at), item, ...others.slice(at)];
 }
 
+/** Where the tasks of a stage go when it is removed: the one before it, or else the next. Never the finished one, because they are not. */
+export const stageBeside = (project: Project, stage: Stage) =>
+  project.stages.slice(0, project.stages.indexOf(stage)).findLast((s) => !s.done) ?? project.stages.find((s) => s !== stage && !s.done);
+
 export const isDone = (project: Project, task: Task) => !!project.stages.find((stage) => stage.id === task.stage)?.done;
 export const isLate = (project: Project, task: Task, today: Day) => !!task.due && task.due < today && !isDone(project, task);
 export const shortDay = (day: Day) => formatDay(day, { day: "numeric", month: "short" });

@@ -49,6 +49,7 @@ const task = z.strictObject({
   details: text(5000).nullable(),
   priority: z.enum(["urgent", "high", "low"]).nullable(),
 }).partial();
+const errand = z.strictObject({ text: text(200), who: id.nullable(), due: day.nullable() });
 const note = text(2000);
 const shortName = text(40);
 // A step, or the id of a stage.
@@ -103,6 +104,10 @@ export const changeInput = z.discriminatedUnion("do", [
   z.strictObject({ do: z.literal("removeTitle"), id }),
   z.strictObject({ do: z.literal("setPassword"), id, password }),
   z.strictObject({ do: z.literal("pinProject"), id, on: z.boolean() }),
+  z.strictObject({ do: z.literal("addErrand"), errand }),
+  z.strictObject({ do: z.literal("editErrand"), id, errand }),
+  z.strictObject({ do: z.literal("tickErrand"), id, done: z.boolean() }),
+  z.strictObject({ do: z.literal("deleteErrand"), id }),
   z.strictObject({ do: z.literal("addKit"), name: text(60), category: z.enum(KIT_CATEGORIES) }),
   z.strictObject({ do: z.literal("removeKit"), id }),
 ]);

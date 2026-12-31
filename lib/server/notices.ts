@@ -57,6 +57,12 @@ export function noticesFor(change: Change, before: Data, after: Data, actorId: s
     }
   }
 
+  for (const errand of after.errands) {
+    const old = before.errands.find((e) => e.id === errand.id);
+    if (errand.who !== old?.who && !errand.done) say([errand.who], `To-do for you: ${errand.text}`, `${errand.due ? `Due ${shortDay(errand.due)}, from` : "From"} ${actor.name}`, "/todos");
+    if (errand.done && old && !old.done) say([errand.by], `Done: ${errand.text}`, `Ticked off by ${actor.name}`, "/todos");
+  }
+
   for (const shoot of after.shoots) {
     const old = before.shoots.find((s) => s.id === shoot.id);
     if (old === shoot) continue;

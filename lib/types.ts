@@ -141,4 +141,7 @@ export type Shoot = {
 
 export type ShootStatus = "live" | "upcoming" | "between" | "done" | "unlogged" | "archived";
 
-export type Data = { users: User[]; spaces: Space[]; projects: Project[]; shoots: Shoot[]; kit: KitItem[]; titles: Title[] };
+/** A to-do that belongs to no project. */
+export type Errand = { id: string; text: string; /** Who does it, if anyone yet. */ who?: string; /** Who wrote it down. */ by: string; due?: Day; /** The day it was ticked off. */ done?: Day };
+
+export type Data = { users: User[]; spaces: Space[]; projects: Project[]; shoots: Shoot[]; kit: KitItem[]; titles: Title[]; errands: Errand[] };

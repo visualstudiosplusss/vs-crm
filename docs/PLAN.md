@@ -20,6 +20,7 @@ Mobile first. Floating glass bar on phones (Home, Calendar, New project, Project
 | `/overview?project=` | The project timeline: timeline, progress, totals and activity, for all projects or one. Home shows the activity too: admins and managers see all of it, others only that of projects they work on | Admin + manager |
 | `/team` | Everyone's open tasks, one column per person | Admin + manager |
 | `/me` | Profile, my shoots, notifications, sign out | Everyone |
+| `/todos` | To-dos that belong to no project. Everyone adds and ticks off their own. Managers and admins see everyone's and give them to anyone, also to names without an account | Everyone |
 | `/people` | Add accounts with a password to give them, assign titles, give a new password, delete accounts | Admin |
 | `/kit` | Inventory: add and remove kit. Removed kit comes off unfinished shoots, finished ones keep it | Admin + camera |
 
@@ -33,6 +34,7 @@ Mobile first. Floating glass bar on phones (Home, Calendar, New project, Project
 - In a stage where the client reviews, a manager writes down the answer. Approved moves the card on. Changes send it back a stage, and each line becomes a to-do.
 - Managers and admins add to-dos to a card. Whoever has the card ticks them.
 - The card's person adds its Drive link. The camera person or a manager adds the link of a shoot.
+- Managers and admins can remove any stage but the finished one. Its tasks move to the stage before it. Proposal, Client approval and Shooting can go too, and come back when ticked again under Edit project. Shooting stays while there are shoots.
 - Managers and admins can put the board's columns in any order. The finished stage stays last. The order of the steps themselves does not change.
 - Notifications go to the people a change concerns, and to managers and admins when they have to act, never to the one who made it.
 - Managers and admins plan the tasks: who, when, priority, and the project's own stages. The last stage always means finished.

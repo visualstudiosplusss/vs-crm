@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { canShoot, canWriteProposal, hasProposal, STEP_NAMES, STEPS } from "@/lib/projects";
+import { canShoot, canWriteProposal, hasProposal, nextStep, STEP_NAMES, STEPS } from "@/lib/projects";
 import { byDate, can, canLinkShoot, statusOf } from "@/lib/schedule";
-import { useApp } from "@/lib/store";
+import { tap, useApp } from "@/lib/store";
 import { shortDay } from "@/lib/tasks";
 import type { Project, Shoot, Step } from "@/lib/types";
 import { Avatar } from "../ui/avatar";
 import { Icon } from "../ui/icon";
+import { IconButton } from "../ui/icon-button";
 import { StatusPill } from "../ui/status-pill";
 import { button } from "../ui/styles";
 import { BoardColumn } from "./board-column";
@@ -26,10 +27,16 @@ export function StepColumn({ project, step }: { project: Project; step: Step }) 
   const holds = project.step === "proposal" || !project.steps.includes("approval") ? "proposal" : "approval";
   const done = at(project.step) > at(step);
   const now = project.step === step;
+  // The proposal and its answers are kept, so ticking the step again brings them back.
+  const remove = () => {
+    if (confirm(`Remove ${STEP_NAMES[step]} from this project?${now ? ` The project moves on to ${STEP_NAMES[nextStep(project)]}.` : ""} You can tick it again under Edit project.`)) tap({ do: "editProject", id: project.id, project: { steps: STEPS.filter((s) => s !== step && project.steps.includes(s)) } });
+  };
   return (
     <BoardColumn id={step} name={STEP_NAMES[step]} movable={can(me, "tasks") && !project.archived} current={now} look={done ? "bg-green-soft" : now ? "bg-blue-soft" : "bg-ground"} top={<>
         <h2 className="flex items-center gap-2 font-medium"><FillIcon share={done ? 1 : now ? 0.5 : 0} />{STEP_NAMES[step]}{done && <span className="sr-only">, finished</span>}</h2>
         {step === "shooting" && <span className="text-small text-mute">({own.length})</span>}
+        {/* A project keeps at least one step. */}
+        {can(me, "projects") && !project.archived && project.steps.length > 1 && <span className="ml-auto"><IconButton look="bare" icon="trash" label={`Remove ${STEP_NAMES[step]}`} onClick={remove} /></span>}
       </>}>
       <div className="mt-2 grid min-h-24 content-start gap-2">
         {step === holds && <ProposalCard project={project} />}
@@ -59,7 +66,7 @@ function ProposalCard({ project }: { project: Project }) {
       {project.proposal && <p className="mt-2 line-clamp-3 text-small break-words">{project.proposal}</p>}
       {project.files.length > 0 && <p className="mt-2 flex items-center gap-1 text-small text-mute"><Icon name="clip" size={16} /> {project.files.length === 1 ? "1 PDF" : `${project.files.length} PDFs`}</p>}
       <p className="mt-4 flex items-center gap-2 text-small">{creative ? <><Avatar user={creative} size={24} /> {creative.name}</> : <span className="text-mute">No creative chosen</span>}</p>
-      {action && <Link href={`/projects/${project.id}`} className={`${button("line")} mt-4 w-full`}>{action}</Link>}
+      {action && <Link href={`/projects/${project.id}`} className={`${button("line")} mt-4 w-full px-3!`}>{action}</Link>}
     </div>
   );
 }

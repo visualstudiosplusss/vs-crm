@@ -93,6 +93,8 @@ model User {
   projects Project[]
   reviews  Review[]
   devices  PushDevice[]
+  errands      Errand[] @relation("who")
+  errandsGiven Errand[] @relation("author")
 
   @@map("users")
 }
@@ -320,6 +322,7 @@ enum Subject {
   title
   project
   space
+  errand
 
   @@map("subject")
 }
@@ -413,6 +416,25 @@ model TaskComment {
 }
 
 /// Who changed what. Only ever added to, and kept when the subject is deleted, so there is no link to it.
+/// A to-do that belongs to no project. Those on a project's card are in Todo.
+model Errand {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  body      String
+  /// Empty when nobody has it yet.
+  whoId     String?   @map("who_id") @db.Uuid
+  authorId  String    @map("author_id") @db.Uuid
+  dueDate   DateTime? @map("due_date") @db.Date
+  doneOn    DateTime? @map("done_on") @db.Date
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  who    User? @relation("who", fields: [whoId], references: [id], onDelete: Restrict)
+  author User  @relation("author", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([whoId])
+  @@index([doneOn])
+  @@map("errands")
+}
+
 model History {
   id          BigInt   @id @default(autoincrement())
   at          DateTime @default(now()) @db.Timestamptz(3)

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { columnsOf } from "@/lib/projects";
 import { save } from "@/lib/store";
+import { stageBeside } from "@/lib/tasks";
 import type { Change } from "@/lib/server/input";
 import type { Project, Stage } from "@/lib/types";
 import { Dialog } from "../ui/dialog";
@@ -23,6 +24,11 @@ export function StageDialog({ project, stage, onClose }: { project: Project; sta
   const left = at > 0 && !stage?.done ? columns[at - 1] : undefined;
   const right = at >= 0 && !stage?.done && at + 2 < columns.length ? columns[at + 2] : undefined;
   const move = (before: string) => run({ do: "moveColumn", id: project.id, column: stage!.id, before } as Change, false);
+
+  const remove = () => {
+    const count = project.tasks.filter((task) => task.stage === stage!.id).length, beside = stageBeside(project, stage!);
+    if (!count || !beside || confirm(`Remove ${stage!.name}? Its ${count === 1 ? "task moves" : `${count} tasks move`} to ${beside.name}.`)) run({ do: "deleteStage", id: project.id, stage: stage!.id });
+  };
 
   return (
     <Dialog title={stage ? "Edit stage" : "New stage"} onClose={onClose}>
@@ -45,7 +51,7 @@ export function StageDialog({ project, stage, onClose }: { project: Project; sta
           <div className="grid grid-cols-2 gap-2">
             <button type="button" disabled={!left} onClick={() => move(left!)} className={button("line")}>Move left</button>
             <button type="button" disabled={!right} onClick={() => move(right!)} className={button("line")}>Move right</button>
-            <button type="button" onClick={() => run({ do: "deleteStage", id: project.id, stage: stage.id })} className={`${button("line")} col-span-2 text-red`}>Remove stage</button>
+            <button type="button" onClick={remove} className={`${button("line")} col-span-2 text-red`}>Remove stage</button>
           </div>
         )}
       </form>

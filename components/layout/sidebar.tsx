@@ -46,7 +46,7 @@ export function MenuSheet({ onClose, ...nav }: Nav & { onClose: () => void }) {
 
 /** Search, the daily pages, those for running the studio, then the projects in their spaces. */
 function Menu({ links, pathname, me, phone }: Nav & { phone?: boolean }) {
-  const { projects, spaces, shoots, today } = useApp();
+  const { projects, spaces, shoots, errands, today } = useApp();
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<{ space?: Space }>();
   const search = useRef<HTMLInputElement>(null);
@@ -72,9 +72,13 @@ function Menu({ links, pathname, me, phone }: Nav & { phone?: boolean }) {
 
   const lateTasks = manages ? projects.flatMap((project) => project.tasks.filter((task) => isLate(project, task, today))).length : 0;
 
+  const todos = errands.filter((errand) => errand.who === me.id && !errand.done);
+  const count = (href: string) => href === "/team" && lateTasks > 0 ? <Count bad>{lateTasks}</Count>
+    : href === "/todos" && todos.length > 0 && <Count bad={todos.some((errand) => errand.due && errand.due < today)}>{todos.length}</Count>;
+
   const page = ({ href, label, icon }: NavLink) => {
     const active = isCurrent(href, pathname);
-    return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={ROW}><Icon name={icon} size={19} active={active} /><span>{label}</span>{href === "/team" && lateTasks > 0 && <Count bad>{lateTasks}</Count>}</Link>;
+    return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={ROW}><Icon name={icon} size={19} active={active} /><span>{label}</span>{count(href)}</Link>;
   };
   const own = (
     <Link href="/me" aria-current={pathname === "/me" ? "page" : undefined} className={`${phone ? "mx-3 mb-2" : "m-3"} flex shrink-0 items-center gap-2.5 rounded-lg p-2.5 transition-colors hover:bg-ground aria-[current]:bg-blue-soft`}>
@@ -104,7 +108,7 @@ function Menu({ links, pathname, me, phone }: Nav & { phone?: boolean }) {
               <div className="mb-5 grid grid-cols-3 gap-2">
                 {tiles.map(({ href, label, icon }) => (
                   <Link key={href} href={href} aria-current={isCurrent(href, pathname) ? "page" : undefined} className="flex min-h-22 flex-col justify-between rounded-xl border-[1.5px] border-line p-3 text-small font-extrabold aria-[current]:border-ink">
-                    <Icon name={icon} size={24} active={isCurrent(href, pathname)} /><span>{label}{href === "/team" && lateTasks > 0 && <> <Count bad>{lateTasks}</Count></>}</span>
+                    <Icon name={icon} size={24} active={isCurrent(href, pathname)} /><span>{label} {count(href)}</span>
                   </Link>
                 ))}
               </div>

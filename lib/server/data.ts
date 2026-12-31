@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { applyChange, NO_ACCOUNT, Refused } from "../changes.ts";
 import { Prisma, type PrismaClient } from "../generated/prisma/client.ts";
+import { seesErrands } from "../errands.ts";
 import { inOrder } from "../projects.ts";
-import { localNow } from "../schedule.ts";
-import type { CrewRole, Data, Day, Project, Shoot, Stage, Stamp, Task, User, WorkRole } from "../types.ts";
+import { addDays, localNow } from "../schedule.ts";
+import type { CrewRole, Data, Day, Errand, Project, Shoot, Stage, Stamp, Task, User, WorkRole } from "../types.ts";
 import { changeInput, type Change } from "./input.ts";
 import { noticesFor } from "./notices.ts";
 import { hashPassword } from "./login.ts";
@@ -56,18 +57,23 @@ const toProject = (row: Prisma.ProjectGetPayload<{ include: typeof projectParts 
   ...(row.archivedAt && { archived: true }),
 });
 
-async function read(db: PrismaClient | Tx, where?: Prisma.ShootWhereInput, whichProjects?: Prisma.ProjectWhereInput): Promise<Data> {
-  const [users, titles, kit, spaces, projects, shoots] = await Promise.all([
+const toErrand = (row: Prisma.ErrandGetPayload<object>): Errand => ({
+  id: row.id, text: row.body, by: row.authorId, ...(row.whoId && { who: row.whoId }), ...(row.dueDate && { due: day(row.dueDate) }), ...(row.doneOn && { done: day(row.doneOn) }),
+});
+
+async function read(db: PrismaClient | Tx, where?: Prisma.ShootWhereInput, whichProjects?: Prisma.ProjectWhereInput, whichErrands?: Prisma.ErrandWhereInput): Promise<Data> {
+  const [users, titles, kit, spaces, projects, shoots, errands] = await Promise.all([
     db.user.findMany({ select: { id: true, name: true, email: true, role: true, title: true, also: true, pins: true, removedAt: true }, orderBy: { name: "asc" } }),
     db.title.findMany({ orderBy: { name: "asc" } }),
     db.kitItem.findMany({ orderBy: { name: "asc" } }),
     db.space.findMany({ orderBy: { name: "asc" } }),
     db.project.findMany({ where: whichProjects, include: projectParts, orderBy: { createdAt: "desc" } }),
     db.shoot.findMany({ where, include: parts, orderBy: [{ startDate: "asc" }, { callTime: "asc" }] }),
+    db.errand.findMany({ where: whichErrands, orderBy: { createdAt: "asc" } }),
   ]);
   return {
     users: users.map(({ title, also, pins, removedAt, ...user }) => ({ ...user, ...(user.email.endsWith(NO_ACCOUNT) && { noAccount: true }), ...(removedAt && { removed: true }), ...(title && { title }), ...(also.length > 0 && { also: also as WorkRole[] }), ...(pins.length > 0 && { pins }) })), titles, spaces,
-    projects: projects.map(toProject), shoots: shoots.map(toShoot),
+    projects: projects.map(toProject), shoots: shoots.map(toShoot), errands: errands.map(toErrand),
     kit: kit.map(({ id, name, category, removedAt }) => ({ id, name, category, ...(removedAt && { removed: true }) })),
   };
 }
@@ -75,11 +81,14 @@ async function read(db: PrismaClient | Tx, where?: Prisma.ShootWhereInput, which
 /** Everything the screens need. With a viewer, only admins get other people's email. */
 // shortcut: sends every project and shoot, load finished and archived ones in pages when there are thousands.
 export async function readData(db: PrismaClient, viewerId?: string): Promise<Data> {
-  const data = await read(db);
+  // To-dos done over a month ago stay in the database, but nobody looks at them.
+  const data = await read(db, undefined, undefined, { OR: [{ doneOn: null }, { doneOn: { gte: fromDay(addDays(localNow().slice(0, 10), -30)) } }] });
   if (!viewerId) return data;
+  const viewer = data.users.find((user) => user.id === viewerId);
+  if (!viewer || !seesErrands(viewer)) data.errands = data.errands.filter((errand) => errand.who === viewerId || errand.by === viewerId);
   // What someone pins is their own business.
   data.users = data.users.map(({ pins, ...user }) => (user.id === viewerId && pins ? { ...user, pins } : user));
-  if (data.users.find((user) => user.id === viewerId)?.role === "admin") return data;
+  if (viewer?.role === "admin") return data;
   return { ...data, users: data.users.map((user) => (user.id === viewerId ? user : { ...user, email: "" })) };
 }
 
@@ -110,6 +119,9 @@ const projectsFor = (change: Change): Prisma.ProjectWhereInput => {
   const id = change.do === "createShoot" ? change.shoot.project : "id" in change ? change.id : undefined;
   return { OR: id ? [{ id }, { spaceId: id }, { shoots: { some: { id } } }] : [] };
 };
+
+const errandsFor = (change: Change): Prisma.ErrandWhereInput =>
+  change.do === "removeUser" ? { whoId: change.id, doneOn: null } : { id: { in: "id" in change ? [change.id] : [] } };
 
 /** The id of a client or location by name, whatever the capitals. Adds it when it is new. */
 async function idByName(tx: Tx, table: "client" | "location", name: string): Promise<string> {
@@ -162,6 +174,8 @@ async function writeProject(tx: Tx, old: Project | undefined, project: Project) 
 
   await writeStages(tx, projectId, old?.stages ?? [], project.stages);
   await writeTasks(tx, projectId, old?.tasks ?? [], project.tasks);
+  // Last, once its tasks are in another one.
+  if (old && old.stages !== project.stages) await tx.stage.deleteMany({ where: { projectId, id: { notIn: project.stages.map((stage) => stage.id) } } });
   const said = project.reviews.filter((review) => !old?.reviews.includes(review));
   if (said.length) await tx.review.createMany({ data: said.map(({ id, by, approved, text }) => ({ id, projectId, authorId: by, approved, body: text })) });
   if (old && old.files !== project.files) {
@@ -183,8 +197,6 @@ export const userRow = ({ title, removed, noAccount, ...user }: User) => ({ ...u
 
 async function writeStages(tx: Tx, projectId: string, old: Stage[], stages: Stage[]) {
   if (old === stages) return;
-  const gone = old.filter((stage) => !stages.some((s) => s.id === stage.id)).map((stage) => stage.id);
-  if (gone.length) await tx.stage.deleteMany({ where: { id: { in: gone } } });
   for (const [i, stage] of stages.entries()) {
     if (old[i] === stage) continue;
     const row = stageRow(projectId, stage, i);
@@ -253,6 +265,10 @@ async function writeHistory(tx: Tx, actorId: string, change: Change, before: Dat
     const user = find(after.users)!;
     const named = (u?: User) => u && { ...u, email: u.noAccount ? undefined : u.email, title: u.title?.name };
     await tx.history.create({ data: { ...record, subject: "user", subjectName: user.name, ...differences(named(find(before.users)), named(user)) } });
+  } else if (change.do === "addErrand" || change.do === "editErrand" || change.do === "tickErrand" || change.do === "deleteErrand") {
+    const named = (data: Data) => { const errand = find(data.errands); return errand && { ...errand, who: data.users.find((u) => u.id === errand.who)?.name }; };
+    const [a, b] = [named(before), named(after)];
+    await tx.history.create({ data: { ...record, subject: "errand", subjectName: (b ?? a)!.text, ...differences(a, b) } });
   } else if (change.do === "addTitle" || change.do === "editTitle" || change.do === "removeTitle") {
     const [a, b] = [find(before.titles), find(after.titles)];
     await tx.history.create({ data: { ...record, subject: "title", subjectName: (b ?? a)!.name, ...differences(a, b) } });
@@ -285,7 +301,7 @@ async function writeHistory(tx: Tx, actorId: string, change: Change, before: Dat
 }
 
 /** Changes that cannot affect who or what is booked. */
-const NO_BOOKING = ["addSpace", "renameSpace", "deleteSpace", "createProject", "editProject", "finishStep", "stepBack", "reviewProposal", "setProposal", "addFile", "removeFile", "addTask", "editTask", "moveTask", "commentTask", "reviewTask", "addTodo", "tickTodo", "removeTodo", "deleteTask", "addStage", "editStage", "moveColumn", "deleteStage", "pinProject"];
+const NO_BOOKING = ["addSpace", "renameSpace", "deleteSpace", "createProject", "editProject", "finishStep", "stepBack", "reviewProposal", "setProposal", "addFile", "removeFile", "addTask", "editTask", "moveTask", "commentTask", "reviewTask", "addTodo", "tickTodo", "removeTodo", "deleteTask", "addStage", "editStage", "moveColumn", "deleteStage", "pinProject", "addErrand", "editErrand", "tickErrand", "deleteErrand"];
 const BOOKINGS_LOCK = 7201;
 
 /** Checks and saves one change with its history record, all or nothing. `now` is the shoots' local time. */
@@ -305,13 +321,14 @@ export async function makeChange(db: PrismaClient, actorId: string | undefined, 
       if (!NO_BOOKING.includes(change.do)) await tx.$executeRaw`select pg_advisory_xact_lock(${BOOKINGS_LOCK})`;
       const about = change.do === "createShoot" ? change.shoot.project : "id" in change ? change.id : undefined;
       if (about) await tx.$queryRaw`select id from projects where id = ${about}::uuid or id = (select project_id from shoots where id = ${about}::uuid) for update`;
+      if (change.do === "editErrand" || change.do === "tickErrand") await tx.$queryRaw`select id from errands where id = ${about}::uuid for update`;
       if (change.do === "removeUser") await tx.$queryRaw`select id from projects where creative_id = ${about}::uuid or id in (select project_id from tasks where assignee_id = ${about}::uuid) for update`;
       // Two pins at the same moment both stay.
       if (change.do === "pinProject") await tx.$queryRaw`select id from users where id = ${actorId}::uuid for update`;
       // Holds a space still, so it cannot go while a project is put in it.
       if (change.do === "deleteSpace") await tx.$queryRaw`select id from spaces for update`;
 
-      const before = await read(tx, await shootsFor(tx, change, now.slice(0, 10)), projectsFor(change));
+      const before = await read(tx, await shootsFor(tx, change, now.slice(0, 10)), projectsFor(change), errandsFor(change));
       const me = before.users.find((user) => user.id === actorId);
       if (!me) throw new Refused("Sign in first.");
       const uploads = await tx.proposalFile.findMany({
@@ -348,6 +365,11 @@ export async function makeChange(db: PrismaClient, actorId: string | undefined, 
         const row = userRow(user);
         await tx.user.upsert({ where: { id: user.id }, create: row, update: row });
       }
+      for (const { id, text, who, by, due, done } of after.errands.filter((e) => !before.errands.includes(e))) {
+        const row = { id, body: text, whoId: who ?? null, authorId: by, dueDate: due ? fromDay(due) : null, doneOn: done ? fromDay(done) : null };
+        await tx.errand.upsert({ where: { id }, create: row, update: row });
+      }
+      if (change.do === "deleteErrand") await tx.errand.deleteMany({ where: { id: change.id } });
       let id = "id" in change ? change.id : newId;
       for (const { removed, ...item } of after.kit.filter((k) => !before.kit.includes(k))) {
         const saved = { ...item, removedAt: removed ? new Date() : null };

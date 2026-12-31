@@ -2,10 +2,11 @@ import {
   busyPeople, canAddNames, canEditInventory, canLinkShoot, canLogTime, can, canPickKit, CREW_ROLES, WORK_ROLES, dayCount, daysLeft,
   earliestMove, formatDay, logOn, nextDay, reschedule, statusOf, takenKit, TITLES, unarchive, withoutKit, withoutUser,
 } from "./schedule.ts";
+import { canEditErrand, canTickErrand } from "./errands.ts";
 import { canFinishStep, columnsOf, canShoot, canWriteProposal, EDITS, inOrder, nextStep, stepBefore, stepNeeds } from "./projects.ts";
 import type { Change, TaskInput } from "./server/input.ts";
-import { canComment, canMoveTask, canMoveTo, newStages, placeBefore } from "./tasks.ts";
-import type { Data, Day, Project, ProposalFile, Role, Rule, Shoot, Stage, Stamp, Task, User, WorkRole } from "./types.ts";
+import { canComment, canMoveTask, canMoveTo, newStages, placeBefore, stageBeside } from "./tasks.ts";
+import type { Data, Day, Errand, Project, ProposalFile, Role, Rule, Shoot, Stage, Stamp, Task, User, WorkRole } from "./types.ts";
 
 /** A change that is not allowed. The message is for the person who tried it. */
 export class Refused extends Error {}
@@ -130,6 +131,11 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
     const stage = project.stages.find((s) => s.id === stageId);
     must(stage, "This stage no longer exists.");
     return stage;
+  };
+  const findErrand = (errandId: string) => {
+    const errand = data.errands.find((e) => e.id === errandId);
+    must(errand, "This to-do no longer exists.");
+    return errand;
   };
   /** Someone's other roles, each once and without their main one. */
   const others = (main: Role, also?: WorkRole[]) => { const rest = WORK_ROLES.filter((role) => role !== main && also?.includes(role)); return rest.length ? rest : undefined; };
@@ -426,9 +432,9 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       const project = openProject(change.id, may("tasks"));
       const stage = stageOf(project, change.stage);
       must(!stage.done, `${stage.name} stays, because it is how the app knows a task is finished. You can rename it.`);
-      must(project.stages.length > 2, "A project needs at least one stage before the last one.");
-      must(!project.tasks.some((t) => t.stage === stage.id), `Move the tasks out of ${stage.name} first.`);
-      return putProject({ ...project, stages: project.stages.filter((s) => s !== stage) });
+      const beside = stageBeside(project, stage);
+      must(beside, "A project needs at least one stage before the last one.");
+      return putProject({ ...project, tasks: project.tasks.map((t) => (t.stage === stage.id ? { ...t, stage: beside.id } : t)), stages: project.stages.filter((s) => s !== stage) });
     }
 
     case "addTitle": {
@@ -499,6 +505,31 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       must(data.users.some((u) => u.id === change.id && !u.removed && !u.noAccount), "This account no longer exists.");
       // The password itself is never part of what the app reads, so there is nothing to show.
       return data;
+    }
+
+    case "addErrand":
+    case "editErrand": {
+      const old = change.do === "editErrand" ? findErrand(change.id) : undefined;
+      must(!old || canEditErrand(me, old), NOT_YOURS);
+      const { text, who, due } = change.errand;
+      if (who !== (old ? old.who ?? null : undefined)) {
+        must(who === me.id || can(me, "tasks"), "Only project managers give to-dos to other people.");
+        must(!who || hasAccount(data, who), "This person no longer has an account.");
+      }
+      const errand: Errand = { id: old?.id ?? id, text, by: old?.by ?? me.id, ...(who && { who }), ...(due && { due }), ...(old?.done && { done: old.done }) };
+      return { ...data, errands: old ? data.errands.map((e) => (e === old ? errand : e)) : [...data.errands, errand] };
+    }
+    case "tickErrand": {
+      const errand = findErrand(change.id);
+      must(canTickErrand(me, errand), NOT_YOURS);
+      // Opened again after its person left, so someone else has to take it.
+      const who = change.done || hasAccount(data, errand.who) ? errand.who : undefined;
+      return { ...data, errands: data.errands.map((e) => (e === errand ? { ...e, who, done: change.done ? today : undefined } : e)) };
+    }
+    case "deleteErrand": {
+      const errand = findErrand(change.id);
+      must(canEditErrand(me, errand), NOT_YOURS);
+      return { ...data, errands: data.errands.filter((e) => e !== errand) };
     }
 
     case "addKit": {

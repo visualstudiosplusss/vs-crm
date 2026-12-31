@@ -254,6 +254,7 @@ export function withoutUser(data: Data, userId: string, today: Day): Data {
     ...data,
     // Their address becomes free for a new account.
     users: data.users.map((user) => (user.id === userId ? { id: user.id, name: user.name, role: user.role, email: `${user.id}@deleted.invalid`, removed: true } : user)),
+    errands: data.errands.map((errand) => (errand.who === userId && !errand.done ? { ...errand, who: undefined } : errand)),
     shoots: data.shoots.map((shoot) => (ahead.includes(shoot) ? { ...shoot, crew: Object.fromEntries(Object.entries(shoot.crew).filter(([, id]) => id !== userId)) } : shoot)),
     projects: data.projects.map((project) => (writes(project) || project.tasks.some(theirs(project))
       ? { ...project, creative: writes(project) ? undefined : project.creative, tasks: project.tasks.map((task) => (theirs(project)(task) ? { ...task, assignee: undefined } : task)) } : project)),

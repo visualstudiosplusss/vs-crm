@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import { Refused } from "../changes.ts";
+import { localNow } from "../schedule.ts";
 import { seed } from "../seed.ts";
 import type { Data, Task } from "../types.ts";
 import { readActivity } from "./activity.ts";
@@ -191,7 +192,6 @@ test("a manager shapes the stages of a project", async () => {
   assert.equal(task("Check credits").stage, stage("Sound").id);
   await as("Ruwan", { do: "deleteTask", id, task: task("Check credits").id });
 
-  await refused(as("Ruwan", { do: "deleteStage", id, stage: stage("Colour").id }), /move the tasks/i);
   await refused(as("Ruwan", { do: "deleteStage", id, stage: stage("Published").id }), /finished/i);
   await refused(as("Ruwan", { do: "addStage", id, name: "COLOUR", review: false }), /already/i);
   await as("Ruwan", { do: "deleteStage", id, stage: stage("Sound").id });
@@ -201,6 +201,14 @@ test("a manager shapes the stages of a project", async () => {
     await refused(as(first, { do: "editStage", id, stage: stage("To do").id, name: "Mine", review: false }));
     await refused(as(first, { do: "deleteStage", id, stage: stage("Rough cut").id }));
   }
+  // Tasks in a removed stage go to the one before it, or from the first to the next.
+  await as("Ruwan", { do: "deleteStage", id, stage: stage("Colour").id });
+  assert.equal(statusOf(task("Rough cut")), "review");
+  await as("Ruwan", { do: "moveTask", id, task: task("Rough cut").id, stage: stage("To do").id, before: null });
+  await as("Nadia", { do: "deleteStage", id, stage: stage("To do").id });
+  assert.equal(task("Rough cut").stage, stage("Rough cut").id);
+  for (const name of ["Rough cut", "Client review"]) await as("Ruwan", { do: "deleteStage", id, stage: stage(name).id });
+  await refused(as("Ruwan", { do: "deleteStage", id, stage: stage("Final approval").id }), /at least one stage/i);
   // Another project's stages are its own, even for the database.
   await assert.rejects(pg.sql("update tasks set stage_id = $1 where project_id = $2", [project("Sunset campaign").stages[0].id, id]), /foreign key/);
 });
@@ -291,6 +299,39 @@ test("a name gets work before it has an account, and keeps it when an admin make
   assert.equal(data.projects.flatMap((p) => p.tasks).find((t) => t.title === "Teaser")!.assignee, id);
   assert.equal((await checkLogin(pg.db, "sam@example.com", "long enough 1"))?.id, id);
   await refused(as("Nadia", { do: "giveAccount", id, email: "sam2@example.com", role: "editor", password: "long enough 1" }), /already has an account/);
+});
+
+test("to-dos without a project: your own, and those a manager gives", async () => {
+  // Done ones are read back for 30 days, counted from the real date.
+  const today = localNow();
+  const act = (first: string, change: Record<string, unknown>) => makeChange(pg.db, user(first), change, today);
+  const seen = async (first: string) => (await readData(pg.db, user(first))).errands.map((e) => e.text);
+  const [eva, ravi] = [user("Eva"), user("Ravi")];
+  const own = await act("Eva", { do: "addErrand", errand: { text: "Buy batteries", who: eva, due: null } });
+  assert.deepEqual(own.notices, []);
+  const only = /Only project managers/;
+  await refused(act("Eva", { do: "addErrand", errand: { text: "X", who: ravi, due: null } }), only);
+  await refused(act("Eva", { do: "addErrand", errand: { text: "X", who: null, due: null } }), only);
+  await refused(act("Eva", { do: "editErrand", id: own.id, errand: { text: "X", who: ravi, due: null } }), only);
+  const given = await act("Ruwan", { do: "addErrand", errand: { text: "Call the printer", who: eva, due: "2027-01-05" } });
+  assert.deepEqual(given.notices.map((n) => [n.to, n.body]), [[[eva], "Due 5 Jan, from Ruwan Silva"]]);
+
+  assert.deepEqual([await seen("Eva"), await seen("Ravi"), await seen("Ruwan")], [["Buy batteries", "Call the printer"], [], ["Buy batteries", "Call the printer"]]);
+  // What someone was given they tick off, but do not change.
+  await refused(act("Eva", { do: "editErrand", id: given.id, errand: { text: "X", who: eva, due: null } }));
+  await refused(act("Eva", { do: "deleteErrand", id: given.id }));
+  for (const change of [{ do: "tickErrand", done: true }, { do: "deleteErrand" }]) await refused(act("Ravi", { ...change, id: own.id }));
+  assert.deepEqual((await act("Eva", { do: "tickErrand", id: given.id, done: true })).notices.map((n) => n.to), [[user("Ruwan")]]);
+  await act("Ruwan", { do: "editErrand", id: own.id, errand: { text: "Buy tape", who: ravi, due: null } });
+  assert.deepEqual([await seen("Ravi"), await seen("Eva")], [["Buy tape"], ["Buy tape", "Call the printer"]]);
+
+  // Open ones wait for someone else when an account goes, finished ones keep the name.
+  await act("Nadia", { do: "removeUser", id: ravi });
+  await act("Nadia", { do: "removeUser", id: eva });
+  assert.deepEqual((await readData(pg.db)).errands.map((e) => [e.who, !!e.done]), [[undefined, false], [eva, true]]);
+  await act("Nadia", { do: "tickErrand", id: given.id, done: false });
+  await act("Nadia", { do: "deleteErrand", id: own.id });
+  assert.deepEqual((await readData(pg.db)).errands.map((e) => [e.text, e.who]), [["Call the printer", undefined]]);
 });
 
 test("managers see all activity, others only that of projects they work on", async () => {

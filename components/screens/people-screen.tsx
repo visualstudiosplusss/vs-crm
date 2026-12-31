@@ -19,7 +19,7 @@ import { Section } from "../ui/section";
 import { chip, list } from "../ui/styles";
 
 export function PeopleScreen() {
-  const { me, users, titles, projects, shoots, today } = useApp();
+  const { me, users, titles, projects, shoots, errands, today } = useApp();
   const router = useRouter();
   const [making, setMaking] = useState<User>();
   if (me.role !== "admin") {
@@ -37,7 +37,8 @@ export function PeopleScreen() {
 
   const remove = (user: User) => {
     const ahead = shootsAhead(shoots, user.id, today).length, tasks = openTasks(projects, (task) => task.assignee === user.id).length;
-    const loses = [ahead && `${ahead} ${ahead === 1 ? "shoot" : "shoots"}`, tasks && `${tasks} open ${tasks === 1 ? "task" : "tasks"}`].filter(Boolean).join(" and ");
+    const todos = errands.filter((errand) => errand.who === user.id && !errand.done).length;
+    const loses = [ahead && `${ahead} ${ahead === 1 ? "shoot" : "shoots"}`, tasks && `${tasks} open ${tasks === 1 ? "task" : "tasks"}`, todos && `${todos} ${todos === 1 ? "to-do" : "to-dos"}`].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1");
     if (confirm(`${user.noAccount ? `Remove ${user.name} from the list?` : `Delete the account of ${user.name}? They are signed out at once and cannot come back in.`}${loses ? ` ${loses} will need someone else.` : ""} Finished work keeps their name. This cannot be undone.`)) tap({ do: "removeUser", id: user.id });
   };
 
