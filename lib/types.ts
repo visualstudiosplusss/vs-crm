@@ -144,7 +144,7 @@ export type ShootStatus = "live" | "upcoming" | "between" | "done" | "unlogged" 
 /** A to-do that belongs to no project. */
 export type Errand = { id: string; text: string; /** Who does it, if anyone yet. */ who?: string; /** Who wrote it down. */ by: string; due?: Day; /** The day it was ticked off. */ done?: Day };
 
-/** Days someone is away, first and last. With times, "HH:MM", it is a short leave on one day. */
-export type Leave = { id: string; who: string; from: Day; to: Day; start?: string; end?: string };
+/** Days someone is away, first and last. With times, "HH:MM", it is a short leave on one day. It counts once a project manager or admin approves it. */
+export type Leave = { id: string; who: string; from: Day; to: Day; start?: string; end?: string; status: "pending" | "approved" | "declined" };
 
 export type Data = { users: User[]; spaces: Space[]; projects: Project[]; shoots: Shoot[]; kit: KitItem[]; titles: Title[]; errands: Errand[]; leaves: Leave[] };

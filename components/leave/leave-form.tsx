@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { plansLeave } from "@/lib/leave";
+import { approvesLeave, plansLeave } from "@/lib/leave";
 import { byWork } from "@/lib/schedule";
 import { save, useApp } from "@/lib/store";
 import { PersonSelect } from "../account/person-select";
@@ -42,7 +42,8 @@ export function LeaveForm() {
         {short && <><Labelled label="From"><input name="start" type="time" required defaultValue="09:00" className={field} /></Labelled><Labelled label="Until"><input name="end" type="time" required defaultValue="11:00" className={field} /></Labelled></>}
       </div>
       <p role="alert" className="text-small text-red empty:hidden">{error}</p>
-      <button disabled={saving} className={button()}><Icon name="plus" size={20} /> {saving ? "Saving" : "Add leave"}</button>
+      <button disabled={saving} className={button()}><Icon name="plus" size={20} /> {saving ? "Saving" : approvesLeave(me) ? "Add leave" : "Ask for leave"}</button>
+      {!approvesLeave(me) && <p className="text-small text-mute">It stays pending until a project manager or admin approves it.</p>}
     </form>
   );
 }

@@ -21,7 +21,7 @@ Mobile first. Floating glass bar on phones (Home, Calendar, New project, Project
 | `/team` | Everyone's open tasks, one column per person | Admin + manager |
 | `/me` | Profile, my shoots, notifications, sign out | Everyone |
 | `/todos` | To-dos that belong to no project. Everyone adds and ticks off their own. Managers and admins see everyone's and give them to anyone, also to names without an account | Everyone |
-| `/leave` | Leave in whole days, and short leave for a few hours of one day. Everyone adds their own, without approval. Managers and admins see everyone's and add it for anyone. The calendar shows it, and so does every place where people are picked. Someone on leave can still be booked | Everyone |
+| `/leave` | Leave in whole days, and short leave for a few hours of one day. Everyone asks for their own, and it is pending until a project manager or admin approves or declines it. What those two add themselves is approved at once. Managers and admins see everyone's and add it for anyone. The calendar shows it, and so does every place where people are picked. Someone on leave can still be booked | Everyone |
 | `/people` | Add accounts with a password to give them, assign titles, give a new password, delete accounts | Admin |
 | `/kit` | Inventory: add and remove kit. Removed kit comes off unfinished shoots, finished ones keep it | Admin + camera |
 

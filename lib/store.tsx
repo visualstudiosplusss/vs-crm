@@ -11,7 +11,7 @@ type Context = { data: Data; now: Stamp; userId: string };
 const StoreContext = createContext<Context | null>(null);
 
 /** Shown before the server answers, and taken back if it says no. The rest waits, because the server has a say in the result. */
-const AT_ONCE: Change["do"][] = ["archive", "startDay", "endDay", "undoDay", "setProposal", "removeFile", "setKit", "setRole", "setAlso", "removeKit", "stepBack", "finishStep", "renameSpace", "editTask", "moveTask", "tickTodo", "removeTodo", "deleteTask", "editStage", "moveColumn", "deleteStage", "removeTitle", "editErrand", "tickErrand", "deleteErrand", "removeLeave"];
+const AT_ONCE: Change["do"][] = ["archive", "startDay", "endDay", "undoDay", "setProposal", "removeFile", "setKit", "setRole", "setAlso", "removeKit", "stepBack", "finishStep", "renameSpace", "editTask", "moveTask", "tickTodo", "removeTodo", "deleteTask", "editStage", "moveColumn", "deleteStage", "removeTitle", "editErrand", "tickErrand", "deleteErrand", "answerLeave", "removeLeave"];
 
 /** What the server last said, for the person signed in here. */
 let saved: { userId: string; data: Data; at: number } | undefined;

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { leaveDates, leaveName, leaveOf } from "@/lib/leave";
+import { leaveDates, leaveLook, leaveName, leaveOf } from "@/lib/leave";
 import { busyPeople, crewOf, daysLeft, earliestMove, formatDates, formatDay, reschedule, takenKit } from "@/lib/schedule";
 import { save, useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
@@ -71,7 +71,7 @@ function Reschedule({ shoot }: { shoot: Shoot }) {
         <p className="mt-1 text-small text-mute">On blue days, someone in this crew is on another shoot or on leave.</p>
       </PageHeader>
       <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
-        <MonthCard day={draft.date} until={draft.endDate} today={today} shoots={crewShoots} leaves={leaves.filter((leave) => crew.some((user) => user.id === leave.who))} onPick={(date) => setDraft({ ...draft, ...pickDates(reschedule(shoot, date, today)) })} />
+        <MonthCard day={draft.date} until={draft.endDate} today={today} shoots={crewShoots} leaves={leaves.filter((leave) => leave.status !== "declined" && crew.some((user) => user.id === leave.who))} onPick={(date) => setDraft({ ...draft, ...pickDates(reschedule(shoot, date, today)) })} />
         <Section title={formatDates(draft, long)}>
           <div className="grid grid-cols-2 gap-4">{time("call", "Daily start")}{time("wrap", "Daily end")}</div>
           {(problem || refusal) && <p role="alert" className="mt-4 text-small text-red">{problem || refusal}</p>}
@@ -81,7 +81,7 @@ function Reschedule({ shoot }: { shoot: Shoot }) {
               return (
                 <li key={user.id}>
                   <Person user={user} detail={other ? `On ${other.name}, ${formatDates(other, { day: "numeric", month: "short" })}` : leave && leaveDates(leave)}>
-                    <span className={`shrink-0 rounded-full px-2 py-1 text-tiny font-medium ${other ? "border border-red text-red" : leave ? "bg-violet" : "bg-green"}`}>{other ? "Busy" : leave ? leaveName(leave) : "Free"}</span>
+                    <span className={`shrink-0 rounded-full px-2 py-1 text-tiny font-medium ${other ? "border border-red text-red" : leave ? leaveLook(leave) : "bg-green"}`}>{other ? "Busy" : leave ? leaveName(leave) : "Free"}</span>
                   </Person>
                 </li>
               );

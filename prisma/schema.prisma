@@ -67,35 +67,35 @@ model Title {
 }
 
 model User {
-  id        String   @id @default(uuid(7)) @db.Uuid
+  id        String    @id @default(uuid(7)) @db.Uuid
   name      String
   /// Always lower case.
-  email     String   @unique
+  email     String    @unique
   role      Role
-  titleId   String?  @map("title_id") @db.Uuid
+  titleId   String?   @map("title_id") @db.Uuid
   /// What else they do, like an editor who also films. Never admin or manager.
-  also      Role[]   @default([])
+  also      Role[]    @default([])
   /// Set when the account is deleted. Finished work and the history still name them.
   removedAt DateTime? @map("removed_at") @db.Timestamptz(3)
   /// Projects they keep at the top.
-  pins      String[] @default([]) @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  pins      String[]  @default([]) @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   /// Both columns, so a title always comes with the role it stands for.
-  title    Title?         @relation(fields: [titleId, role], references: [id, role], onDelete: Restrict)
-  password Password?
-  crew     ShootCrew[]
-  files    ProposalFile[]
-  history  History[]
-  tasks    Task[]
-  comments TaskComment[]
-  projects Project[]
-  reviews  Review[]
-  devices  PushDevice[]
-  errands      Errand[] @relation("who")
-  errandsGiven Errand[] @relation("author")
-  leaves   Leave[]
+  title        Title?         @relation(fields: [titleId, role], references: [id, role], onDelete: Restrict)
+  password     Password?
+  crew         ShootCrew[]
+  files        ProposalFile[]
+  history      History[]
+  tasks        Task[]
+  comments     TaskComment[]
+  projects     Project[]
+  reviews      Review[]
+  devices      PushDevice[]
+  errands      Errand[]       @relation("who")
+  errandsGiven Errand[]       @relation("author")
+  leaves       Leave[]
 
   @@map("users")
 }
@@ -438,14 +438,23 @@ model Errand {
 }
 
 /// When someone is away. With times it is a short leave, for a few hours of one day.
+enum LeaveStatus {
+  pending
+  approved
+  declined
+
+  @@map("leave_status")
+}
+
 model Leave {
-  id        String    @id @default(uuid(7)) @db.Uuid
-  whoId     String    @map("who_id") @db.Uuid
-  startDate DateTime  @map("start_date") @db.Date
-  endDate   DateTime  @map("end_date") @db.Date
-  startTime DateTime? @map("start_time") @db.Time(0)
-  endTime   DateTime? @map("end_time") @db.Time(0)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  id        String      @id @default(uuid(7)) @db.Uuid
+  whoId     String      @map("who_id") @db.Uuid
+  startDate DateTime    @map("start_date") @db.Date
+  endDate   DateTime    @map("end_date") @db.Date
+  startTime DateTime?   @map("start_time") @db.Time(0)
+  endTime   DateTime?   @map("end_time") @db.Time(0)
+  status    LeaveStatus @default(pending)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
   who User @relation(fields: [whoId], references: [id], onDelete: Restrict)
 

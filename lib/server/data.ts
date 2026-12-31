@@ -63,7 +63,7 @@ const toErrand = (row: Prisma.ErrandGetPayload<object>): Errand => ({
 });
 
 const toLeave = (row: Prisma.LeaveGetPayload<object>): Leave => ({
-  id: row.id, who: row.whoId, from: day(row.startDate), to: day(row.endDate), ...(row.startTime && row.endTime && { start: stamp(row.startTime).slice(11), end: stamp(row.endTime).slice(11) }),
+  id: row.id, who: row.whoId, from: day(row.startDate), to: day(row.endDate), status: row.status, ...(row.startTime && row.endTime && { start: stamp(row.startTime).slice(11), end: stamp(row.endTime).slice(11) }),
 });
 
 async function read(db: PrismaClient | Tx, where?: Prisma.ShootWhereInput, whichProjects?: Prisma.ProjectWhereInput, whichErrands?: Prisma.ErrandWhereInput, whichLeaves?: Prisma.LeaveWhereInput): Promise<Data> {
@@ -281,7 +281,7 @@ async function writeHistory(tx: Tx, actorId: string, change: Change, before: Dat
     const named = (data: Data) => { const errand = find(data.errands); return errand && { ...errand, who: data.users.find((u) => u.id === errand.who)?.name }; };
     const [a, b] = [named(before), named(after)];
     await tx.history.create({ data: { ...record, subject: "errand", subjectName: (b ?? a)!.text, ...differences(a, b) } });
-  } else if (change.do === "addLeave" || change.do === "removeLeave") {
+  } else if (change.do === "addLeave" || change.do === "answerLeave" || change.do === "removeLeave") {
     const [a, b] = [find(before.leaves), find(after.leaves)];
     await tx.history.create({ data: { ...record, subject: "leave", subjectName: after.users.find((u) => u.id === (b ?? a)!.who)!.name, ...differences(a, b) } });
   } else if (change.do === "addTitle" || change.do === "editTitle" || change.do === "removeTitle") {
@@ -316,7 +316,7 @@ async function writeHistory(tx: Tx, actorId: string, change: Change, before: Dat
 }
 
 /** Changes that cannot affect who or what is booked. */
-const NO_BOOKING = ["addSpace", "renameSpace", "deleteSpace", "createProject", "editProject", "finishStep", "stepBack", "reviewProposal", "setProposal", "addFile", "removeFile", "addTask", "editTask", "moveTask", "commentTask", "reviewTask", "addTodo", "tickTodo", "removeTodo", "deleteTask", "addStage", "editStage", "moveColumn", "deleteStage", "pinProject", "addErrand", "editErrand", "tickErrand", "deleteErrand", "addLeave", "removeLeave"];
+const NO_BOOKING = ["addSpace", "renameSpace", "deleteSpace", "createProject", "editProject", "finishStep", "stepBack", "reviewProposal", "setProposal", "addFile", "removeFile", "addTask", "editTask", "moveTask", "commentTask", "reviewTask", "addTodo", "tickTodo", "removeTodo", "deleteTask", "addStage", "editStage", "moveColumn", "deleteStage", "pinProject", "addErrand", "editErrand", "tickErrand", "deleteErrand", "addLeave", "answerLeave", "removeLeave"];
 const BOOKINGS_LOCK = 7201;
 
 /** Checks and saves one change with its history record, all or nothing. `now` is the shoots' local time. */
@@ -384,8 +384,14 @@ export async function makeChange(db: PrismaClient, actorId: string | undefined, 
         const row = { id, body: text, whoId: who ?? null, authorId: by, dueDate: due ? fromDay(due) : null, doneOn: done ? fromDay(done) : null };
         await tx.errand.upsert({ where: { id }, create: row, update: row });
       }
-      for (const { id, who, from, to, start, end } of after.leaves.filter((l) => !before.leaves.includes(l))) {
-        await tx.leave.create({ data: { id, whoId: who, startDate: fromDay(from), endDate: fromDay(to), startTime: start ? fromTime(start) : null, endTime: end ? fromTime(end) : null } });
+      for (const { id, who, from, to, start, end, status } of after.leaves.filter((l) => !before.leaves.includes(l))) {
+        if (change.do === "answerLeave") {
+          // Someone else may have answered or removed it at the same moment.
+          const { count } = await tx.leave.updateMany({ where: { id, status: "pending" }, data: { status } });
+          if (!count) throw new Refused("Someone else just answered this leave.");
+          continue;
+        }
+        await tx.leave.create({ data: { id, status, whoId: who, startDate: fromDay(from), endDate: fromDay(to), startTime: start ? fromTime(start) : null, endTime: end ? fromTime(end) : null } });
       }
       if (change.do === "removeLeave") await tx.leave.deleteMany({ where: { id: change.id } });
       if (change.do === "deleteErrand") await tx.errand.deleteMany({ where: { id: change.id } });

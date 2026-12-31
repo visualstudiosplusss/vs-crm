@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { addDays, busyPeople, byDate, can, canPickKit, CREW_ROLES, does, formatDay, isOn, isOpen, runsOn, statusOf } from "@/lib/schedule";
-import { isShort, leaveOf } from "@/lib/leave";
+import { isOff, leaveOf } from "@/lib/leave";
 import { yourTurn } from "@/lib/projects";
 import type { Activity } from "@/lib/server/activity";
 import { useApp } from "@/lib/store";
@@ -39,7 +39,7 @@ export function HomeScreen({ activity }: { activity: Promise<Activity[]> }) {
   const onToday = mine.filter((shoot) => runsOn(shoot, today)).length;
   const busy = busyPeople(shoots, today);
   const crew = users.filter((user) => busy.has(user.id) || CREW_ROLES.some((role) => does(user, role)));
-  const free = crew.filter((user) => { const leave = leaveOf(leaves, user.id, today); return !busy.has(user.id) && (!leave || isShort(leave)); }).length;
+  const free = crew.filter((user) => !busy.has(user.id) && !isOff(leaveOf(leaves, user.id, today))).length;
   const toTasks = manages ? "/team" : "#tasks";
 
   const waiting = projects.flatMap((project) => { const turn = yourTurn(project, me, shoots, today); return turn ? [{ project, ...turn }] : []; });

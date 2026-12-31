@@ -23,7 +23,7 @@ test("moving to projects keeps every shoot, proposal, PDF, task and comment", as
       insert into stages (id, shoot_id, name, position, done) values ('${id(30)}', '${id(10)}', 'Doing', 0, false), ('${id(31)}', '${id(10)}', 'Done', 1, true), ('${id(32)}', '${id(12)}', 'Doing', 0, false), ('${id(33)}', '${id(12)}', 'Done', 1, true);
       insert into tasks (id, shoot_id, title, stage_id, position) values ('${id(40)}', '${id(10)}', 'Rough cut', '${id(30)}', 0), ('${id(41)}', '${id(12)}', 'Deliver', '${id(33)}', 0);
       insert into task_comments (id, task_id, author_id, body) values ('${id(50)}', '${id(40)}', '${id(1)}', 'Shorter');`);
-    for (const name of ["0003_projects", "0004_todos", "0005_shoot_link", "0006_card_reviews", "0007_columns", "0008_push_devices", "0009_locked_stages", "0010_pins", "0011_history_by_time", "0012_second_roles", "0013_closed_accounts", "0014_role_rules", "0015_errands", "0016_leave"]) await pg.sql(readFileSync(join(import.meta.dirname, `../../prisma/migrations/${name}/migration.sql`), "utf8"));
+    for (const name of ["0003_projects", "0004_todos", "0005_shoot_link", "0006_card_reviews", "0007_columns", "0008_push_devices", "0009_locked_stages", "0010_pins", "0011_history_by_time", "0012_second_roles", "0013_closed_accounts", "0014_role_rules", "0015_errands", "0016_leave", "0017_leave_approval"]) await pg.sql(readFileSync(join(import.meta.dirname, `../../prisma/migrations/${name}/migration.sql`), "utf8"));
 
     const { projects, shoots, spaces } = await readData(pg.db);
     const of = (name: string) => projects.find((p) => p.name === name)!;

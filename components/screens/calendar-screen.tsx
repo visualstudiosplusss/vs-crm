@@ -40,7 +40,7 @@ export function CalendarScreen() {
   const views: { value: View; label: string }[] = !person ? [...VIEWS] : !manages && picksKit ? [{ value: "shoots", label: "Your work" }, { value: "kit", label: "Kit" }] : [];
   const view = views.find((v) => v.value === params.get("view"))?.value ?? views[0]?.value ?? "shoots";
   const seen = person ? shoots.filter((shoot) => isOn(shoot, person.id)) : shoots;
-  const away = person ? leaves.filter((leave) => leave.who === person.id) : leaves;
+  const current = leaves.filter((leave) => leave.status !== "declined"), away = person ? current.filter((leave) => leave.who === person.id) : current;
   const tasks = projects.flatMap((project) => project.tasks.filter((task) => !person || task.assignee === person.id).map((task) => ({ project, task })));
   const monthTasks = tasks.filter(({ task }) => task.due?.startsWith(day.slice(0, 7))).length;
   const monthShoots = seen.filter((s) => daysOf(s).some((d) => d.startsWith(day.slice(0, 7)))).length;
@@ -86,7 +86,7 @@ export function CalendarScreen() {
           {view === "shoots" && person && <PersonWork day={day} shoots={seen} tasks={tasks} leaves={away} onPick={(date) => go(date)} />}
           {view === "shoots" && !person && (dayShoots.length ? <DayTimeline date={day} shoots={dayShoots} users={everyone} now={now} /> : <Empty>No shoots on this day.</Empty>)}
           {view === "shoots" && due.length > 0 && <div className="mt-6"><h3 className="text-small text-mute">Due this day</h3><TaskRows tasks={due} /></div>}
-          {view === "people" && <EveryoneWork day={day} users={users} shoots={shoots} tasks={tasks} leaves={leaves} onPick={(date) => go(date)} onPerson={(id) => go(day, "shoots", id)} />}
+          {view === "people" && <EveryoneWork day={day} users={users} shoots={shoots} tasks={tasks} leaves={current} onPick={(date) => go(date)} onPerson={(id) => go(day, "shoots", id)} />}
           {view === "kit" && <DayKit shoots={shoots} day={day} />}
           </div>
         </section>

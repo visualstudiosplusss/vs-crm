@@ -341,12 +341,26 @@ test("leave: whole days and short leave, your own or by a manager", async () => 
   const leave = (who: string, from: number, to = from, start: string | null = null, end: string | null = null) => ({ do: "addLeave", leave: { who, from: plus(from), to: plus(to), start, end } });
   const seen = async (first: string) => (await readData(pg.db, user(first))).leaves.map(({ who, from, to, start, end }) => [who, from, to, start, end]);
   const { id, notices } = await act("Eva", leave(eva, 40, 42));
-  assert.deepEqual(notices.map((n) => n.title), ["Eva Mendis: on leave"]);
+  assert.deepEqual(notices.map((n) => n.title), ["Eva Mendis asks for leave"]);
   assert.ok(notices[0].to.includes(user("Ruwan")) && !notices[0].to.includes(eva));
   await refused(act("Eva", leave(ravi, 40)), /Only project managers/);
   await act("Ruwan", leave(ravi, 41, 41, "09:00", "11:00"));
   await act("Ruwan", leave(ravi, 41, 41, "11:00", "12:30"));
-  for (const [change, why] of [[leave(ravi, 41), /Already/], [leave(ravi, 41, 41, "10:00", "11:30"), /Already/], [leave(eva, 42, 44), /Already/], [leave(eva, 50, 49), /last day/], [leave(eva, 50, 51, "09:00", "10:00"), /one day/], [leave(eva, 50, 50, "10:00", "09:00"), /end time/], [leave(eva, 50, 50, "10:00"), /both/]] as const) await refused(act("Nadia", change), why);
+  for (const [change, why] of [[leave(ravi, 41), /already/], [leave(ravi, 41, 41, "10:00", "11:30"), /already/], [leave(eva, 42, 44), /already/], [leave(eva, 50, 49), /last day/], [leave(eva, 50, 51, "09:00", "10:00"), /one day/], [leave(eva, 50, 50, "10:00", "09:00"), /end time/], [leave(eva, 50, 50, "10:00"), /both/]] as const) await refused(act("Nadia", change), why);
+  // It waits for a project manager or admin, and is answered once.
+  const status = async () => (await readData(pg.db, eva)).leaves.map((l) => l.status);
+  assert.deepEqual(await status(), ["pending"]);
+  await refused(act("Eva", { do: "answerLeave", id, approved: true }), /Only project managers and admins/);
+  assert.deepEqual((await act("Ruwan", { do: "answerLeave", id, approved: true })).notices.filter((n) => n.to.includes(eva)).map((n) => n.title), ["Your leave is approved"]);
+  assert.deepEqual(await status(), ["approved"]);
+  await refused(act("Nadia", { do: "answerLeave", id, approved: false }), /already approved/);
+  // What was declined no longer stands in the way.
+  const no = await act("Eva", leave(eva, 60));
+  assert.equal((await act("Nadia", { do: "answerLeave", id: no.id, approved: false })).notices[0].title, "Your leave is declined");
+  const again = await act("Eva", leave(eva, 60));
+  assert.deepEqual(await status(), ["approved", "declined", "pending"]);
+  for (const gone of [no.id, again.id]) await act("Eva", { do: "removeLeave", id: gone });
+  assert.ok((await readData(pg.db, user("Ruwan"))).leaves.every((l) => l.status === "approved"), "what a manager adds is approved");
   // Only those who plan see everyone's.
   assert.deepEqual(await seen("Eva"), [[eva, plus(40), plus(42), undefined, undefined]]);
   assert.deepEqual((await seen("Ruwan")).length, 3);
@@ -357,7 +371,7 @@ test("leave: whole days and short leave, your own or by a manager", async () => 
   // Managers hear when it falls on a shoot.
   const shoot = data.shoots.find((s) => s.crew.camera && !s.archived && s.date > today)!;
   const told = await makeChange(pg.db, user("Ruwan"), { do: "addLeave", leave: { who: shoot.crew.camera, from: shoot.date, to: shoot.date, start: null, end: null } }, now);
-  assert.ok(told.notices[0].body.includes(`Booked on ${shoot.name}`));
+  assert.ok(told.notices.some((n) => n.body.includes(`Booked on ${shoot.name}`)));
 });
 
 test("managers see all activity, others only that of projects they work on", async () => {

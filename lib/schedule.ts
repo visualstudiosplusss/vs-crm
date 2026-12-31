@@ -9,7 +9,7 @@ export const TITLES: Record<Role, string> = {
   manager: "Project manager",
   creative: "Creative",
   camera: "Camera",
-  helper: "Helper",
+  helper: "Assist",
   editor: "Editor",
 };
 

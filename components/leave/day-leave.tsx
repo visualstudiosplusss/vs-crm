@@ -1,4 +1,4 @@
-import { isAway, isShort } from "@/lib/leave";
+import { isAway, isShort, leaveLook } from "@/lib/leave";
 import type { Day, Leave, User } from "@/lib/types";
 
 /** Who is away on a day, in one line. */
@@ -7,7 +7,7 @@ export function DayLeave({ day, leaves, users }: { day: Day; leaves: Leave[]; us
   if (!away.length) return null;
   return (
     <ul aria-label="On leave" className="mb-4 flex flex-wrap gap-2 text-small">
-      {away.map(({ leave, user }) => <li key={leave.id} className="rounded-lg bg-violet px-3 py-1.5"><span className="font-medium">{user.name}</span> {isShort(leave) ? `short leave, ${leave.start} to ${leave.end}` : "on leave"}</li>)}
+      {away.map(({ leave, user }) => <li key={leave.id} className={`rounded-lg px-3 py-1.5 ${leaveLook(leave)}`}><span className="font-medium">{user.name}</span> {isShort(leave) ? `short leave, ${leave.start} to ${leave.end}` : "on leave"}{leave.status === "pending" && ", pending"}</li>)}
     </ul>
   );
 }

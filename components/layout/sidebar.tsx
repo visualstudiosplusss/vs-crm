@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { can, titleOf } from "@/lib/schedule";
+import { approvesLeave } from "@/lib/leave";
 import { useApp } from "@/lib/store";
 import { canComment, isDone, isLate } from "@/lib/tasks";
 import type { Project, Space, User } from "@/lib/types";
@@ -46,7 +47,7 @@ export function MenuSheet({ onClose, ...nav }: Nav & { onClose: () => void }) {
 
 /** Search, the daily pages, those for running the studio, then the projects in their spaces. */
 function Menu({ links, pathname, me, phone }: Nav & { phone?: boolean }) {
-  const { projects, spaces, shoots, errands, today } = useApp();
+  const { projects, spaces, shoots, errands, leaves, today } = useApp();
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<{ space?: Space }>();
   const search = useRef<HTMLInputElement>(null);
@@ -73,7 +74,8 @@ function Menu({ links, pathname, me, phone }: Nav & { phone?: boolean }) {
   const lateTasks = manages ? projects.flatMap((project) => project.tasks.filter((task) => isLate(project, task, today))).length : 0;
 
   const todos = errands.filter((errand) => errand.who === me.id && !errand.done);
-  const count = (href: string) => href === "/team" && lateTasks > 0 ? <Count bad>{lateTasks}</Count>
+  const asked = approvesLeave(me) ? leaves.filter((leave) => leave.status === "pending").length : 0;
+  const count = (href: string) => href === "/leave" && asked > 0 ? <Count>{asked}<span className="sr-only"> to approve</span></Count> : href === "/team" && lateTasks > 0 ? <Count bad>{lateTasks}</Count>
     : href === "/todos" && todos.length > 0 && <Count bad={todos.some((errand) => errand.due && errand.due < today)}>{todos.length}</Count>;
 
   const page = ({ href, label, icon }: NavLink) => {

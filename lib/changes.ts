@@ -3,7 +3,7 @@ import {
   earliestMove, formatDay, logOn, nextDay, reschedule, statusOf, takenKit, TITLES, unarchive, withoutKit, withoutUser,
 } from "./schedule.ts";
 import { canEditErrand, canTickErrand } from "./errands.ts";
-import { isAway, leaveDates, plansLeave } from "./leave.ts";
+import { approvesLeave, isAway, leaveDates, plansLeave } from "./leave.ts";
 import { canFinishStep, columnsOf, canShoot, canWriteProposal, EDITS, inOrder, nextStep, stepBefore, stepNeeds } from "./projects.ts";
 import type { Change, TaskInput } from "./server/input.ts";
 import { canComment, canMoveTask, canMoveTo, newStages, placeBefore, stageBeside } from "./tasks.ts";
@@ -542,16 +542,23 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       must(!start === !end, "Fill in both times.");
       must(!start || from === to, "A short leave is on one day.");
       must(!start || !end || end > start, "The end time must be after the start time.");
-      const leave = { id, who, from, to, ...(start && end && { start, end }) };
+      const leave = { id, who, from, to, ...(start && end && { start, end }), status: approvesLeave(me) ? "approved" as const : "pending" as const };
       // Two short leaves on one day are fine, as long as they do not meet.
-      const same = data.leaves.find((l) => l.who === who && isAway(l, from, to) && !(start && end && l.start && l.end && (l.end <= start || l.start >= end)));
-      must(!same, `Already on leave then: ${same && leaveDates(same)}. Remove that one first.`);
+      const same = data.leaves.find((l) => l.who === who && l.status !== "declined" && isAway(l, from, to) && !(start && end && l.start && l.end && (l.end <= start || l.start >= end)));
+      must(!same, `There is already leave then: ${same && leaveDates(same)}${same?.status === "pending" ? ", still pending" : ""}. Remove that one first.`);
       return { ...data, leaves: [...data.leaves, leave] };
+    }
+    case "answerLeave": {
+      must(approvesLeave(me), "Only project managers and admins approve leave.");
+      const leave = data.leaves.find((l) => l.id === change.id);
+      must(leave, "This leave was already removed.");
+      must(leave.status === "pending", `This leave was already ${leave.status}.`);
+      return { ...data, leaves: data.leaves.map((l) => (l === leave ? { ...l, status: change.approved ? "approved" : "declined" } : l)) };
     }
     case "removeLeave": {
       const leave = data.leaves.find((l) => l.id === change.id);
       must(leave, "This leave was already removed.");
-      must(leave.who === me.id || plansLeave(me), NOT_YOURS);
+      must(leave.who === me.id || approvesLeave(me), NOT_YOURS);
       return { ...data, leaves: data.leaves.filter((l) => l !== leave) };
     }
 

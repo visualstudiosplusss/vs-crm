@@ -1,4 +1,4 @@
-import { leaveDates, leaveName } from "../leave.ts";
+import { approvesLeave, isShort, leaveDates, leaveName } from "../leave.ts";
 import { stepNeeds } from "../projects.ts";
 import { can, formatDay } from "../schedule.ts";
 import { isDone, shortDay } from "../tasks.ts";
@@ -58,10 +58,16 @@ export function noticesFor(change: Change, before: Data, after: Data, actorId: s
     }
   }
 
-  const [leave] = change.do === "addLeave" ? after.leaves.filter((l) => !before.leaves.includes(l)) : change.do === "removeLeave" ? before.leaves.filter((l) => l.id === change.id) : [];
-  if (leave && leave.to >= today) {
+  const [leave] = change.do === "addLeave" || change.do === "answerLeave" ? after.leaves.filter((l) => !before.leaves.includes(l)) : change.do === "removeLeave" ? before.leaves.filter((l) => l.id === change.id) : [];
+  if (leave && leave.to >= today && !(change.do === "removeLeave" && leave.status === "declined")) {
     const name = after.users.find((user) => user.id === leave.who)?.name, booked = after.shoots.map((shoot) => shoot.name).join(", ");
-    say([leave.who, ...managers, ...bookers], change.do === "removeLeave" ? `${name}'s leave is removed` : `${name}: ${leaveName(leave).toLowerCase()}`, `${leaveDates(leave)}${change.do === "addLeave" && booked ? `. Booked on ${booked} then` : ""}`, "/leave");
+    const kind = isShort(leave) ? "short leave" : "leave", approvers = after.users.filter(approvesLeave).map((user) => user.id);
+    if (change.do === "removeLeave") say([leave.who, ...(leave.status === "approved" ? [...managers, ...bookers] : approvers)], `${name}'s leave is removed`, leaveDates(leave), "/leave");
+    else if (leave.status === "pending") say([leave.who, ...approvers], `${name} asks for ${kind}`, `${leaveDates(leave)}${booked ? `. Booked on ${booked} then` : ""}`, "/leave");
+    else {
+      say([leave.who], `Your ${kind} is ${leave.status}`, leaveDates(leave), "/leave");
+      if (leave.status === "approved") say([...managers, ...bookers].filter((id) => id !== leave.who), `${name}: ${leaveName(leave).toLowerCase()}`, `${leaveDates(leave)}${booked ? `. Booked on ${booked} then` : ""}`, "/leave");
+    }
   }
 
   for (const errand of after.errands) {

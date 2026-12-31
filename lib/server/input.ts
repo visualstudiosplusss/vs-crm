@@ -109,6 +109,7 @@ export const changeInput = z.discriminatedUnion("do", [
   z.strictObject({ do: z.literal("tickErrand"), id, done: z.boolean() }),
   z.strictObject({ do: z.literal("deleteErrand"), id }),
   z.strictObject({ do: z.literal("addLeave"), leave: z.strictObject({ who: id, from: day, to: day, start: time.nullable(), end: time.nullable() }) }),
+  z.strictObject({ do: z.literal("answerLeave"), id, approved: z.boolean() }),
   z.strictObject({ do: z.literal("removeLeave"), id }),
   z.strictObject({ do: z.literal("addKit"), name: text(60), category: z.enum(KIT_CATEGORIES) }),
   z.strictObject({ do: z.literal("removeKit"), id }),
