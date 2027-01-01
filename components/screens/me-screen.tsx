@@ -12,7 +12,7 @@ import { Section } from "../ui/section";
 import { button, modules } from "../ui/styles";
 
 export function MeScreen() {
-  const { me, shoots, today } = useApp();
+  const { me, shoots, films, today } = useApp();
   const mine = shoots.filter((s) => isOn(s, me.id)).sort(byDate);
   const next = mine.filter((s) => isOpen(s, today));
   const past = mine.filter((s) => !next.includes(s)).reverse();
@@ -21,7 +21,7 @@ export function MeScreen() {
     <>
       <PageHeader title={me.name.split(" ")[0]} sub={<span className="break-words">{titleOf(me)}, {me.email}</span>} />
       <div className={modules}>
-        {!can(me, "see") && (next.length > 0 || me.role !== "editor" || isCrew(me)) && <Section title="Your shoots">{next.length ? <ShootRows shoots={next} /> : <Empty>Nothing assigned yet.</Empty>}</Section>}
+        {!can(me, "see") && (next.length > 0 || (films && (me.role !== "editor" || isCrew(me)))) && <Section title="Your shoots">{next.length ? <ShootRows shoots={next} /> : <Empty>Nothing assigned yet.</Empty>}</Section>}
         {past.length > 0 && <Section title="Past shoots"><ShootRows shoots={past} /></Section>}
         <NotificationsSection />
         <Section title="Account">

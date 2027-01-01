@@ -1,6 +1,6 @@
 import { KIT } from "./kit.ts";
 import { addDays } from "./schedule.ts";
-import { EDITS } from "./projects.ts";
+import { USUAL } from "./projects.ts";
 import { newStages } from "./tasks.ts";
 import type { Data, Project, Shoot, Stamp, User } from "./types";
 
@@ -72,7 +72,7 @@ export function seed(now: Stamp): Data {
   const spaces = [{ id: "s-brands", name: "Brands" }, { id: "s-social", name: "Social media" }];
   const base = (name: string, client: string): Project => ({
     id: `p-${name}`, name, client, space: "s-brands", steps: ["proposal", "approval", "shooting", "editing"], step: "proposal",
-    scope: "", proposal: "", files: [], reviews: [], stages: newStages([...EDITS]), tasks: [],
+    scope: "", proposal: "", files: [], reviews: [], stages: newStages(USUAL.columns), tasks: [],
   });
   const projects = rows.map(([offset, , , , name, client, , creative, , , , proposal]): Project => ({
     ...base(name, client), proposal, creative, step: offset < -6 ? "published" : offset < -1 ? "editing" : "shooting",
@@ -88,5 +88,5 @@ export function seed(now: Stamp): Data {
     { ...base("Tea harvest", "Ridge Roasters"), creative: "mina", scope: "One film for the website and four reels, before the season starts." },
     { ...base("Harbour launch", "Axis Motors"), creative: "dilan", step: "approval", scope: "A 60 second commercial and photos.", proposal: "The car waits on the quay all night. We only see it when the sun does." },
   );
-  return { users: users.map((user) => ({ ...user, spaces: spaces.map((space) => space.id) })), spaces, projects, shoots, kit: KIT, titles: [], works: [], errands: [], leaves: [] };
+  return { users: users.map((user) => ({ ...user, spaces: spaces.map((space) => space.id) })), spaces, projects, shoots, kit: KIT, templates: [], titles: [], works: [], errands: [], leaves: [] };
 }

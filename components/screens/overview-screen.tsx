@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { STEP_NAMES } from "@/lib/projects";
+import { groupOf, sharedSteps, stepName } from "@/lib/projects";
 import { can } from "@/lib/schedule";
 import type { Activity } from "@/lib/server/activity";
 import { useApp } from "@/lib/store";
@@ -46,12 +46,12 @@ export function OverviewScreen({ project, activity }: { project?: string; activi
     : open.flatMap((p) => {
       const span = spanOf(p, shoots);
       const look = p.step === "proposal" || p.step === "approval" ? "bg-well" : "bg-blue";
-      return span ? [{ id: p.id, name: p.name, note: STEP_NAMES[p.step], href: `/overview?project=${p.id}`, from: span[0], to: span[1], look, people: users.filter((user) => p.tasks.some((task) => task.assignee === user.id)) }] : [];
+      return span ? [{ id: p.id, name: p.name, note: stepName(p, p.step), href: `/overview?project=${p.id}`, from: span[0], to: span[1], look, people: users.filter((user) => p.tasks.some((task) => task.assignee === user.id)) }] : [];
     });
 
   return (
     <div className={`${frame} lg:[&>header]:pt-1 lg:[&>header]:pb-4`}>
-      <PageHeader title={one ? one.name : "Project timeline"} sub={one ? one.client : <><Mark tint="blue">{projects.filter((p) => p.step === "shooting").length} shooting</Mark> and <Mark tint="violet">{projects.filter((p) => p.step === "editing").length} editing</Mark> right now</>}>
+      <PageHeader title={one ? one.name : "Project timeline"} sub={one ? one.client : <>{sharedSteps(projects).filter(({ step }) => step === "shooting" || step === "editing").map(({ step, name }, i) => <span key={step}>{i > 0 && " and "}<Mark tint={step === "shooting" ? "blue" : "violet"}>{projects.filter((p) => groupOf(p.step) === step).length} {name.toLowerCase()}</Mark></span>)} right now</>}>
         <label className="block w-full sm:w-64">
           <span className="mb-2 block text-small font-medium">Project</span>
           <select value={one?.id ?? ""} onChange={(e) => router.replace(e.target.value ? `/overview?project=${e.target.value}` : "/overview")} className={field}>

@@ -1,7 +1,7 @@
 import type { History, Prisma, PrismaClient } from "../generated/prisma/client.ts";
 import { addDays, can, localNow } from "../schedule.ts";
-import { STEP_NAMES } from "../projects.ts";
-import type { Day, Stamp, Step } from "../types.ts";
+import { stepName } from "../projects.ts";
+import type { Day, SpaceSetup, Stamp, Step } from "../types.ts";
 import { seenBy } from "./data.ts";
 
 /** One thing somebody did: "Eva moved Launch: Reel to Client review". */
@@ -31,13 +31,13 @@ const VERBS: Record<string, string> = {
 type After = { done?: string; stage?: string; step?: Step; comments?: string[] };
 type StageKind = { name: string; done: boolean; review: boolean };
 
-function describe(action: string, after: After, stages: StageKind[]): Pick<Activity, "verb" | "to" | "tone" | "said"> {
+function describe(action: string, after: After, stages: StageKind[], names?: SpaceSetup["names"]): Pick<Activity, "verb" | "to" | "tone" | "said"> {
   if (action === "moveTask") {
     const stage = stages.find((s) => s.name === after.stage);
     return after.stage ? { verb: "moved", to: after.stage, tone: stage?.done ? "green" : stage?.review ? "amber" : "blue" } : { verb: "reordered" };
   }
   if (after.step && ["finishStep", "stepBack", "reviewProposal"].includes(action)) {
-    return { verb: "moved", to: STEP_NAMES[after.step], tone: after.step === "published" ? "green" : after.step === "approval" ? "amber" : "blue" };
+    return { verb: "moved", to: stepName({ names }, after.step), tone: after.step === "published" ? "green" : after.step === "approval" ? "amber" : "blue" };
   }
   if (action === "tickErrand") return after.done ? { verb: "finished the to-do", tone: "green" } : { verb: "reopened the to-do" };
   const verb = VERBS[action] ?? "changed", said = after.comments?.at(-1);
@@ -80,14 +80,14 @@ async function tell(db: PrismaClient, rows: History[]): Promise<Activity[]> {
   const [tasks, shoots, still] = await Promise.all([
     db.task.findMany({ where: { id }, select: { id: true, projectId: true, project: { select: { stages: { select: { name: true, done: true, review: true } } } } } }),
     db.shoot.findMany({ where: { id }, select: { id: true } }),
-    db.project.findMany({ where: { id }, select: { id: true } }),
+    db.project.findMany({ where: { id }, select: { id: true, stepNames: true } }),
   ]);
   return rows.map((row) => {
     const task = tasks.find((t) => t.id === row.subjectId);
     const href = task ? `/projects/${task.projectId}/board?task=${task.id}` : shoots.some((s) => s.id === row.subjectId) ? `/shoots/${row.subjectId}` : still.some((p) => p.id === row.subjectId) ? `/projects/${row.subjectId}` : undefined;
     return {
       id: String(row.id), by: row.actorId, at: localNow(row.at), about: row.subject as Activity["about"], name: row.subjectName, ...(href && { href }),
-      ...describe(row.action, row.after as After, task?.project.stages ?? []),
+      ...describe(row.action, row.after as After, task?.project.stages ?? [], (still.find((p) => p.id === row.subjectId)?.stepNames as SpaceSetup["names"] | undefined)),
     };
   });
 }

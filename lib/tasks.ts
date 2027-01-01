@@ -1,11 +1,11 @@
 import { can, formatDay, isOn } from "./schedule.ts";
 import type { Day, Project, Shoot, Stage, Task, User } from "./types.ts";
 
-/** Gives a project's board its columns: the ticked parts of the edit between To do and the last one, which means finished. */
-const REVIEWS = ["Client review", "Final approval"];
-export const newStages = (edits: string[]): Stage[] =>
-  ["To do", ...(edits.length ? edits : ["In progress"]), edits.length ? "Published" : "Done"]
-    .map((name, i, all) => ({ id: crypto.randomUUID(), name, ...(i === all.length - 1 && { done: true }), ...(REVIEWS.includes(name) && { review: true }) }));
+/** The columns with the client, by name. */
+const REVIEWS = ["client review", "final approval"];
+/** Gives a project's board its columns. The last one means finished. */
+export const newStages = (names: string[]): Stage[] =>
+  names.map((name, i, all) => ({ id: crypto.randomUUID(), name, ...(i === all.length - 1 && { done: true }), ...(REVIEWS.includes(name.toLowerCase()) && { review: true }) }));
 
 /** What the client last said about a card. */
 export const lastReview = (task: Task) => task.comments.findLast((comment) => comment.approved !== undefined);

@@ -18,7 +18,7 @@ import { Section } from "../ui/section";
 import { chip, frame } from "../ui/styles";
 
 export function HomeScreen({ activity }: { activity: Promise<Activity[]> }) {
-  const { me, users, projects, shoots, booked, leaves, today } = useApp();
+  const { me, users, projects, shoots, booked, leaves, films, today } = useApp();
   const manages = can(me, "see");
   const isMine = (shoot: (typeof shoots)[number]) => manages || isOn(shoot, me.id);
 
@@ -44,7 +44,7 @@ export function HomeScreen({ activity }: { activity: Promise<Activity[]> }) {
 
   const waiting = projects.flatMap((project) => { const turn = yourTurn(project, me, shoots, today); return turn ? [{ project, ...turn }] : []; });
   const gaps = open.filter((shoot) => !shoot.kit.length && (manages || canPickKit(me, shoot)));
-  const shooting = mine.length > 0 || me.role !== "editor" || isCrew(me);
+  const shooting = mine.length > 0 || (films && (me.role !== "editor" || isCrew(me)));
   const panel = shooting || waiting.length > 0 || gaps.length > 0 || others.length > 0;
 
   return (
@@ -52,10 +52,10 @@ export function HomeScreen({ activity }: { activity: Promise<Activity[]> }) {
       <header className="px-2 pt-4 pb-4 lg:shrink-0 lg:px-0 lg:pt-4">
         <h1 className="text-title">{formatDay(today, { weekday: "long", day: "numeric", month: "long" })}</h1>
         <p className="mt-2 max-w-4xl text-lead leading-8! text-coal">
-          {me.name.split(" ")[0]}, {manages ? (onToday === 1 ? "there is " : "there are ") : "you have "}<Mark tint="blue" href={`/calendar?date=${today}`}>{onToday || "no"} {onToday === 1 ? "shoot" : "shoots"}</Mark> today,{" "}
+          {me.name.split(" ")[0]}, {films ? <>{manages ? (onToday === 1 ? "there is " : "there are ") : "you have "}<Mark tint="blue" href={`/calendar?date=${today}`}>{onToday || "no"} {onToday === 1 ? "shoot" : "shoots"}</Mark> today,{" "}</> : manages ? (dueSoon === 1 ? "there is " : "there are ") : "you have "}
           <Mark tint="amber" href={toTasks}>{dueSoon || "no"} {dueSoon === 1 ? "task" : "tasks"}</Mark> due this week and{" "}
           {late ? <><Mark tint="red" href={toTasks}>{late} late</Mark>.</> : <><Mark tint="green">nothing late</Mark>.</>}
-          {manages && <>{" "}<Mark tint="green" href="/calendar?view=people">{free} of {crew.length} crew</Mark> {free === 1 ? "is" : "are"} free.</>}
+          {manages && films && <>{" "}<Mark tint="green" href="/calendar?view=people">{free} of {crew.length} crew</Mark> {free === 1 ? "is" : "are"} free.</>}
         </p>
       </header>
       <NotificationsBanner />
@@ -68,7 +68,7 @@ export function HomeScreen({ activity }: { activity: Promise<Activity[]> }) {
           <Section fit title={manages ? "Team tasks" : "Your tasks"} count={tasks.length} className={`scroll-mt-4 max-lg:order-2 ${panel ? "" : "lg:col-span-2"}`} aside={manages && <Link href="/team" className={chip}>See all</Link>}>
             <div id="tasks">{tasks.length ? <TasksByDate tasks={manages ? tasks.slice(0, 12) : tasks} /> : <Empty>{manages ? "No open tasks with a date." : "Nothing to do right now. New tasks from a project manager show up here."}</Empty>}</div>
           </Section>
-          {panel && <HomePanel className="max-lg:order-1" waiting={waiting} gaps={gaps} mine={shooting ? mine : undefined} others={others} crew={manages} plans={can(me, "projects")} users={users} me={me} today={today} />}
+          {panel && <HomePanel className="max-lg:order-1" waiting={waiting} gaps={gaps} mine={shooting ? mine : undefined} others={others} crew={manages && films} plans={can(me, "projects")} users={users} me={me} today={today} />}
           <ActivityFeed activity={activity} className="max-lg:order-4" />
         </div>
       </div>

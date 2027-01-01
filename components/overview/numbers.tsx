@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { STEP_NAMES, progress } from "@/lib/projects";
+import { groupOf, progress, sharedSteps, stepName } from "@/lib/projects";
 import { isCrew, isOn, statusOf } from "@/lib/schedule";
 import { useApp } from "@/lib/store";
 import { isDone, isLate, stageLook } from "@/lib/tasks";
-import type { Project, Step } from "@/lib/types";
+import type { KnownStep, Project } from "@/lib/types";
 import { ProgressBar } from "../project/project-card";
 import { Section } from "../ui/section";
 import { chip } from "../ui/styles";
@@ -23,7 +23,7 @@ function Numbers({ title, aside, count, of, children, shares }: { title: string;
 }
 
 const Late = ({ href, children }: { href: string; children: React.ReactNode }) => <Link href={href} className="rounded-full bg-red px-3 py-1 text-white hover:underline">{children} late</Link>;
-const STEPS: [Step, string][] = [["proposal", "bg-edge"], ["approval", "bg-amber-deep"], ["shooting", "bg-blue-deep"], ["editing", "bg-violet-deep"], ["published", "bg-green-deep"]];
+const LOOK: Record<KnownStep | "published", string> = { proposal: "bg-edge", approval: "bg-amber-deep", shooting: "bg-blue-deep", editing: "bg-violet-deep", published: "bg-green-deep" };
 
 /** For those who manage: how far all projects are, those of one space, or the tasks of one project. */
 export function ProjectNumbers({ one, space, aside }: { one?: Project; space?: string; aside?: React.ReactNode }) {
@@ -35,7 +35,7 @@ export function ProjectNumbers({ one, space, aside }: { one?: Project; space?: s
   return (
     <Numbers title={one ? "Where the tasks are" : "Where the projects are"} aside={aside} count={one ? all - done : projects.filter((p) => p.step !== "published").length} of={one ? "tasks to finish" : "open projects"}
       shares={one ? one.stages.map((stage) => ({ label: stage.name, value: one.tasks.filter((task) => task.stage === stage.id).length, look: stageLook(one.stages, stage.id).tone }))
-        : STEPS.map(([step, look]) => ({ label: STEP_NAMES[step], value: projects.filter((p) => p.step === step).length, look }))}>
+        : sharedSteps(projects).map(({ step, name }) => ({ label: name, value: projects.filter((p) => groupOf(p.step) === step).length, look: LOOK[step] }))}>
       {all > 0 && <span className="rounded-full bg-green px-3 py-1">{done} of {all} tasks finished</span>}
       {late > 0 && <Late href={one ? `/projects/${one.id}/board?view=list` : space ? "#tasks" : "/team"}>{late}</Late>}
     </Numbers>
@@ -55,14 +55,14 @@ export function PeopleNumbers({ one, space, most }: { one?: Project; space?: str
 
 /** For everybody else: only their own tasks, shoots and projects. */
 export function OwnNumbers() {
-  const { me, projects, shoots, today } = useApp();
+  const { me, projects, shoots, films, today } = useApp();
   const tasks = projects.flatMap((project) => project.tasks.filter((task) => task.assignee === me.id).map((task) => ({ project, task, tone: stageLook(project.stages, task.stage).tone })));
   const open = tasks.filter(({ project, task }) => !isDone(project, task));
   const late = open.filter(({ project, task }) => isLate(project, task, today)).length;
   const states = shoots.filter((shoot) => isOn(shoot, me.id)).map((shoot) => statusOf(shoot, today));
   const ahead = states.filter((state) => state === "upcoming" || state === "between").length, live = states.filter((state) => state === "live").length;
   const own = projects.filter((project) => project.step !== "published" && (project.creative === me.id || project.tasks.some((task) => task.assignee === me.id) || shoots.some((shoot) => shoot.project === project.id && isOn(shoot, me.id))));
-  const crew = states.length > 0 || isCrew(me);
+  const crew = states.length > 0 || (films && isCrew(me));
   const inTone = (tone: string) => tasks.filter((task) => task.tone === tone).length;
   return (
     <>
@@ -84,7 +84,7 @@ export function OwnNumbers() {
               return (
                 <li key={project.id}>
                   <Link href={`/projects/${project.id}`} className="group block">
-                    <span className="flex min-h-7 items-center justify-between gap-3 text-small"><span className="truncate font-extrabold group-hover:underline">{project.name}</span><span className="shrink-0 text-mute">{mine.length ? `${done} of ${mine.length} done` : STEP_NAMES[project.step]}</span></span>
+                    <span className="flex min-h-7 items-center justify-between gap-3 text-small"><span className="truncate font-extrabold group-hover:underline">{project.name}</span><span className="shrink-0 text-mute">{mine.length ? `${done} of ${mine.length} done` : stepName(project, project.step)}</span></span>
                     {mine.length > 0 && <ProgressBar percent={(done / mine.length) * 100} />}
                   </Link>
                 </li>

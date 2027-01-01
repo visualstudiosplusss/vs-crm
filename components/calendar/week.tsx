@@ -1,6 +1,7 @@
 import { addDays, formatDay } from "@/lib/schedule";
 import { isShort, leaveDates, leaveLook, leaveName } from "@/lib/leave";
 import { spanOf, stageLook, type ProjectTask } from "@/lib/tasks";
+import { useApp } from "@/lib/store";
 import type { Day, Leave, Shoot } from "@/lib/types";
 import { paintOf, type TimeBar } from "../ui/time-chart";
 
@@ -39,8 +40,11 @@ export function barsOf(week: Day[], shoots: Shoot[], tasks: ProjectTask[], leave
 /** The same bars for a chart, in the row of whoever they are for. */
 export const chartBars = (row: string, bars: WeekBar[]): TimeBar[] => bars.map(({ look, id, to, ...bar }) => ({ ...bar, id: `${row} ${id}`, row, to: addDays(to, 1), paint: paintOf(look) }));
 
-export const WeekLegend = () => (
-  <p className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-tiny text-mute">
-    {[["bg-violet", "Leave"], ["bg-violet-soft", "Leave pending"], ["bg-pink", "Shoot"], ["bg-well", "To do"], ["bg-blue", "Under way"], ["bg-amber", "With the client"], ["bg-green", "Finished"]].map(([look, label]) => <span key={label} className="flex items-center gap-2"><span className={`h-3 w-5 rounded ${look}`} />{label}</span>)}
-  </p>
-);
+export function WeekLegend() {
+  const { films } = useApp();
+  return (
+    <p className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-tiny text-mute">
+      {[["bg-violet", "Leave"], ["bg-violet-soft", "Leave pending"], ...(films ? [["bg-pink", "Shoot"]] : []), ["bg-well", "To do"], ["bg-blue", "Under way"], ["bg-amber", "With the client"], ["bg-green", "Finished"]].map(([look, label]) => <span key={label} className="flex items-center gap-2"><span className={`h-3 w-5 rounded ${look}`} />{label}</span>)}
+    </p>
+  );
+}

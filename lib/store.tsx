@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useSyncExternalStore } from "react";
 import { change as sendChange, reload } from "./actions";
 import { applyChange } from "./changes";
+import { hasShoots } from "./projects";
 import { localNow } from "./schedule";
 import type { Change } from "./server/input";
 import type { Data, Stamp } from "./types";
@@ -11,7 +12,7 @@ type Context = { data: Data; now: Stamp; userId: string };
 const StoreContext = createContext<Context | null>(null);
 
 /** Shown before the server answers, and taken back if it says no. The rest waits, because the server has a say in the result. */
-const AT_ONCE: Change["do"][] = ["archive", "startDay", "endDay", "undoDay", "setProposal", "removeFile", "setKit", "setRole", "setAlso", "removeKit", "stepBack", "finishStep", "renameSpace", "editTask", "moveTask", "tickTodo", "removeTodo", "deleteTask", "editStage", "moveColumn", "deleteStage", "removeTitle", "editErrand", "tickErrand", "deleteErrand", "answerLeave", "removeLeave", "joinSpace"];
+const AT_ONCE: Change["do"][] = ["archive", "startDay", "endDay", "undoDay", "setProposal", "removeFile", "setKit", "setRole", "setAlso", "removeKit", "stepBack", "finishStep", "renameSpace", "setupSpace", "editTask", "moveTask", "tickTodo", "removeTodo", "deleteTask", "editStage", "moveColumn", "deleteStage", "removeTitle", "editErrand", "tickErrand", "deleteErrand", "answerLeave", "removeLeave", "joinSpace"];
 
 /** What the server last said, for the person signed in here. */
 let saved: { userId: string; data: Data; at: number } | undefined;
@@ -99,14 +100,17 @@ function subscribeToClock(listener: () => void) {
 export function useApp() {
   const context = useContext(StoreContext);
   if (!context) throw new Error("useApp needs StoreProvider");
-  const { users, spaces, projects, shoots, kit, titles, works, errands, leaves, hidden } = useSyncExternalStore(
+  const { users, spaces, templates, projects, shoots, kit, titles, works, errands, leaves, hidden } = useSyncExternalStore(
     subscribe,
     () => (saved?.userId === context.userId && shown) || context.data,
     () => context.data,
   );
   const now = useSyncExternalStore(subscribeToClock, () => localNow(), () => context.now);
+  const me = users.find((user) => user.id === context.userId)!;
   return {
-    me: users.find((user) => user.id === context.userId)!,
+    me,
+    /** Whether anything they work in has shoots. A web team never sees shoots, crew or kit. */
+    films: shoots.length > 0 || projects.some((project) => !project.archived && project.steps.includes("shooting")) || spaces.some((space) => hasShoots(space) && (me.role === "admin" || me.spaces?.includes(space.id))),
     users: users.filter((user) => !user.removed),
     /** With deleted accounts, to name who did finished work. */
     everyone: users,
@@ -115,6 +119,7 @@ export function useApp() {
     /** With removed ones, to name what was done on finished shoots. */
     allWorks: works,
     errands,
+    templates,
     leaves,
     spaces,
     projects: projects.filter((project) => !project.archived),

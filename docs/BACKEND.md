@@ -25,8 +25,9 @@ Postgres on Neon (pooled)        tables, constraints, history
 | `passwords` | A scrypt hash per account, and a version | Kept apart, so reading people can never include it |
 | `clients`, `locations` | Name | Unique, ignoring capitals. Shoots point to them, so each is stored once |
 | `shoots` | Code, name, first and last day, call and wrap times, link to the photos, archived time | Belongs to one project. Code is unique. Last day is not before the first |
-| `spaces` | Name | Holds projects. Only an empty one can go |
-| `projects` | Name, client, space, steps and the current one, brief, creative, proposal text, column order, archived time | Its shoots, cards and PDFs go when it goes |
+| `spaces` | Name, setup for new projects | Holds projects. Only an empty one can go. Without a setup it is video production |
+| `templates` | Name, setup: steps and their names, columns, what can be delivered | Name is unique, ignoring capitals. Projects and spaces get a copy |
+| `projects` | Name, client, space, steps with their names and the current one, brief, creative, proposal text, column order, archived time | Its shoots, cards and PDFs go when it goes |
 | `reviews` | What the client said about a proposal | Go with the project |
 | `shoot_crew` | Which person has which job on a shoot | One person per job per shoot |
 | `works` | Kinds of work an admin added, like Sound. Removed ones keep their row, because finished shoots name them | Name is unique while it is offered, ignoring capitals |

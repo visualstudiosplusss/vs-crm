@@ -83,11 +83,25 @@ export type Task = {
   comments: TaskComment[];
 };
 
-/** The part of a project that is being worked on. A project has the ones ticked for it, and ends as published. */
-export type Step = "proposal" | "approval" | "shooting" | "editing" | "published";
+/** The part of a project that is being worked on. Each project has its own, and ends as published. */
+export type KnownStep = "proposal" | "approval" | "shooting" | "editing";
+/** The app helps with the known ones. People add any others, which are finished by hand. */
+export type Step = KnownStep | "published" | `own-${string}`;
 
 /** Holds projects that belong together, like a client's or a department's. */
-export type Space = { id: string; name: string };
+/** How a project goes: a web site has other steps and columns than a video. Spaces keep one that new projects start with. */
+export type SpaceSetup = {
+  steps: Exclude<Step, "published">[];
+  /** What the steps are called, where that is not the usual name. Those people added always have one. */
+  names: Record<string, string>;
+  /** The columns of the board. The first is where tasks start, the last means finished. */
+  columns: string[];
+  /** What can be delivered, one of each. */
+  deliver: string[];
+};
+/** A setup people saved with a name, to start other projects from. */
+export type Template = { id: string; name: string; setup: SpaceSetup };
+export type Space = { id: string; name: string; /** Left out for video and photo. */ setup?: SpaceSetup };
 
 /** What the client said about the proposal, written down by a project manager. */
 export type Review = { id: string; by: string; at: Stamp; approved: boolean; text: string };
@@ -98,9 +112,11 @@ export type Project = {
   client: string;
   /** The space it is in. */
   space: string;
-  /** The ticked steps in working order. Published is always the end, so it is not listed. */
-  steps: Step[];
+  /** Its steps in working order. Published is always the end, so it is not listed. */
+  steps: SpaceSetup["steps"];
   step: Step;
+  /** What this project calls its steps, where that differs from the usual names. */
+  names?: SpaceSetup["names"];
   /** What the client asked for. */
   scope: string;
   /** Who writes the proposal. */
@@ -157,6 +173,6 @@ export type Errand = { id: string; text: string; /** Who does it, if anyone yet.
 /** Days someone is away, first and last. With times, "HH:MM", it is a short leave on one day. It counts once a project manager or admin approves it. */
 export type Leave = { id: string; who: string; from: Day; to: Day; start?: string; end?: string; status: "pending" | "approved" | "declined" };
 
-export type Data = { users: User[]; spaces: Space[]; projects: Project[]; shoots: Shoot[]; kit: KitItem[]; titles: Title[]; works: Work[]; errands: Errand[]; leaves: Leave[];
+export type Data = { users: User[]; spaces: Space[]; templates: Template[]; projects: Project[]; shoots: Shoot[]; kit: KitItem[]; titles: Title[]; works: Work[]; errands: Errand[]; leaves: Leave[];
   /** Shoots in spaces someone does not see, without what they are about. They only say who and what is taken. */
   hidden?: Shoot[] };

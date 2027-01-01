@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { STEP_NAMES, STEPS } from "@/lib/projects";
+import { groupOf, sharedSteps } from "@/lib/projects";
 import { can } from "@/lib/schedule";
 import { useApp } from "@/lib/store";
 import type { Project, Space } from "@/lib/types";
@@ -19,7 +19,7 @@ import { button, chip, pinned, search } from "../ui/styles";
 
 /** Every project, grouped by space. */
 export function ProjectsScreen() {
-  const { me, users: people, everyone: users, spaces, projects, oldProjects } = useApp();
+  const { me, users: people, everyone: users, spaces, projects, oldProjects, films } = useApp();
   const [query, setQuery] = useState("");
   const [step, setStep] = useState("");
   const [editing, setEditing] = useState<{ space?: Space }>();
@@ -29,10 +29,10 @@ export function ProjectsScreen() {
   const matching = (list: Project[]) => list.filter((project) => words.every((word) => `${project.name} ${project.client}`.toLowerCase().includes(word)));
   const first = (project: Project) => Number(!!me.pins?.includes(project.id));
   const [open, old] = [matching(projects), matching(oldProjects)];
-  const found = step === "archived" ? old : open.filter((project) => !step || project.step === step);
+  const found = step === "archived" ? old : open.filter((project) => !step || groupOf(project.step) === step);
   const steps = [
     { value: "", label: "All", count: open.length },
-    ...[...STEPS, "published" as const].map((name) => ({ value: name as string, label: STEP_NAMES[name], count: open.filter((project) => project.step === name).length })),
+    ...sharedSteps(projects).map(({ step, name }) => ({ value: step as string, label: name, count: open.filter((project) => groupOf(project.step) === step).length })),
     ...(manages ? [{ value: "archived", label: "Archived", count: old.length }] : []),
   ];
   const filtered = !!step || words.length > 0;
@@ -77,7 +77,7 @@ export function ProjectsScreen() {
         {!found.length && (filtered || !manages || !spaces.length) && <Section title="Nothing found"><Empty>{filtered ? "Try a shorter search or another step." : spaces.length ? "There are no projects yet." : "You are not in a space yet. An admin adds you to one."}</Empty></Section>}
         <div className="grid gap-4 sm:grid-cols-2">
           {manages && <button onClick={() => setEditing({})} className="flex min-h-16 items-center justify-between gap-4 rounded-block glass-clear press p-4 text-heading sm:p-6">New space <Icon name="plus" /></button>}
-          <BlockLink href="/shoots">All shoots</BlockLink>
+          {films && <BlockLink href="/shoots">All shoots</BlockLink>}
         </div>
       </div>
       {editing && <SpaceDialog space={editing.space} onClose={() => setEditing(undefined)} />}

@@ -158,10 +158,22 @@ model Location {
 model Space {
   id       String        @id @default(uuid(7)) @db.Uuid
   name     String
+  /// How it works, as SpaceSetup in lib/types.ts. Empty is video and photo.
+  setup    Json?
   projects Project[]
   members  SpaceMember[]
 
   @@map("spaces")
+}
+
+/// A setup saved with a name, to start other projects from. Names are unique in any case (index in the migration).
+model Template {
+  id    String @id @default(uuid(7)) @db.Uuid
+  name  String
+  /// As SpaceSetup in lib/types.ts.
+  setup Json
+
+  @@map("templates")
 }
 
 /// Who belongs to a space.
@@ -177,24 +189,18 @@ model SpaceMember {
   @@map("space_members")
 }
 
-enum Step {
-  proposal
-  approval
-  shooting
-  editing
-  published
-
-  @@map("project_step")
-}
-
-/// What a client asked for, from proposal to published. Has only the steps ticked for it.
+/// What a client asked for, from proposal to published. Each has its own steps.
 model Project {
   id         String    @id @default(uuid(7)) @db.Uuid
   name       String
   clientId   String    @map("client_id") @db.Uuid
   spaceId    String    @map("space_id") @db.Uuid
-  steps      Step[]
-  step       Step
+  /// In order: proposal, approval, shooting, editing, or one of its own as own-….
+  steps      String[]
+  /// One of its steps, or published at the end.
+  step       String
+  /// Own names for steps, by step.
+  stepNames  Json      @default("{}") @map("step_names")
   /// The board's columns in the order people put them, as steps and stage ids. Empty is the usual order.
   columns    String[]  @default([])
   scope      String    @default("")

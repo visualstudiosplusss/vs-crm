@@ -22,7 +22,7 @@ import { field, list } from "../ui/styles";
 
 /** What everyone did on one day, and what they were on. For admins. */
 export function ReportScreen({ day, activity }: { day: Day; activity: Activity[] }) {
-  const { me, users, everyone, projects, shoots, leaves, today } = useApp();
+  const { me, users, everyone, projects, shoots, leaves, films, today } = useApp();
   const router = useRouter();
   if (me.role !== "admin") return <Section title="Daily report"><Empty href="/" action="Home">Only admins can see the daily report.</Empty></Section>;
 
@@ -47,7 +47,7 @@ export function ReportScreen({ day, activity }: { day: Day; activity: Activity[]
 
   return (
     <>
-      <PageHeader title="Daily report" sub={<><Mark steady tint="blue">{active || "no"} {active === 1 ? "person" : "people"}</Mark> made changes, <Mark steady tint="green">{finished || "no"} {finished === 1 ? "task" : "tasks"}</Mark> finished, <Mark steady tint="pink">{onDay.length || "no"} {onDay.length === 1 ? "shoot" : "shoots"}</Mark> and <Mark steady tint="violet">{away || "nobody"}</Mark> on leave.</>}>
+      <PageHeader title="Daily report" sub={<><Mark steady tint="blue">{active || "no"} {active === 1 ? "person" : "people"}</Mark> made changes, <Mark steady tint="green">{finished || "no"} {finished === 1 ? "task" : "tasks"}</Mark> finished{films && <>, <Mark steady tint="pink">{onDay.length || "no"} {onDay.length === 1 ? "shoot" : "shoots"}</Mark></>} and <Mark steady tint="violet">{away || "nobody"}</Mark> on leave.</>}>
         <div className="flex items-center gap-2">
           <IconButton icon="left" label="Day before" href={`/report?day=${addDays(day, -1)}`} />
           <DatePicker aria-label={`Day, ${formatDay(day, { day: "numeric", month: "long" })}`} value={day} max={today} onPick={open} className={`${field} flex w-44! items-center justify-between gap-2`}>{formatDay(day, { day: "numeric", month: "short", year: "numeric" })} <Icon name="calendar" size={18} /></DatePicker>

@@ -42,7 +42,7 @@ export function Timeline({ project, onOpen }: { project: Project; onOpen: (taskI
   const own = shoots.filter((shoot) => shoot.project === project.id && (manages || isOn(shoot, me.id)));
   const tasks = project.tasks.filter((task) => manages || task.assignee === me.id);
 
-  if (!own.length && !tasks.length) return <Section title="Timeline"><Empty>{manages ? "Nothing planned yet." : "You have no shoots or tasks in this project."}</Empty></Section>;
+  if (!own.length && !tasks.length) return <Section title="Timeline"><Empty>{manages ? "Nothing planned yet." : "You have nothing to do in this project."}</Empty></Section>;
 
   const groups = project.stages.map((stage) => ({
     stage, inside: tasks.filter((task) => task.stage === stage.id).sort((a, b) => (spanOf(a)?.[0] ?? "9").localeCompare(spanOf(b)?.[0] ?? "9")),
@@ -104,7 +104,7 @@ export function Timeline({ project, onOpen }: { project: Project; onOpen: (taskI
       </div>
       <TimeChart label="Timeline" moves rows={rows} bars={bars} from={from} days={days} phoneDays={phoneDays} />
       <p className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-tiny text-mute">
-        {[["bg-pink", "Shoot"], ["bg-well", "To do"], ["bg-blue", "Under way"], ["bg-amber", "With the client"], ["bg-green", "Finished"], ["late-stripes", "Late"]].map(([look, label]) => <span key={label} className="flex items-center gap-2"><span className={`h-3 w-5 rounded ${look}`} />{label}</span>)}
+        {[...(own.length ? [["bg-pink", "Shoot"]] : []), ["bg-well", "To do"], ["bg-blue", "Under way"], ["bg-amber", "With the client"], ["bg-green", "Finished"], ["late-stripes", "Late"]].map(([look, label]) => <span key={label} className="flex items-center gap-2"><span className={`h-3 w-5 rounded ${look}`} />{label}</span>)}
         <span className="flex items-center gap-2"><span className="h-3 w-0.5 bg-ink" />Today</span>
       </p>
     </section>

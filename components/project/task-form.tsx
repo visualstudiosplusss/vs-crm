@@ -37,7 +37,7 @@ export function TaskForm({ project, task, stage, onDone }: { project: Project; t
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <Labelled label="Task"><input name="title" required maxLength={120} defaultValue={task?.title} autoFocus={!task} autoComplete="off" placeholder="Rough cut" className={field} /></Labelled>
+      <Labelled label="Task"><input name="title" required maxLength={120} defaultValue={task?.title} autoFocus={!task} autoComplete="off" placeholder="What needs doing" className={field} /></Labelled>
       <div className="grid grid-cols-2 gap-4">
         <Labelled label="Assigned to">
           <PersonSelect name="assignee" role="editor" people={[...users].sort(byWork)} value={assignee} onPick={setAssignee}><option value="">Nobody yet</option></PersonSelect>

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { KIT_CATEGORIES } from "../kit.ts";
-import { EDITS, STEPS } from "../projects.ts";
+import { STEPS } from "../projects.ts";
 import { isDay, RULES } from "../schedule.ts";
 import type { Rule } from "../types.ts";
 
@@ -31,13 +31,19 @@ const shoot = z.strictObject({
   crew: z.record(z.string().max(40), id),
 });
 
+/** Own names for steps. */
+const ownStep = z.string().regex(/^own-[a-z0-9]{1,20}$/).transform((step) => step as `own-${string}`);
+const steps = z.array(z.union([z.enum(STEPS), ownStep])).min(1).max(20).refine((list) => new Set(list).size === list.length);
+const stepNames = z.record(z.string().regex(/^(proposal|approval|shooting|editing|published|own-[a-z0-9]{1,20})$/), text(40)).refine((names) => Object.keys(names).length <= 25);
+
 const project = z.strictObject({
   name: text(120),
   client: text(120),
   space: id,
-  steps: z.array(z.enum(STEPS)).min(1).max(STEPS.length),
+  steps,
   scope: proposal,
   creative: id.nullable(),
+  names: stepNames.optional(),
 });
 
 // Only web links, because others can run code when someone opens them.
@@ -55,22 +61,34 @@ const task = z.strictObject({
 const errand = z.strictObject({ text: text(200), who: id.nullable(), due: changeDay.nullable() });
 const note = text(2000);
 const shortName = text(40);
+const noTwice = (names: string[]) => new Set(names.map((name) => name.toLowerCase())).size === names.length;
+const columns = z.array(shortName).min(2).max(20).refine(noTwice);
+const setup = z.strictObject({
+  steps,
+  names: stepNames,
+  columns,
+  deliver: z.array(shortName).max(20).refine(noTwice),
+});
 // A step, or the id of a stage.
 const column = z.union([id, z.enum(STEPS)]);
 
 /** Everything the app can change. Anything else sent to the server is refused. */
 export const changeInput = z.discriminatedUnion("do", [
   z.strictObject({ do: z.literal("addSpace"), name: shortName }),
+  z.strictObject({ do: z.literal("setupSpace"), id, setup }),
+  z.strictObject({ do: z.literal("addTemplate"), name: shortName, setup }),
+  z.strictObject({ do: z.literal("editTemplate"), id, name: shortName, setup }),
+  z.strictObject({ do: z.literal("removeTemplate"), id }),
   z.strictObject({ do: z.literal("joinSpace"), id, space: id, on: z.boolean() }),
   z.strictObject({ do: z.literal("renameSpace"), id, name: shortName }),
   z.strictObject({ do: z.literal("deleteSpace"), id }),
   // Everything to deliver by name, like "Reel 1".
-  z.strictObject({ do: z.literal("createProject"), project, edits: z.array(z.enum(EDITS)).max(EDITS.length), deliver: z.array(text(120)).max(100) }),
+  z.strictObject({ do: z.literal("createProject"), project, columns, deliver: z.array(text(120)).max(100) }),
   z.strictObject({ do: z.literal("editProject"), id, project: project.partial() }),
   // The step it was at, so two people pressing at once do not skip one.
   // `editor` gets the cards nobody has yet, when the edit starts.
-  z.strictObject({ do: z.literal("finishStep"), id, step: z.enum([...STEPS, "published"]), editor: id.optional() }),
-  z.strictObject({ do: z.literal("stepBack"), id, step: z.enum([...STEPS, "published"]) }),
+  z.strictObject({ do: z.literal("finishStep"), id, step: z.union([z.enum([...STEPS, "published"]), ownStep]), editor: id.optional() }),
+  z.strictObject({ do: z.literal("stepBack"), id, step: z.union([z.enum([...STEPS, "published"]), ownStep]) }),
   z.strictObject({ do: z.literal("reviewProposal"), id, approved: z.boolean(), text: z.string().trim().max(2000) }),
   z.strictObject({ do: z.enum(["archiveProject", "restoreProject", "deleteProject"]), id }),
   z.strictObject({ do: z.literal("createShoot"), shoot }),

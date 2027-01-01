@@ -8,8 +8,8 @@ import { linksFor } from "./links";
 import { Sidebar } from "./sidebar";
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { me } = useApp();
-  const nav = { links: linksFor(me), pathname: usePathname(), me };
+  const { me, films } = useApp();
+  const nav = { links: linksFor(me, films), pathname: usePathname(), me };
   return (
     <>
       <Sidebar {...nav} />

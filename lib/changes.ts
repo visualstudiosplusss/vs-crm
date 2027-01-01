@@ -4,7 +4,7 @@ import {
 } from "./schedule.ts";
 import { canEditErrand, canTickErrand } from "./errands.ts";
 import { approvesLeave, isAway, leaveDates, plansLeave } from "./leave.ts";
-import { canFinishStep, columnsOf, canShoot, canWriteProposal, EDITS, inOrder, nextStep, stepBefore, stepNeeds } from "./projects.ts";
+import { canFinishStep, columnsOf, canShoot, canWriteProposal, nextStep, placeOf, stepBefore, stepNeeds } from "./projects.ts";
 import type { Change, TaskInput } from "./server/input.ts";
 import { canComment, canMoveTask, canMoveTo, newStages, placeBefore, stageBeside } from "./tasks.ts";
 import type { Data, Day, Errand, Project, ProposalFile, Role, Rule, Shoot, Stage, Stamp, Task, Title, User, Work, WorkRole } from "./types.ts";
@@ -75,6 +75,7 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
   const checkProject = (project: Project): Project => {
     must(data.spaces.some((s) => s.id === project.space), "This space no longer exists. Choose another.");
     must(!project.creative || hasAccount(data, project.creative), "This person no longer has an account.");
+    must(project.steps.every((step) => !step.startsWith("own-") || project.names?.[step]), "Give every step a name.");
     return project;
   };
   const checkSpace = (name: string, except?: string) =>
@@ -225,6 +226,26 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       checkSpace(change.name, change.id);
       return { ...data, spaces: data.spaces.map((s) => (s.id === change.id ? { ...s, name: change.name } : s)) };
     }
+    case "setupSpace": {
+      must(can(me, "projects", change.id), NOT_YOURS);
+      must(data.spaces.some((s) => s.id === change.id), "This space no longer exists.");
+      // Only new projects start with it. Those there are keep their own.
+      return { ...data, spaces: data.spaces.map((s) => (s.id === change.id ? { ...s, setup: change.setup } : s)) };
+    }
+    case "addTemplate":
+    case "editTemplate": {
+      const old = change.do === "editTemplate" ? change.id : undefined;
+      must(can(me, "projects"), NOT_YOURS);
+      must(!old || data.templates.some((t) => t.id === old), "This template no longer exists.");
+      must(!data.templates.some((t) => t.id !== old && t.name.toLowerCase() === change.name.toLowerCase()), `There is already a template called ${change.name}.`);
+      const template = { id: old ?? id, name: change.name, setup: change.setup };
+      return { ...data, templates: old ? data.templates.map((t) => (t.id === old ? template : t)) : [...data.templates, template] };
+    }
+    case "removeTemplate": {
+      must(can(me, "projects"), NOT_YOURS);
+      must(data.templates.some((t) => t.id === change.id), "This template no longer exists.");
+      return { ...data, templates: data.templates.filter((t) => t.id !== change.id) };
+    }
     case "deleteSpace": {
       must(can(me, "projects", change.id), NOT_YOURS);
       const space = data.spaces.find((s) => s.id === change.id);
@@ -243,10 +264,9 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
     case "createProject": {
       must(can(me, "projects", change.project.space), NOT_YOURS);
       const { creative, ...fields } = change.project;
-      const steps = inOrder(fields.steps);
-      const stages = newStages(steps.includes("editing") ? EDITS.filter((name) => change.edits.includes(name)) : []);
+      const stages = newStages(change.columns);
       return putProject(checkProject({
-        ...fields, id, steps, step: steps[0], ...(creative && { creative }), proposal: "", files: [], reviews: [], stages,
+        ...fields, id, step: fields.steps[0], ...(creative && { creative }), proposal: "", files: [], reviews: [], stages,
         tasks: change.deliver.map((title) => ({ id: crypto.randomUUID(), title, stage: stages[0].id, todos: [], comments: [] })),
       }));
     }
@@ -254,16 +274,15 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       const project = openProject(change.id, may("projects"));
       const next = { ...project, ...change.project, creative: (change.project.creative === undefined ? project.creative : change.project.creative) ?? undefined };
       must(can(me, "projects", next.space), "You can only move it to a space you belong to.");
-      next.steps = inOrder(next.steps);
-      must(next.steps.includes("shooting") || !data.shoots.some((s) => s.project === project.id), "Shooting stays ticked, because this project has shoots.");
-      // When the step it is at gets unticked, the work goes on at the next one.
-      if (next.step !== "published" && !next.steps.includes(next.step)) next.step = nextStep(next);
+      must(next.steps.includes("shooting") || !data.shoots.some((s) => s.project === project.id), "This project has shoots, so the step for them stays.");
+      // When the step it is at goes, the work goes on at the next one that stays.
+      if (next.step !== "published" && !next.steps.includes(next.step)) next.step = project.steps.slice(placeOf(project, project.step)).find((step) => next.steps.includes(step)) ?? "published";
       return putProject(checkProject(next));
     }
     case "finishStep": {
       const project = openProject(change.id, canFinishStep);
       must(project.step === change.step, "Someone just moved this project on. See where it is now.");
-      must(project.step !== "published", `${project.name} is already published.`);
+      must(project.step !== "published", `${project.name} is already finished.`);
       must(project.step !== "approval", "Write down what the client said.");
       const needs = stepNeeds(project, data.shoots, today);
       must(!needs, needs);
@@ -312,7 +331,7 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
 
     case "createShoot": {
       const project = openProject(change.shoot.project, may("shoots"));
-      must(project.steps.includes("shooting"), `Tick Shooting in the scope of ${project.name} first.`);
+      must(project.steps.includes("shooting"), `Add a step for shoots to ${project.name} first.`);
       must(canShoot(project), project.step === "published" ? `${project.name} is published. Take it back a step first.` : "Shoots are planned after the client approves the proposal.");
       return put(checkPlan({ ...change.shoot, id, client: project.client, space: project.space, kit: [], logs: [] }));
     }

@@ -3,9 +3,8 @@ import { applyChange, NO_ACCOUNT, Refused } from "../changes.ts";
 import { Prisma, type PrismaClient } from "../generated/prisma/client.ts";
 import { seesErrands } from "../errands.ts";
 import { seesLeave } from "../leave.ts";
-import { inOrder } from "../projects.ts";
 import { can, addDays, localNow } from "../schedule.ts";
-import type { Data, Day, Errand, Leave, Project, Role, Shoot, Stage, Stamp, Task, Title, User, WorkRole } from "../types.ts";
+import type { Data, Day, Errand, Leave, Project, Role, Shoot, SpaceSetup, Stage, Stamp, Step, Task, Title, User, WorkRole } from "../types.ts";
 import { changeInput, type Change } from "./input.ts";
 import { noticesFor } from "./notices.ts";
 import { hashPassword } from "./login.ts";
@@ -40,8 +39,10 @@ const toShoot = (row: Prisma.ShootGetPayload<{ include: typeof parts }>): Shoot 
   ...(row.archivedAt && { archived: true }),
 });
 
+const setupFrom = (setup: Prisma.JsonValue) => (setup ?? undefined) as SpaceSetup | undefined;
+
 const toProject = (row: Prisma.ProjectGetPayload<{ include: typeof projectParts }>): Project => ({
-  id: row.id, name: row.name, client: row.client.name, space: row.spaceId, steps: inOrder(row.steps), step: row.step,
+  id: row.id, name: row.name, client: row.client.name, space: row.spaceId, steps: row.steps as SpaceSetup["steps"], step: row.step as Step, names: row.stepNames as SpaceSetup["names"],
   scope: row.scope, ...(row.creativeId && { creative: row.creativeId }), proposal: row.proposal,
   files: row.files.map(({ id, name, size }) => ({ id, name, size })),
   reviews: row.reviews.map(({ id, authorId, createdAt, approved, body }) => ({ id, by: authorId, at: localNow(createdAt), approved, text: body })),
@@ -67,23 +68,26 @@ const toLeave = (row: Prisma.LeaveGetPayload<object>): Leave => ({
 });
 
 async function read(db: PrismaClient | Tx, where?: Prisma.ShootWhereInput, whichProjects?: Prisma.ProjectWhereInput, whichErrands?: Prisma.ErrandWhereInput, whichLeaves?: Prisma.LeaveWhereInput): Promise<Data> {
-  const [users, titleRows, workRows, kit, spaces, projects, shoots, errands, leaves] = await Promise.all([
+  const [users, titleRows, workRows, kit, spaceRows, templateRows, projects, shoots, errands, leaves] = await Promise.all([
     db.user.findMany({ select: { id: true, name: true, email: true, role: true, title: true, also: true, alsoWorks: true, pins: true, removedAt: true, memberships: { select: { spaceId: true } } }, orderBy: { name: "asc" } }),
     db.title.findMany({ orderBy: { name: "asc" } }),
     db.work.findMany({ orderBy: { name: "asc" } }),
     db.kitItem.findMany({ orderBy: { name: "asc" } }),
     db.space.findMany({ orderBy: { name: "asc" } }),
+    db.template.findMany({ orderBy: { name: "asc" } }),
     db.project.findMany({ where: whichProjects, include: projectParts, orderBy: { createdAt: "desc" } }),
     db.shoot.findMany({ where, include: parts, orderBy: [{ startDate: "asc" }, { callTime: "asc" }] }),
     db.errand.findMany({ where: whichErrands, orderBy: { createdAt: "asc" } }),
     db.leave.findMany({ where: whichLeaves, orderBy: { startDate: "asc" } }),
   ]);
+  const spaces = spaceRows.map(({ id, name, setup }) => ({ id, name, ...(setup && { setup: setupFrom(setup) }) }));
+  const templates = templateRows.map((row) => ({ ...row, setup: setupFrom(row.setup)! }));
   const works = workRows.map(({ removedAt, ...work }) => ({ ...work, ...(removedAt && { removed: true }) }));
   const titles: Title[] = titleRows.map(({ workId, ...title }) => ({ ...title, ...(workId && { work: works.find((work) => work.id === workId) }) }));
   const added = (ids: string[]) => works.filter((work) => !work.removed && ids.includes(work.id));
   return {
     users: users.map(({ title, also, alsoWorks, pins, removedAt, memberships, ...user }) => ({ ...user, spaces: memberships.map((m) => m.spaceId), ...(user.email.endsWith(NO_ACCOUNT) && { noAccount: true }), ...(removedAt && { removed: true }), ...(title && { title: titles.find((t) => t.id === title.id) }), ...(also.length > 0 && { also: also as WorkRole[] }), ...(added(alsoWorks).length > 0 && { alsoWorks: added(alsoWorks) }), ...(pins.length > 0 && { pins }) })), titles, works, spaces,
-    projects: projects.map(toProject), shoots: shoots.map(toShoot), errands: errands.map(toErrand), leaves: leaves.map(toLeave),
+    templates, projects: projects.map(toProject), shoots: shoots.map(toShoot), errands: errands.map(toErrand), leaves: leaves.map(toLeave),
     kit: kit.map(({ id, name, category, removedAt }) => ({ id, name, category, ...(removedAt && { removed: true }) })),
   };
 }
@@ -192,7 +196,7 @@ async function writeShoot(tx: Tx, old: Shoot | undefined, shoot: Shoot) {
 }
 
 export const projectRow = (project: Project, clientId: string) => ({
-  id: project.id, name: project.name, clientId, spaceId: project.space, steps: project.steps, step: project.step,
+  id: project.id, name: project.name, clientId, spaceId: project.space, steps: project.steps, step: project.step, stepNames: project.names ?? {},
   scope: project.scope, creativeId: project.creative ?? null, proposal: project.proposal, columns: project.columns ?? [],
 });
 
@@ -310,6 +314,9 @@ async function writeHistory(tx: Tx, actorId: string, change: Change, before: Dat
   } else if (change.do === "addWork" || change.do === "editWork" || change.do === "removeWork") {
     const [a, b] = [find(before.works), find(after.works)!];
     await tx.history.create({ data: { ...record, subject: "title", subjectName: b.name, ...differences(a, b) } });
+  } else if (change.do === "addTemplate" || change.do === "editTemplate" || change.do === "removeTemplate") {
+    const [a, b] = [find(before.templates), find(after.templates)];
+    await tx.history.create({ data: { ...record, subject: "space", subjectName: `Template ${(b ?? a)!.name}`, ...differences(a, b) } });
   } else if (change.do === "addKit" || change.do === "removeKit") {
     const item = find(after.kit)!;
     const diff = differences(find(before.kit), item);
@@ -325,7 +332,7 @@ async function writeHistory(tx: Tx, actorId: string, change: Change, before: Dat
     // Comments only grow, so the new one is enough.
     const diff = differences(a && { ...a, comments: [] }, b && { ...b, comments: b.comments.slice(a?.comments.length ?? 0) });
     await tx.history.create({ data: { ...record, subject: "task", subjectId: taskId, subjectName: `${find(before.projects)!.name}: ${(b ?? a)!.title}`, ...diff } });
-  } else if (change.do === "addSpace" || change.do === "renameSpace" || change.do === "deleteSpace") {
+  } else if (change.do === "addSpace" || change.do === "renameSpace" || change.do === "setupSpace" || change.do === "deleteSpace") {
     const [a, b] = [find(before.spaces), find(after.spaces)];
     await tx.history.create({ data: { ...record, subject: "space", subjectName: (b ?? a)!.name, ...differences(a, b) } });
   } else if (find(before.projects) || find(after.projects)) {
@@ -339,7 +346,7 @@ async function writeHistory(tx: Tx, actorId: string, change: Change, before: Dat
 }
 
 /** Changes that cannot affect who or what is booked. */
-const NO_BOOKING = ["addSpace", "renameSpace", "deleteSpace", "createProject", "editProject", "finishStep", "stepBack", "reviewProposal", "setProposal", "addFile", "removeFile", "addTask", "editTask", "moveTask", "commentTask", "reviewTask", "addTodo", "tickTodo", "removeTodo", "deleteTask", "addStage", "editStage", "moveColumn", "deleteStage", "pinProject", "addErrand", "editErrand", "tickErrand", "deleteErrand", "addLeave", "answerLeave", "removeLeave", "joinSpace"];
+const NO_BOOKING = ["addSpace", "setupSpace", "addTemplate", "editTemplate", "removeTemplate", "renameSpace", "deleteSpace", "createProject", "editProject", "finishStep", "stepBack", "reviewProposal", "setProposal", "addFile", "removeFile", "addTask", "editTask", "moveTask", "commentTask", "reviewTask", "addTodo", "tickTodo", "removeTodo", "deleteTask", "addStage", "editStage", "moveColumn", "deleteStage", "pinProject", "addErrand", "editErrand", "tickErrand", "deleteErrand", "addLeave", "answerLeave", "removeLeave", "joinSpace"];
 const BOOKINGS_LOCK = 7201;
 
 /** Checks and saves one change with its history record, all or nothing. `now` is the shoots' local time. */
@@ -378,6 +385,8 @@ export async function makeChange(db: PrismaClient, actorId: string | undefined, 
       const unusedFiles: string[] = [];
       for (const space of after.spaces.filter((s) => !before.spaces.includes(s))) await tx.space.upsert({ where: { id: space.id }, create: space, update: space });
       if (change.do === "deleteSpace") await tx.space.delete({ where: { id: change.id } });
+      for (const template of after.templates.filter((t) => !before.templates.includes(t))) await tx.template.upsert({ where: { id: template.id }, create: template, update: template });
+      if (change.do === "removeTemplate") await tx.template.deleteMany({ where: { id: change.id } });
       for (const old of before.projects) {
         const next = after.projects.find((p) => p.id === old.id);
         if (next === old) continue;

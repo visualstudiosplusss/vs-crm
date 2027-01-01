@@ -48,6 +48,7 @@ export function SpaceScreen({ id }: { id: string }) {
   const total = inside.reduce((sum, project) => sum + project.tasks.length, 0), finished = inside.reduce((sum, project) => sum + progress(project).done, 0);
   const behind = inside.reduce((sum, project) => sum + project.tasks.filter((task) => isLate(project, task, today)).length, 0);
   const leads = leadsOf(users, id), running = inside.filter((project) => project.step !== "published");
+  const films = running.some((project) => project.steps.includes("shooting"));
   const ahead = shoots.filter((shoot) => shoot.space === id && shoot.endDate >= today).sort(byDate);
 
   return (
@@ -72,8 +73,8 @@ export function SpaceScreen({ id }: { id: string }) {
         <div className="grid grid-cols-1 gap-4 *:min-w-0">
           {sees && inside.length > 0 && <ProjectNumbers space={id} />}
           {sees && open.length > 0 && <PeopleNumbers space={id} most={6} />}
-          {(ahead.length > 0 || (books && running.length > 0)) && (
-            <Section title="Coming shoots" count={ahead.length} aside={books && running.length > 0 && <Link href="/shoots/new" className={`${chip} gap-1.5`}><Icon name="plus" size={16} /> New shoot</Link>}>
+          {(ahead.length > 0 || (books && films)) && (
+            <Section title="Coming shoots" count={ahead.length} aside={books && films && <Link href="/shoots/new" className={`${chip} gap-1.5`}><Icon name="plus" size={16} /> New shoot</Link>}>
               {ahead.length ? <ShootRows shoots={ahead.slice(0, 5)} /> : <Empty>Nothing is booked yet.</Empty>}
             </Section>
           )}

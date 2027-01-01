@@ -32,7 +32,7 @@ export function Proposal({ project }: { project: Project }) {
   return (
     <Section title="Proposal" aside={writes && <IconButton icon="edit" label={project.proposal ? "Edit text" : "Write text"} onClick={() => setDraft(project.proposal)} />}>
       {project.proposal && <p className="mb-4 max-w-prose whitespace-pre-line">{project.proposal}</p>}
-      {!hasProposal(project) && <Empty>{writes ? "Write the idea or add a PDF so the crew can prepare." : "The creative has not added one yet."}</Empty>}
+      {!hasProposal(project) && <Empty>{writes ? "Write the idea or add a PDF." : "The creative has not added one yet."}</Empty>}
       <ProposalFiles files={project.files} canEdit={writes}
         onAdd={(file) => tap({ do: "addFile", id: project.id, file: file.id })} onRemove={(file) => tap({ do: "removeFile", id: project.id, file })} />
     </Section>

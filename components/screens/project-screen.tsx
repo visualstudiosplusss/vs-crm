@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { canShoot, hasProposal, STEP_NAMES, stepNeeds, yourTurn } from "@/lib/projects";
+import { canShoot, hasProposal, stepName, stepNeeds, yourTurn } from "@/lib/projects";
 import { byDate, can } from "@/lib/schedule";
 import { save, setNotice, tap, useApp } from "@/lib/store";
 import type { Project, Stage } from "@/lib/types";
@@ -15,6 +15,7 @@ import { StageDialog } from "../project/stage-dialog";
 import { TaskDialog } from "../project/task-dialog";
 import { TaskForm } from "../project/task-form";
 import { TaskList } from "../project/task-list";
+import { TemplateDialog } from "../project/template-dialog";
 import { Timeline } from "../project/timeline";
 import { WithProject } from "../project/with-project";
 import { Proposal } from "../shoots/proposal";
@@ -44,6 +45,7 @@ export function ProjectScreen({ id }: { id: string }) {
   const view = onBoard ? VIEWS.find((v) => v.value === params.get("view"))?.value ?? "board" : "overview";
   const [adding, setAdding] = useState(false);
   const [stage, setStage] = useState<{ edit?: Stage }>();
+  const [saves, setSaves] = useState(false);
 
   // The tab and the open task live in the URL, so a link to them can be shared.
   const go = (next: string, taskId?: string) =>
@@ -55,7 +57,7 @@ export function ProjectScreen({ id }: { id: string }) {
         const open = project.tasks.find((task) => task.id === params.get("task"));
         const plans = !project.archived && can(me, "tasks", project.space), edits = !project.archived && can(me, "projects", project.space);
         const pinned = !!me.pins?.includes(id);
-        const archive = async () => { if (confirm(`Archive ${project.name}? Its shoots are archived too, which frees their crew and kit.`)) setNotice((await save({ do: "archiveProject", id })).error ?? ""); };
+        const archive = async () => { if (confirm(`Archive ${project.name}?${project.steps.includes("shooting") ? " Its shoots are archived too, which frees their crew and kit." : ""}`)) setNotice((await save({ do: "archiveProject", id })).error ?? ""); };
         return (
           <>
             <TopBar back="/projects" backLabel="projects">
@@ -65,6 +67,7 @@ export function ProjectScreen({ id }: { id: string }) {
                 { label: pinned ? "Unpin project" : "Pin project", icon: "tack", onClick: () => tap({ do: "pinProject", id, on: !pinned }) },
                 ...(edits ? [{ label: "Edit project", icon: "edit" as const, href: `${page}/edit` }] : []),
                 ...(plans && project.stages.length ? [{ label: "Add a stage", icon: "plus" as const, onClick: () => { if (view !== "board") go("board"); setStage({}); } }] : []),
+                ...(edits ? [{ label: "Save as template", icon: "plus" as const, onClick: () => setSaves(true) }] : []),
                 ...(can(me, "see") ? [{ label: "See the numbers", icon: "chart" as const, href: `/overview?project=${id}` }] : []),
                 ...(edits ? [{ label: "Archive project", icon: "archive" as const, onClick: archive }] : []),
               ]} />}
@@ -72,7 +75,7 @@ export function ProjectScreen({ id }: { id: string }) {
             <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-2 pt-1 md:px-0">
               <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                 <Headline size="text-title">{project.name}</Headline>
-                <StepPill step={project.step} /><span className="text-mute">{project.client}</span>
+                <StepPill project={project} /><span className="text-mute">{project.client}</span>
               </div>
               {plans && project.stages.length > 0 && <button onClick={() => setAdding(true)} className={`${button()} max-sm:hidden`}><Icon name="plus" size={18} /> Add task</button>}
             </header>
@@ -88,6 +91,7 @@ export function ProjectScreen({ id }: { id: string }) {
               </>
             )}
             {open && <TaskDialog key={open.id} project={project} task={open} onClose={() => go(view)} />}
+            {saves && <TemplateDialog setup={{ steps: project.steps, names: project.names ?? {}, columns: project.stages.map((s) => s.name), deliver: [] }} onClose={() => setSaves(false)} />}
             {adding && <Dialog title="New task" onClose={() => setAdding(false)}><TaskForm project={project} onDone={() => setAdding(false)} /></Dialog>}
             {stage && <StageDialog project={project} stage={project.stages.find((s) => s.id === stage.edit?.id)} onClose={() => setStage(undefined)} />}
           </>
@@ -106,7 +110,7 @@ function NextUp({ project }: { project: Project }) {
   if (!turn && (project.step === "editing" || !needs)) return null;
   return (
     <p className={`mb-4 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-4 py-2 ${turn ? "bg-green-soft" : "pane"}`}>
-      <span className="min-w-0 flex-1"><span className="font-medium">{turn ? "Next: " : `${STEP_NAMES[project.step]}: `}</span>{turn ? turn.what.charAt(0).toLowerCase() + turn.what.slice(1) : needs}</span>
+      <span className="min-w-0 flex-1"><span className="font-medium">{turn ? "Next: " : `${stepName(project, project.step)}: `}</span>{turn ? turn.what.charAt(0).toLowerCase() + turn.what.slice(1) : needs}</span>
       {turn && !turn.href.includes("/board") && <Link href={turn.href} className={chip}>Do it now</Link>}
     </p>
   );
@@ -118,10 +122,10 @@ function Overview({ project }: { project: Project }) {
   const own = (project.archived ? archive : shoots).filter((shoot) => shoot.project === project.id).sort(byDate);
   const asksClient = project.steps.includes("proposal") || project.steps.includes("approval");
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <ProjectSteps project={project} />
       {/* Two stacks, so a short section never leaves a hole beside a long one. */}
-      <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[3fr_2fr]">
         <div className="grid min-w-0 gap-4">
           <ProjectSection project={project} />
           {(asksClient || hasProposal(project)) && <Proposal project={project} />}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { canFinishStep, STEP_NAMES, stepBefore } from "@/lib/projects";
+import { canFinishStep, stepBefore, stepName } from "@/lib/projects";
 import { can } from "@/lib/schedule";
 import { save, tap, useApp } from "@/lib/store";
 import { shortDay } from "@/lib/tasks";
@@ -18,17 +18,17 @@ export function ProjectSteps({ project }: { project: Project }) {
   const back = can(me, "projects", project.space) && !project.archived && stepBefore(project);
 
   return (
-    <section aria-label={`Step: ${STEP_NAMES[project.step]}`} className="rounded-block pane p-4 sm:px-5">
+    <section aria-label={`Step: ${stepName(project, project.step)}`} className="rounded-block pane p-4 sm:px-5">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-      <ol className="flex min-w-60 flex-1 gap-1 sm:gap-2">
+      <ol className={`min-w-60 flex-1 gap-1 sm:gap-2 ${steps.length > 5 ? "grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-y-3!" : "flex"}`}>
         {steps.map((step, i) => (
           <li key={step} aria-current={i === at ? "step" : undefined} className="min-w-0 flex-1">
             <span className={`block h-1.5 rounded-full ${i < at || project.step === "published" ? "bg-ink" : i === at ? "bg-blue-deep" : "bg-well"}`} />
-            <span className={`mt-2 block text-tiny break-words sm:text-small ${i === at ? "font-medium" : "text-mute"}`}>{STEP_NAMES[step]}</span>
+            <span className={`mt-2 block text-tiny break-words sm:text-small ${i === at ? "font-medium" : "text-mute"}`}>{stepName(project, step)}</span>
           </li>
         ))}
       </ol>
-      {back && <button type="button" onClick={() => tap({ do: "stepBack", id: project.id, step: project.step })} className={`${chip} gap-2`}><Icon name="undo" size={16} /> Back to {STEP_NAMES[back].toLowerCase()}</button>}
+      {back && <button type="button" onClick={() => tap({ do: "stepBack", id: project.id, step: project.step })} className={`${chip} gap-2`}><Icon name="undo" size={16} /> Back to {stepName(project, back)}</button>}
       </div>
       {project.step === "approval" && canFinishStep(me, project) && <ReviewForm project={project} />}
       <FinishStep project={project} />

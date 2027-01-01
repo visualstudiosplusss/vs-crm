@@ -1,4 +1,4 @@
-import { columnsOf } from "../projects.ts";
+import { columnsOf, sharedSteps, stepName } from "../projects.ts";
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import { Refused } from "../changes.ts";
@@ -34,8 +34,9 @@ const refused = (work: Promise<unknown>, message?: RegExp) =>
 const brief = (more: Record<string, unknown> = {}) => ({
   name: "Launch", client: "Orbit Labs", space: data.spaces[0].id, steps: ["proposal", "approval", "shooting", "editing"], scope: "One film, two reels", creative: user("Mina"), ...more,
 });
+const WEB = { steps: ["proposal", "approval", "editing"], names: { editing: "Building", published: "Launched" }, columns: ["To do", "In progress", "Testing", "Client review", "Live"], deliver: ["Page"] };
 const EDITS = ["Rough cut", "Client review", "Final cut", "Final approval"];
-const start = (more = {}, edits = EDITS, deliver = ["Commercial", "Reel 1", "Reel 2"]) => as("Ruwan", { do: "createProject", project: brief(more), edits, deliver });
+const start = (more = {}, columns = ["To do", ...EDITS, "Published"], deliver = ["Commercial", "Reel 1", "Reel 2"]) => as("Ruwan", { do: "createProject", project: brief(more), columns, deliver });
 const finish = (first: string) => as(first, { do: "finishStep", id: project("Launch").id, step: project("Launch").step });
 const plan = (more: Record<string, unknown> = {}) => ({ project: project("Launch").id, code: "VS-0900", name: "Day one", location: "Kandy", date: "2027-03-01", endDate: "2027-03-01", call: "09:00", wrap: "17:00", crew: { camera: user("Omar") }, ...more });
 
@@ -80,16 +81,16 @@ test("a full project goes from proposal to published, with corrections and two s
   assert.equal(project("Launch").step, "editing");
 });
 
-test("a project has only the steps that are ticked", async () => {
-  await start({ steps: ["shooting"], creative: null }, [], ["Photos"]);
+test("a project has only the steps it was given, in that order", async () => {
+  await start({ steps: ["shooting"], creative: null }, ["To do", "In progress", "Done"], ["Photos"]);
   assert.deepEqual([project("Launch").step, project("Launch").steps, project("Launch").stages.map((s) => s.name)], ["shooting", ["shooting"], ["To do", "In progress", "Done"]]);
   await as("Ruwan", { do: "createShoot", shoot: plan() });
   const id = project("Launch").id;
   await refused(as("Ruwan", { do: "editProject", id, project: { steps: ["editing"] } }), /has shoots/i);
   await as("Ruwan", { do: "editProject", id, project: { steps: ["editing", "shooting"] } });
-  assert.deepEqual(project("Launch").steps, ["shooting", "editing"]);
+  assert.deepEqual(project("Launch").steps, ["editing", "shooting"]);
   await start({ name: "Reels only", steps: ["editing"] });
-  await refused(as("Ruwan", { do: "createShoot", shoot: plan({ project: project("Reels only").id, code: "VS-0902" }) }), /tick shooting/i);
+  await refused(as("Ruwan", { do: "createShoot", shoot: plan({ project: project("Reels only").id, code: "VS-0902" }) }), /step for shoots/i);
   await refused(start({ steps: [] }));
   await assert.rejects(pg.sql("update projects set step = 'approval' where id = $1", [id]), /ticked/);
 });
@@ -117,7 +118,7 @@ test("when shooting is finished, the editor gets the cards nobody has", async ()
 });
 
 test("what the client says about a card moves it, and changes become to-dos for the editor", async () => {
-  await start({ steps: ["editing"] }, EDITS, ["Reel 1"]);
+  await start({ steps: ["editing"] }, undefined, ["Reel 1"]);
   const reel = () => project("Launch").tasks[0], stage = (name: string) => project("Launch").stages.find((s) => s.name === name)!.id;
   const on = { id: project("Launch").id, task: reel().id };
   const say = (first: string, approved: boolean, text = "", at = reel().stage) => as(first, { do: "reviewTask", ...on, stage: at, approved, text });
@@ -171,7 +172,7 @@ test("a task can move before shooting is finished, by whoever has it and by mana
 
 test("the right people hear about a change, and never the one who made it", async () => {
   const told = async (first: string, change: Record<string, unknown>, at = now) => (await as(first, change, at)).notices.map((n) => [n.title, n.to.map((id) => data.users.find((u) => u.id === id)!.name.split(" ")[0]).sort()]);
-  const make = { do: "createProject", project: brief(), edits: EDITS, deliver: ["Reel 1"] };
+  const make = { do: "createProject", project: brief(), columns: ["To do", ...EDITS, "Published"], deliver: ["Reel 1"] };
   assert.deepEqual(await told("Ruwan", make), [["Write the proposal", ["Mina"]]]);
   const id = project("Launch").id, task = project("Launch").tasks[0].id;
   await as("Mina", { do: "setProposal", id, text: "Hi" });
@@ -207,7 +208,7 @@ test("only managers and admins start, edit and archive projects and spaces", asy
   await start();
   const id = project("Launch").id, space = data.spaces[0].id;
   for (const first of ["Mina", "Leah", "Sahan", "Eva"]) {
-    for (const change of [{ do: "createProject", project: brief(), edits: [], deliver: [] }, { do: "editProject", id, project: { name: "X" } }, { do: "stepBack", id, step: "proposal" },
+    for (const change of [{ do: "createProject", project: brief(), columns: ["To do", "Done"], deliver: [] }, { do: "editProject", id, project: { name: "X" } }, { do: "stepBack", id, step: "proposal" },
       { do: "archiveProject", id }, { do: "addSpace", name: "X" }, { do: "renameSpace", id: space, name: "X" }, { do: "deleteSpace", id: space }]) await refused(as(first, change));
   }
 });
@@ -221,6 +222,62 @@ test("spaces have their own names, and only empty ones can go", async () => {
   await as("Ruwan", { do: "editProject", id: project("Launch").id, project: { space: data.spaces.find((s) => s.id !== id)!.id } });
   await as("Ruwan", { do: "deleteSpace", id });
   assert.equal(data.spaces.some((s) => s.id === id), false);
+});
+
+test("a web project has its own steps and columns and no shooting, and its space only sets how new ones start", async () => {
+  const setup = WEB, [space, other] = data.spaces.map((s) => s.id);
+  await as("Ruwan", { do: "setupSpace", id: space, setup });
+  await refused(as("Eva", { do: "setupSpace", id: space, setup }));
+  await refused(as("Ruwan", { do: "setupSpace", id: space, setup: { ...setup, columns: ["To do", "to do"] } }));
+  assert.deepEqual([data.spaces.find((s) => s.id === space)!.setup, data.spaces.find((s) => s.id === other)!.setup], [setup, undefined]);
+  assert.deepEqual(project("Heritage film").names, {});
+
+  await start({ space, steps: setup.steps, names: setup.names }, setup.columns, ["Home page"]);
+  const made = project("Launch"), id = made.id;
+  assert.deepEqual([made.steps, made.stages.map((s) => s.name), made.stages.filter((s) => s.review).map((s) => s.name), made.stages.at(-1)!.done], [setup.steps, setup.columns, ["Client review"], true]);
+  await as("Mina", { do: "setProposal", id, text: "Five pages" });
+  await finish("Mina");
+  await as("Ruwan", { do: "reviewProposal", id, approved: true, text: "" });
+  assert.equal(stepName(project("Launch"), project("Launch").step), "Building");
+  await refused(as("Ruwan", { do: "createShoot", shoot: plan() }));
+  // In one list with a film, the work has a name that fits both.
+  assert.deepEqual(sharedSteps(data.projects).map((s) => s.name), ["Proposal", "Client approval", "Shooting", "In progress", "Finished"]);
+  assert.deepEqual(sharedSteps([project("Launch")]).map((s) => s.name), ["Proposal", "Client approval", "Building", "Launched"]);
+});
+
+test("a project has steps of its own in any order, which are finished by hand", async () => {
+  const steps = ["own-design", "editing", "own-testing"], names = { "own-design": "Design", editing: "Building", "own-testing": "Testing" };
+  await refused(start({ steps, names: {} }), /name/i);
+  await refused(start({ steps: ["nonsense"] }));
+  await start({ steps, names }, ["To do", "Live"], ["Home page"]);
+  const id = project("Launch").id, at = () => stepName(project("Launch"), project("Launch").step);
+  assert.deepEqual(columnsOf(project("Launch")), project("Launch").stages.map((s) => s.id));
+  assert.equal(at(), "Design");
+  await refused(finish("Eva"));
+  await finish("Ruwan");
+  assert.equal(at(), "Building");
+  await refused(finish("Ruwan"), /Move every task to Live/);
+  await as("Ruwan", { do: "moveTask", id, task: project("Launch").tasks[0].id, stage: project("Launch").stages[1].id, before: null });
+  await finish("Ruwan");
+  assert.equal(at(), "Testing");
+  // One more in between, and the step it is at goes: the work goes on at the next.
+  await as("Ruwan", { do: "editProject", id, project: { steps: ["own-design", "editing", "own-seo"], names: { ...names, "own-seo": "SEO" } } });
+  assert.equal(at(), "Published");
+  await as("Ruwan", { do: "stepBack", id, step: "published" });
+  assert.equal(at(), "SEO");
+});
+
+test("managers save a setup as a template, change it and remove it", async () => {
+  const setup = WEB, all = () => data.templates.map((t) => [t.name, t.setup.columns.length]), before = all();
+  await refused(as("Eva", { do: "addTemplate", name: "Online shop", setup }));
+  await as("Ruwan", { do: "addTemplate", name: "Online shop", setup });
+  await refused(as("Ruwan", { do: "addTemplate", name: "online shop", setup }), /already/i);
+  const id = data.templates.find((t) => t.name === "Online shop")!.id;
+  await refused(as("Eva", { do: "removeTemplate", id }));
+  await as("Ruwan", { do: "editTemplate", id, name: "Shop", setup: { ...setup, columns: ["To do", "Done"] } });
+  assert.deepEqual(all().filter(([name]) => /shop/i.test(String(name))), [["Shop", 2]]);
+  await as("Ruwan", { do: "removeTemplate", id });
+  assert.deepEqual(all(), before);
 });
 
 test("archiving a project frees its crew, and restoring keeps what others took", async () => {
@@ -246,7 +303,7 @@ test("deleting a project takes its shoots and PDFs along", async () => {
 });
 
 test("only managers move tasks in or out of a locked stage", async () => {
-  await start({ steps: ["editing"] }, EDITS, ["Reel 1"]);
+  await start({ steps: ["editing"] }, undefined, ["Reel 1"]);
   const { id, tasks: [{ id: task }] } = project("Launch");
   const stage = (name: string) => project("Launch").stages.find((s) => s.name === name)!;
   const move = (first: string, name: string) => as(first, { do: "moveTask", id, task, stage: stage(name).id, before: null });
