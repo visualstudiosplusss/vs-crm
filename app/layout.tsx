@@ -5,7 +5,7 @@ import "./globals.css";
 const nunito = Nunito({ variable: "--font-nunito", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "VS Shoots", template: "%s | VS Shoots" },
+  title: { default: "Harmon", template: "%s | Harmon" },
   description: "Plan shoots, crew and kit.",
 };
 

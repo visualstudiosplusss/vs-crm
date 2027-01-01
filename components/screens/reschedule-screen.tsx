@@ -27,7 +27,7 @@ export function RescheduleScreen({ id }: { id: string }) {
 }
 
 function Reschedule({ shoot }: { shoot: Shoot }) {
-  const { users, shoots, leaves, kit, today } = useApp();
+  const { users, booked: shoots, leaves, kit, today } = useApp();
   const router = useRouter();
   const [draft, setDraft] = useState<Shoot>(() => daysLeft(shoot, today));
   const [saving, setSaving] = useState(false);

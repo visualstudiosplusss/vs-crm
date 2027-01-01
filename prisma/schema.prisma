@@ -96,6 +96,7 @@ model User {
   errands      Errand[]       @relation("who")
   errandsGiven Errand[]       @relation("author")
   leaves       Leave[]
+  memberships  SpaceMember[]
 
   @@map("users")
 }
@@ -146,11 +147,25 @@ model Location {
 
 /// Holds projects that belong together.
 model Space {
-  id       String    @id @default(uuid(7)) @db.Uuid
+  id       String        @id @default(uuid(7)) @db.Uuid
   name     String
   projects Project[]
+  members  SpaceMember[]
 
   @@map("spaces")
+}
+
+/// Who belongs to a space.
+model SpaceMember {
+  spaceId String @map("space_id") @db.Uuid
+  userId  String @map("user_id") @db.Uuid
+
+  space Space @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([spaceId, userId])
+  @@index([userId])
+  @@map("space_members")
 }
 
 enum Step {

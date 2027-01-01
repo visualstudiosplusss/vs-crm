@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { EDITS, inOrder, STEP_NAMES, STEPS } from "@/lib/projects";
-import { does } from "@/lib/schedule";
+import { can, does } from "@/lib/schedule";
 import { save, useApp } from "@/lib/store";
 import type { Project, Step } from "@/lib/types";
 import { PersonSelect } from "../account/person-select";
@@ -21,7 +21,8 @@ const FIELDS = ["name", "client", "space", "scope", "creative"] as const;
 
 /** Starts a project, or edits one. The ticks decide which steps and board columns it gets. */
 export function ProjectForm({ project, space }: { project?: Project; /** The space a new project starts in. */ space?: string }) {
-  const { users, spaces, projects } = useApp();
+  const { me, users, spaces: all, projects } = useApp();
+  const spaces = all.filter(({ id }) => can(me, "projects", id));
   const router = useRouter();
   const [creative, setCreative] = useState(project?.creative ?? "");
   const [steps, setSteps] = useState<Step[]>(project?.steps ?? [...STEPS]);

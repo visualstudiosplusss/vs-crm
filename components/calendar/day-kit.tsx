@@ -2,13 +2,13 @@ import Link from "next/link";
 import { KIT_CATEGORIES } from "@/lib/kit";
 import { takenKit } from "@/lib/schedule";
 import { useApp } from "@/lib/store";
-import type { Day, Shoot } from "@/lib/types";
+import type { Day } from "@/lib/types";
 import { chip, list } from "../ui/styles";
 
 /** Which kit is in and which is out on a day. */
-export function DayKit({ shoots, day }: { shoots: Shoot[]; day: Day }) {
-  const { kit } = useApp();
-  const taken = takenKit(shoots, day);
+export function DayKit({ day }: { day: Day }) {
+  const { kit, booked } = useApp();
+  const taken = takenKit(booked, day);
   return (
     <>
       <p className="mb-6 text-heading">{kit.filter((item) => !taken.has(item.id)).length} of {kit.length} available</p>
@@ -21,7 +21,7 @@ export function DayKit({ shoots, day }: { shoots: Shoot[]; day: Day }) {
               return (
                 <li key={item.id} className="flex min-h-14 items-center justify-between gap-4">
                   <span className={shoot ? "text-mute line-through" : "font-medium"}>{item.name}</span>
-                  {shoot && <Link href={`/shoots/${shoot.id}`} className={chip}>{shoot.name}</Link>}
+                  {shoot && (shoot.project ? <Link href={`/shoots/${shoot.id}`} className={chip}>{shoot.name}</Link> : <span className="text-small text-mute">{shoot.name}</span>)}
                 </li>
               );
             })}

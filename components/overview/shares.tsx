@@ -25,11 +25,11 @@ export function ShareBar({ shares }: { shares: Share[] }) {
           </BarChart>
         </ResponsiveContainer>
       ) : <div aria-hidden className="h-4 rounded-md bg-well" />}
-      <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
+      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap">
         {shares.map(({ label, value, look }) => (
-          <div key={label} className="flex flex-row-reverse items-center gap-1.5">
+          <div key={label} className="flex flex-row-reverse items-center justify-end gap-1.5">
             <dt className="flex items-center gap-1.5 text-tiny text-mute"><span aria-hidden className={`size-2 shrink-0 rounded-full ${look}`} /><span className="truncate">{label}</span></dt>
-            <dd className="text-heading font-medium">{value}</dd>
+            <dd className="min-w-[2ch] text-right text-heading font-medium">{value}</dd>
           </div>
         ))}
       </dl>
@@ -54,7 +54,7 @@ export function Workload({ people }: { people: { user: User; open: number; late:
               <Link href={calendar(user)} style={{ height: ROW }} className="flex items-center gap-2.5 rounded-lg text-small hover:underline">
                 <Avatar user={user} size={28} />
                 <span className="min-w-0 flex-1 truncate font-medium">{user.name}</span>
-                <span>{open}<span className="sr-only"> open{late > 0 && `, ${late} late`}</span></span>
+                <span className="min-w-[2ch] text-right">{open}<span className="sr-only"> open{late > 0 && `, ${late} late`}</span></span>
               </Link>
             </li>
           ))}

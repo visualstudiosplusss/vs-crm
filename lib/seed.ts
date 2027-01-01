@@ -58,7 +58,7 @@ export function seed(now: Stamp): Data {
     return {
       id: code.toLowerCase(),
       project: `p-${name}`,
-      code, name, client, location, date,
+      code, name, client, location, date, space: proposal ? "s-brands" : "s-social",
       endDate: addDays(date, days - 1),
       call: live ? `${pad(liveCall)}:00` : call,
       wrap: live ? `${pad(Math.min(23, hour + 4))}:30` : wrap,
@@ -88,5 +88,5 @@ export function seed(now: Stamp): Data {
     { ...base("Tea harvest", "Ridge Roasters"), creative: "mina", scope: "One film for the website and four reels, before the season starts." },
     { ...base("Harbour launch", "Axis Motors"), creative: "dilan", step: "approval", scope: "A 60 second commercial and photos.", proposal: "The car waits on the quay all night. We only see it when the sun does." },
   );
-  return { users, spaces, projects, shoots, kit: KIT, titles: [], errands: [], leaves: [] };
+  return { users: users.map((user) => ({ ...user, spaces: spaces.map((space) => space.id) })), spaces, projects, shoots, kit: KIT, titles: [], errands: [], leaves: [] };
 }

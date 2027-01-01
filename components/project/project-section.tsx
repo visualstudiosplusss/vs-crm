@@ -29,5 +29,5 @@ export function ProjectSection({ project }: { project: Project }) {
 
 export function NoTasks({ project }: { project: Project }) {
   const { me } = useApp();
-  return <Empty>{can(me, "tasks") && !project.archived ? "Nothing yet. Add a task for each thing to deliver." : "Nothing yet. The project manager adds it."}</Empty>;
+  return <Empty>{can(me, "tasks", project.space) && !project.archived ? "Nothing yet. Add a task for each thing to deliver." : "Nothing yet. The project manager adds it."}</Empty>;
 }

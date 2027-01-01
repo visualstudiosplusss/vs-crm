@@ -30,9 +30,10 @@ export const RIGHTS: Record<Role, Rule[]> = {
   admin: Object.keys(RULES) as Rule[], manager: ["see", "projects", "proposals", "tasks", "shoots"], camera: ["kit"], creative: [], helper: [], editor: [],
 };
 
-/** Whether someone may do this. Their own tasks, shoots and proposals need no rule. */
-export const can = (user: { role: Role; title?: Pick<Title, "rules"> | null; also?: WorkRole[] }, rule: Rule) =>
-  user.role === "admin" || (user.title?.rules ?? RIGHTS[user.role]).includes(rule) || !!user.also?.some((role) => RIGHTS[role].includes(rule));
+/** Whether someone may do this. Their own tasks, shoots and proposals need no rule. For something in a space, give that space: only those who belong to it may. */
+export const can = (user: { role: Role; title?: Pick<Title, "rules"> | null; also?: WorkRole[]; spaces?: string[] }, rule: Rule, space?: string) =>
+  user.role === "admin" || ((space === undefined || !!user.spaces?.includes(space))
+    && ((user.title?.rules ?? RIGHTS[user.role]).includes(rule) || !!user.also?.some((role) => RIGHTS[role].includes(rule))));
 
 /** Whether this is their main role or one of their others. */
 export const does = (user: User, role: Role) => user.role === role || !!user.also?.some((r) => r === role);
@@ -70,10 +71,8 @@ export function isDay(value: string | null | undefined): value is Day {
 export function monthGrid(day: Day): Day[] {
   const first = `${day.slice(0, 7)}-01`;
   const lead = (utc(first).getUTCDay() + 6) % 7;
-  const d = utc(first);
-  const length = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
-  const cells = Math.ceil((lead + length) / 7) * 7;
-  return Array.from({ length: cells }, (_, i) => addDays(first, i - lead));
+  // Always six weeks, so what is below does not jump from month to month.
+  return Array.from({ length: 42 }, (_, i) => addDays(first, i - lead));
 }
 
 export function shiftMonth(day: Day, n: number): Day {
@@ -262,14 +261,14 @@ export function withoutUser(data: Data, userId: string, today: Day): Data {
 }
 
 export const canPickKit = (user: User, shoot: Shoot) =>
-  !shoot.archived && (can(user, "pick") || shoot.crew.camera === user.id);
+  !shoot.archived && (can(user, "pick", shoot.space) || shoot.crew.camera === user.id);
 export const canEditInventory = (user: User) => can(user, "kit");
 export const canLogTime = (user: User, shoot: Shoot) =>
-  !shoot.archived && (can(user, "time") || isOn(shoot, user.id));
+  !shoot.archived && (can(user, "time", shoot.space) || isOn(shoot, user.id));
 
 /** The photographer uploads what was shot, so they say where it is. */
 export const canLinkShoot = (user: User, shoot: Shoot) =>
-  !shoot.archived && (can(user, "shoots") || shoot.crew.camera === user.id);
+  !shoot.archived && (can(user, "shoots", shoot.space) || shoot.crew.camera === user.id);
 
 /** Editors first, because most tasks are theirs. */
 export const byWork = (a: User, b: User) => Number(does(b, "editor")) - Number(does(a, "editor")) || a.name.localeCompare(b.name);

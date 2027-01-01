@@ -19,18 +19,18 @@ export function ManagersOnly({ rule, children }: { rule: Rule; children: React.R
 }
 
 export function NewShootScreen() {
-  const { projects, shoots, archive, today } = useApp();
+  const { me, projects, booked, archive, today } = useApp();
   const params = useSearchParams();
   const asked = params.get("date");
-  const ready = projects.filter(canShoot);
+  const ready = projects.filter((p) => canShoot(p) && can(me, "shoots", p.space));
   const project = ready.find((p) => p.id === params.get("project")) ?? ready[0];
   const date = isDay(asked) ? asked : today;
-  const code = nextCode([...shoots, ...archive]);
+  const code = nextCode([...booked, ...archive]);
   return (
     <ManagersOnly rule="shoots">
       <PageHeader title="New shoot" sub={code} />
       {!project ? <Section title="No project is ready"><Empty href="/projects/new" action="New project">A shoot belongs to a project. Start one with Shooting ticked, or finish the steps before it.</Empty></Section> : <ShootForm shoot={{
-        id: "", project: project.id, code, name: project.name, client: project.client, location: "", date, endDate: date,
+        id: "", project: project.id, code, name: project.name, space: project.space, client: project.client, location: "", date, endDate: date,
         call: "09:00", wrap: "17:00", crew: {}, kit: [], logs: [],
       }} />}
     </ManagersOnly>

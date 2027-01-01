@@ -5,6 +5,7 @@ import { canEditInventory, isOpen } from "@/lib/schedule";
 import { tap, useApp } from "@/lib/store";
 import type { KitItem } from "@/lib/types";
 import { AddKitForm } from "../kit/add-kit-form";
+import { AddButton } from "../ui/add-button";
 import { Empty } from "../ui/empty";
 import { IconButton } from "../ui/icon-button";
 import { PageHeader } from "../ui/page-header";
@@ -24,16 +25,15 @@ export function InventoryScreen() {
 
   return (
     <>
-      <PageHeader title="Kit" count={kit.length} />
+      <PageHeader title="Kit" count={kit.length} action={<AddButton label="Add" title="Add an item">{(close) => <AddKitForm onSaved={close} />}</AddButton>} />
       <div className={modules}>
-        <Section title="Add an item"><AddKitForm /></Section>
         {KIT_CATEGORIES.filter((category) => kit.some((item) => item.category === category)).map((category) => (
           <Section key={category} title={category}>
             <ul className={list}>
               {kit.filter((item) => item.category === category).map((item) => (
                 <li key={item.id} className="flex min-h-14 items-center justify-between gap-4 py-1">
                   <span className="min-w-0 font-medium break-words">{item.name}</span>
-                  <IconButton icon="trash" label={`Remove ${item.name}`} onClick={() => remove(item)} />
+                  <IconButton look="bare" icon="trash" label={`Remove ${item.name}`} onClick={() => remove(item)} />
                 </li>
               ))}
             </ul>

@@ -23,7 +23,7 @@ export async function startTestDb(until = "~") {
     databaseDir: join(dir, "data"), port, user: "test", password: "test", persistent: true,
     initdbFlags: ["--encoding=UTF8", "--locale=C"],
     // Its separate read and write processes can outlive the server on Windows, and then stopping never ends.
-    postgresFlags: ["-c", "io_method=sync"], onLog: () => {}, onError: () => {},
+    postgresFlags: ["-c", "io_method=sync", "-c", "timezone=GMT"], onLog: () => {}, onError: () => {},
   });
   await server.initialise();
   await server.start();

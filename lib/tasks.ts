@@ -56,10 +56,10 @@ export const openTasks = (projects: Project[], keep: (task: Task) => boolean): P
 
 /** Only the person a task is assigned to, and those who manage the project. Also for its link and to-dos. */
 export const canMoveTask = (user: User, project: Project, task: Task) =>
-  !project.archived && (can(user, "tasks") || task.assignee === user.id);
+  !project.archived && (can(user, "tasks", project.space) || task.assignee === user.id);
 /** Some stages only those who manage move tasks into or out of. */
 export const canMoveTo = (user: User, project: Project, task: Task, stageId: string) =>
-  canMoveTask(user, project, task) && (can(user, "tasks") || !project.stages.some((stage) => stage.locked && (stage.id === stageId || stage.id === task.stage)));
+  canMoveTask(user, project, task) && (can(user, "tasks", project.space) || !project.stages.some((stage) => stage.locked && (stage.id === stageId || stage.id === task.stage)));
 export const canComment = (user: User, project: Project, shoots: Shoot[]) =>
-  !project.archived && (can(user, "tasks") || can(user, "see") || project.creative === user.id || project.tasks.some((task) => task.assignee === user.id) ||
+  !project.archived && (can(user, "tasks", project.space) || can(user, "see", project.space) || project.creative === user.id || project.tasks.some((task) => task.assignee === user.id) ||
     shoots.some((shoot) => shoot.project === project.id && isOn(shoot, user.id)));

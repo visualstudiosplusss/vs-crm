@@ -1,4 +1,4 @@
-# VS Shoots
+# Harmon
 
 Plan photo and video shoots: crew, kit, proposals and times. Next.js, Tailwind, Prisma and Postgres on Neon.
 

@@ -32,7 +32,7 @@ export function CrewPicker({ users, busy, crew, from, to, onPick }: {
             return (
               <label key={user.id} className="-mx-2 block rounded-xl px-2 has-checked:bg-ink has-checked:text-white has-disabled:cursor-not-allowed has-disabled:opacity-60 has-focus-visible:outline-2 has-focus-visible:outline-offset-2">
                 <input type="radio" name={role} disabled={!!other} checked={picked} onChange={() => onPick(role, user.id)} className="sr-only" />
-                <Person user={user} detail={other ? `On ${other.name}, ${other.location}` : leave ? `${leaveName(leave)}, ${leaveDates(leave)}` : !does(user, role) && titleOf(user)}>
+                <Person user={user} detail={other ? `On ${[other.name, other.location].filter(Boolean).join(", ")}` : leave ? `${leaveName(leave)}, ${leaveDates(leave)}` : !does(user, role) && titleOf(user)}>
                   <span className="shrink-0 text-small">{other ? "Busy" : picked ? "Assigned" : leave ? <span className={`rounded-full px-2 py-1 text-tiny font-medium ${leaveLook(leave)}`}>{leaveName(leave)}</span> : "Free"}</span>
                 </Person>
               </label>

@@ -6,6 +6,7 @@ import { seesErrands } from "@/lib/errands";
 import { useApp } from "@/lib/store";
 import { ErrandForm } from "../todos/errand-form";
 import { ErrandList } from "../todos/errand-list";
+import { AddButton } from "../ui/add-button";
 import { PageHeader } from "../ui/page-header";
 import { Section } from "../ui/section";
 import { Segmented } from "../ui/segmented";
@@ -23,15 +24,14 @@ export function TodosScreen() {
 
   return (
     <>
-      <PageHeader title="To-dos" sub={manages ? "Small jobs that are not part of a project." : "Small jobs that are not part of a project. Project managers can see them too."} />
+      <PageHeader title="To-dos" sub={manages ? "Small jobs that are not part of a project." : "Small jobs that are not part of a project. Project managers can see them too."}
+        action={<AddButton label="New" title="New to-do">{(close) => <ErrandForm onSaved={(who) => { if (who !== me.id && can(me, "tasks")) setShow("all"); close(); }} />}</AddButton>} />
       {manages && (
         <div className="mb-4 lg:max-w-md">
           <Segmented label="Show" value={show} onChange={setShow} options={[{ value: "mine", label: `Mine (${mine.length})` }, { value: "all", label: `Everyone (${open.length})` }]} />
         </div>
       )}
-      <div className="grid grid-cols-1 items-start gap-4 *:min-w-0 lg:grid-cols-[1fr_2fr]">
-        <Section title="New to-do"><ErrandForm onSaved={(who) => { if (who !== me.id && can(me, "tasks")) setShow("all"); }} /></Section>
-        <div className="grid grid-cols-1 gap-4 *:min-w-0">
+      <div className="grid max-w-3xl grid-cols-1 gap-4 *:min-w-0">
           {!all && <Section title="Your to-dos" count={mine.length}>{mine.length ? <ErrandList errands={mine} /> : <p className="text-mute">Nothing to do. Add something you want to remember.</p>}</Section>}
           {all && !open.length && <Section title="Everyone's to-dos"><p className="text-mute">Nobody has an open to-do.</p></Section>}
           {all && nobody.length > 0 && <Section title="Nobody yet" count={nobody.length}><ErrandList errands={nobody} /></Section>}
@@ -45,7 +45,6 @@ export function TodosScreen() {
               <ErrandList errands={done} />
             </details>
           )}
-        </div>
       </div>
     </>
   );

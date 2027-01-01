@@ -13,11 +13,11 @@ export function MonthCard({ day, until, today, shoots, tasks, leaves, onPick }: 
 }) {
   return (
     <section className="rounded-block pane p-4 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-2 pt-2">
-        <div key={day.slice(0, 7)} className="rise"><Headline as="h2" size="text-title" sub={day.slice(0, 4)}>{formatDay(day, { month: "long" })}</Headline></div>
-        <div className="flex gap-1">
+      <div className="flex items-start justify-between gap-2 pt-2">
+        <div key={day.slice(0, 7)} className="rise min-w-0"><Headline as="h2" size="text-title" sub={day.slice(0, 4)}>{formatDay(day, { month: "long" })}</Headline></div>
+        <div className="flex shrink-0 gap-1">
           <button type="button" onClick={() => onPick(shiftMonth(day, -1))} aria-label="Previous month" className={monthButton}><Icon name="left" size={20} /></button>
-          <button type="button" onClick={() => onPick(today)} className={`${monthButton} px-4`}>Today</button>
+          <button type="button" onClick={() => onPick(today)} className={`${monthButton} px-3 sm:px-4`}>Today</button>
           <button type="button" onClick={() => onPick(shiftMonth(day, 1))} aria-label="Next month" className={monthButton}><Icon name="right" size={20} /></button>
         </div>
       </div>

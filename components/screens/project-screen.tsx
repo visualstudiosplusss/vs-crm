@@ -53,7 +53,7 @@ export function ProjectScreen({ id }: { id: string }) {
     <WithProject id={id}>
       {(project) => {
         const open = project.tasks.find((task) => task.id === params.get("task"));
-        const plans = !project.archived && can(me, "tasks"), edits = !project.archived && can(me, "projects");
+        const plans = !project.archived && can(me, "tasks", project.space), edits = !project.archived && can(me, "projects", project.space);
         const pinned = !!me.pins?.includes(id);
         const archive = async () => { if (confirm(`Archive ${project.name}? Its shoots are archived too, which frees their crew and kit.`)) setNotice((await save({ do: "archiveProject", id })).error ?? ""); };
         return (
@@ -114,7 +114,7 @@ function NextUp({ project }: { project: Project }) {
 
 function Overview({ project }: { project: Project }) {
   const { me, shoots, archive } = useApp();
-  const edits = can(me, "projects") && !project.archived, books = can(me, "shoots") && canShoot(project);
+  const edits = can(me, "projects", project.space) && !project.archived, books = can(me, "shoots", project.space) && canShoot(project);
   const own = (project.archived ? archive : shoots).filter((shoot) => shoot.project === project.id).sort(byDate);
   const asksClient = project.steps.includes("proposal") || project.steps.includes("approval");
   return (
@@ -150,7 +150,7 @@ function Archived({ project }: { project: Project }) {
   return (
     <Section title="Archived" className="mb-4">
       <p className="text-mute">Hidden from every list. Restoring brings all of its shoots back, without people or kit that are on another shoot by then.</p>
-      {can(me, "projects") && (
+      {can(me, "projects", project.space) && (
         <div className="mt-4 flex flex-wrap gap-2">
           <button onClick={() => run("restoreProject")} className={button()}><Icon name="undo" size={20} /> Restore</button>
           <button onClick={() => { if (confirm(`Delete ${project.name} for good? Its proposal, PDFs, shoots, recorded times and tasks go too. This cannot be undone.`)) run("deleteProject"); }} className={`${button("line")} text-red`}><Icon name="trash" size={20} /> Delete</button>

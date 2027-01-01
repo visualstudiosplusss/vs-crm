@@ -8,6 +8,7 @@ import type { Project, Space, User } from "@/lib/types";
 import { SpaceDialog } from "../project/space-dialog";
 import { FillIcon } from "../project/task-labels";
 import { Avatar } from "../ui/avatar";
+import { Logo } from "../ui/logo";
 import { Icon } from "../ui/icon";
 import { Count } from "../ui/section";
 import { isCurrent, type NavLink } from "./links";
@@ -92,8 +93,7 @@ function Menu({ links, pathname, me, phone }: Nav & { phone?: boolean }) {
   return (
     <>
       {phone ? own : <Link href="/" className="flex shrink-0 items-center gap-2.5 px-5 pt-5 pb-3">
-        <span aria-hidden className="grid size-8 place-items-center rounded-lg bg-ink text-tiny font-extrabold text-white">VS</span>
-        <span className="truncate text-lead font-extrabold">Visual Studios+</span>
+        <Logo size={28} /><span className="truncate text-heading">Harmon</span>
       </Link>}
       <label className="relative mx-3 mb-1 block shrink-0">
         <span className="sr-only">Find a project</span>
@@ -123,21 +123,23 @@ function Menu({ links, pathname, me, phone }: Nav & { phone?: boolean }) {
               {spaces.map((space) => {
                 const { id, name } = space;
                 const inside = rest.filter((project) => project.space === id);
-                if (!inside.length && !manages) return null;
+                // Someone with work in another space only looks around there.
+                const own = create && can(me, "projects", id);
+                if (!inside.length && !me.spaces?.includes(id) && !own) return null;
                 return (
                   <div key={id} className="relative">
                     <details open className="group/space">
                       {/* The name opens the space, the rest of the line folds it. */}
-                      <summary className={`${ROW} ${create ? "pr-18 max-md:pr-26" : ""} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+                      <summary className={`${ROW} ${own ? "pr-18 max-md:pr-26" : ""} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
                         <span className="-mx-1 text-mute transition-transform group-open/space:rotate-90"><Icon name="next" size={12} /></span>
                         <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-lg text-tiny font-extrabold text-ink ${TONES[parseInt(id.slice(0, 8), 16) % TONES.length]}`}>{name.charAt(0).toUpperCase()}</span>
                         <Link href={`/projects#space-${id}`} title={name} className="flex min-w-0 items-center gap-1.5 text-ink hover:underline"><span className="truncate">{name}</span><Count>{inside.length}</Count></Link>
                       </summary>
-                      <div className="pl-3">{!inside.length && create ? <Link href={`/projects/new?space=${id}`} className={ROW}><span className="grid w-5 place-items-center"><Icon name="plus" size={16} /></span> New project</Link> : <Projects projects={inside} pathname={pathname} me={me} most={6} />}</div>
+                      <div className="pl-3">{!inside.length && own ? <Link href={`/projects/new?space=${id}`} className={ROW}><span className="grid w-5 place-items-center"><Icon name="plus" size={16} /></span> New project</Link> : <Projects projects={inside} pathname={pathname} me={me} most={6} />}</div>
                     </details>
-                    {create && (
+                    {own && (
                       <div className="absolute top-1.5 right-1.5 flex gap-1 max-md:top-0 max-md:right-0">
-                        <button type="button" aria-label={`Edit space ${name}`} title="Rename or remove" onClick={() => setEditing({ space })} className="grid size-7 place-items-center rounded-full text-mute press hover:text-ink max-md:size-11"><Icon name="more" size={16} /></button>
+                        <button type="button" aria-label={`Edit space ${name}`} title={me.role === "admin" ? "People, name or remove" : "Rename or remove"} onClick={() => setEditing({ space })} className="grid size-7 place-items-center rounded-full text-mute press hover:text-ink max-md:size-11"><Icon name="more" size={16} /></button>
                         <Link href={`/projects/new?space=${id}`} aria-label={`New project in ${name}`} title={`New project in ${name}`} className={SMALL}><Icon name="plus" size={16} /></Link>
                       </div>
                     )}

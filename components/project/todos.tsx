@@ -16,7 +16,7 @@ export function Todos({ project, task, short }: { project: Project; task: Task; 
   const [adding, setAdding] = useState(!short);
   const [error, setError] = useState("");
   const [sending, setSending] = useState<string[]>([]);
-  const plans = can(me, "tasks") && !project.archived;
+  const plans = can(me, "tasks", project.space) && !project.archived;
   const ticks = canMoveTask(me, project, task);
   const done = task.todos.filter((todo) => todo.done).length;
 

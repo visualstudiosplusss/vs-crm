@@ -6,6 +6,7 @@ import { isOn } from "@/lib/schedule";
 import { tap, useApp } from "@/lib/store";
 import type { Leave } from "@/lib/types";
 import { LeaveForm } from "../leave/leave-form";
+import { AddButton } from "../ui/add-button";
 import { Icon } from "../ui/icon";
 import { IconButton } from "../ui/icon-button";
 import { PageHeader } from "../ui/page-header";
@@ -29,7 +30,7 @@ export function LeaveScreen() {
         return (
           <li key={leave.id} className="py-1">
             <Person user={user} detail={<span className="whitespace-normal">{leaveName(leave)}, {leaveDates(leave)}</span>}>
-              {(approvesLeave(me) || leave.who === me.id) && <IconButton icon="trash" label={`Remove leave of ${user.name}, ${leaveDates(leave)}`} onClick={() => { if (confirm(`Remove this leave of ${user.name}, ${leaveDates(leave)}?`)) tap({ do: "removeLeave", id: leave.id }); }} />}
+              {(approvesLeave(me) || leave.who === me.id) && <IconButton look="bare" icon="trash" label={`Remove leave of ${user.name}, ${leaveDates(leave)}`} onClick={() => { if (confirm(`Remove this leave of ${user.name}, ${leaveDates(leave)}?`)) tap({ do: "removeLeave", id: leave.id }); }} />}
             </Person>
             {booked.map((shoot) => <p key={shoot.id} className="pb-2 pl-13 text-small text-red-deep">Booked on <Link href={`/shoots/${shoot.id}`} className="font-medium underline underline-offset-4">{shoot.name}</Link> then</p>)}
             {leave.status === "pending" && approvesLeave(me) && (
@@ -45,16 +46,14 @@ export function LeaveScreen() {
 
   return (
     <>
-      <PageHeader title="Leave" sub={all ? "Who is away, and when." : "The days you are away, and whether they are approved."} />
-      <div className="grid grid-cols-1 items-start gap-4 *:min-w-0 lg:grid-cols-[1fr_2fr]">
-        <Section title={approvesLeave(me) ? "Add leave" : "Ask for leave"}><LeaveForm /></Section>
-        <div className="grid grid-cols-1 gap-4 *:min-w-0">
+      <PageHeader title="Leave" sub={all ? "Who is away, and when." : "The days you are away, and whether they are approved."}
+        action={<AddButton label={approvesLeave(me) ? "Add" : "Ask"} title={approvesLeave(me) ? "Add leave" : "Ask for leave"}>{(close) => <LeaveForm onSaved={close} />}</AddButton>} />
+      <div className="grid max-w-3xl grid-cols-1 gap-4 *:min-w-0">
           {waiting.length > 0 && <Section title={approvesLeave(me) ? "To approve" : "Pending"} count={waiting.length}>{rows(waiting)}</Section>}
           {now.length > 0 && <Section title="Today" count={now.length}>{rows(now)}</Section>}
           <Section title="Coming up" count={next.length}>{next.length ? rows(next) : <p className="text-mute">No leave planned.</p>}</Section>
           {declined.length > 0 && <Section title="Declined" count={declined.length}>{rows(declined)}</Section>}
           {past.length > 0 && <details className="rounded-block pane p-4 sm:p-5"><summary className="min-h-8 cursor-pointer text-lead font-extrabold">Past year <span className="text-mute">({past.length})</span></summary>{rows(past)}</details>}
-        </div>
       </div>
     </>
   );

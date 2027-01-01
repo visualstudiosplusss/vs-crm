@@ -6,7 +6,6 @@ import { signOut } from "@/lib/session";
 import { useApp } from "@/lib/store";
 import { NotificationsSection } from "../account/notifications";
 import { ShootRows } from "../shoots/shoot-rows";
-import { BlockLink } from "../ui/block-link";
 import { Empty } from "../ui/empty";
 import { PageHeader } from "../ui/page-header";
 import { Section } from "../ui/section";
@@ -20,13 +19,8 @@ export function MeScreen() {
 
   return (
     <>
-      <PageHeader title={me.name.split(" ")[0]} sub={titleOf(me)}><p className="mt-4 lg:mt-0">{me.name}, {me.email}</p></PageHeader>
+      <PageHeader title={me.name.split(" ")[0]} sub={<span className="break-words">{titleOf(me)}, {me.email}</span>} />
       <div className={modules}>
-        {me.role === "admin" && <BlockLink href="/people" tone="bg-amber-soft!">Accounts and roles</BlockLink>}
-        {me.role === "admin" && <BlockLink href="/kit">Kit</BlockLink>}
-        {can(me, "see") && <BlockLink href="/overview" tone="bg-green-soft!">Project timeline</BlockLink>}
-        {can(me, "see") && <BlockLink href="/team">Team tasks</BlockLink>}
-        {can(me, "see") && <BlockLink href="/calendar?view=people">Who is free</BlockLink>}
         {!can(me, "see") && (next.length > 0 || me.role !== "editor" || me.also) && <Section title="Your shoots">{next.length ? <ShootRows shoots={next} /> : <Empty>Nothing assigned yet.</Empty>}</Section>}
         {past.length > 0 && <Section title="Past shoots"><ShootRows shoots={past} /></Section>}
         <NotificationsSection />

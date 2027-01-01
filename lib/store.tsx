@@ -11,7 +11,7 @@ type Context = { data: Data; now: Stamp; userId: string };
 const StoreContext = createContext<Context | null>(null);
 
 /** Shown before the server answers, and taken back if it says no. The rest waits, because the server has a say in the result. */
-const AT_ONCE: Change["do"][] = ["archive", "startDay", "endDay", "undoDay", "setProposal", "removeFile", "setKit", "setRole", "setAlso", "removeKit", "stepBack", "finishStep", "renameSpace", "editTask", "moveTask", "tickTodo", "removeTodo", "deleteTask", "editStage", "moveColumn", "deleteStage", "removeTitle", "editErrand", "tickErrand", "deleteErrand", "answerLeave", "removeLeave"];
+const AT_ONCE: Change["do"][] = ["archive", "startDay", "endDay", "undoDay", "setProposal", "removeFile", "setKit", "setRole", "setAlso", "removeKit", "stepBack", "finishStep", "renameSpace", "editTask", "moveTask", "tickTodo", "removeTodo", "deleteTask", "editStage", "moveColumn", "deleteStage", "removeTitle", "editErrand", "tickErrand", "deleteErrand", "answerLeave", "removeLeave", "joinSpace"];
 
 /** What the server last said, for the person signed in here. */
 let saved: { userId: string; data: Data; at: number } | undefined;
@@ -99,7 +99,7 @@ function subscribeToClock(listener: () => void) {
 export function useApp() {
   const context = useContext(StoreContext);
   if (!context) throw new Error("useApp needs StoreProvider");
-  const { users, spaces, projects, shoots, kit, titles, errands, leaves } = useSyncExternalStore(
+  const { users, spaces, projects, shoots, kit, titles, errands, leaves, hidden } = useSyncExternalStore(
     subscribe,
     () => (saved?.userId === context.userId && shown) || context.data,
     () => context.data,
@@ -117,6 +117,8 @@ export function useApp() {
     projects: projects.filter((project) => !project.archived),
     oldProjects: projects.filter((project) => project.archived),
     shoots: shoots.filter((shoot) => !shoot.archived),
+    /** All shoots that take people and kit, with those in spaces this person does not see. Only to see who and what is free. */
+    booked: [...shoots.filter((shoot) => !shoot.archived), ...(hidden ?? [])],
     archive: shoots.filter((shoot) => shoot.archived),
     kit: kit.filter((item) => !item.removed),
     allKit: kit,

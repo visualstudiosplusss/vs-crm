@@ -23,6 +23,7 @@ export async function fillDatabase(db: PrismaClient, { users, kit, spaces, proje
     db.client.createMany({ data: rows(clients) }),
     db.location.createMany({ data: rows(locations) }),
     db.space.createMany({ data: spaces.map((space) => ({ ...space, id: id(space.id) })) }),
+    db.spaceMember.createMany({ data: users.flatMap((user) => (user.spaces ?? []).map((space) => ({ spaceId: id(space), userId: id(user.id) }))) }),
     db.project.createMany({ data: projects.map((p) => projectRow({ ...p, id: id(p.id), space: id(p.space), creative: p.creative && id(p.creative) }, clients.get(p.client)!)) }),
     db.shoot.createMany({
       data: shoots.map((s) => ({

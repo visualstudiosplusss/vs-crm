@@ -20,13 +20,13 @@ export function KitScreen({ id }: { id: string }) {
 }
 
 function KitPicker({ shoot }: { shoot: Shoot }) {
-  const { me, shoots, kit } = useApp();
+  const { me, booked, kit } = useApp();
   const back = `/shoots/${shoot.id}`;
   if (!canPickKit(me, shoot)) {
     return <Section title="Kit"><Empty href={back} action="Back to the shoot">Only the camera person on this shoot can change its kit.</Empty></Section>;
   }
 
-  const taken = takenKit(shoots, shoot.date, shoot.endDate, shoot.id);
+  const taken = takenKit(booked, shoot.date, shoot.endDate, shoot.id);
   const toggle = (id: string) =>
     tap({ do: "setKit", id: shoot.id, item: id, on: !shoot.kit.includes(id) });
 

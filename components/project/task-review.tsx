@@ -22,7 +22,7 @@ export function TaskReview({ project, task, short }: { project: Project; task: T
   const last = lastReview(task);
 
   if (!project.stages[at]?.review) return last && short ? <div className="mt-2"><Verdict approved={last.approved!} />{!last.approved && <p className="mt-2 line-clamp-3 text-small break-words whitespace-pre-line">{last.text}</p>}</div> : null;
-  if (!can(me, "tasks") || project.archived) return <p className="mt-2 text-small text-mute">With the client</p>;
+  if (!can(me, "tasks", project.space) || project.archived) return <p className="mt-2 text-small text-mute">With the client</p>;
 
   const size = `w-full ${short ? "min-h-10! text-small!" : ""}`;
   const answer = async (approved: boolean, text = "") => {

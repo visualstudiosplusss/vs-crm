@@ -18,16 +18,13 @@ export function ErrandForm({ errand, onSaved }: { errand?: Errand; onSaved: (who
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget, values = new FormData(form);
+    const values = new FormData(event.currentTarget);
     const fields = { text: String(values.get("text")).trim(), who: who || null, due: String(values.get("due")) || null };
     setSaving(true);
     const result = await save(errand ? { do: "editErrand", id: errand.id, errand: fields } : { do: "addErrand", errand: fields });
     setSaving(false);
     setError(result.error ?? "");
-    if (result.error) return;
-    // The person stays, because lists for someone are typed in one go.
-    form.reset();
-    onSaved(who);
+    if (!result.error) onSaved(who);
   }
 
   return (

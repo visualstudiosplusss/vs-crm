@@ -7,7 +7,7 @@ import type { Rule } from "../types.ts";
 const id = z.uuid();
 const text = (max: number) => z.string().trim().min(1).max(max);
 // "2027-02-31" is a valid Date in JavaScript (3 March), so the day has to read back the same.
-const day = z.string().refine((value) => isDay(value) && new Date(`${value}T00:00Z`).toISOString().startsWith(value));
+export const changeDay = z.string().refine((value) => isDay(value) && new Date(`${value}T00:00Z`).toISOString().startsWith(value));
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const role = z.enum(["admin", "manager", "creative", "camera", "helper", "editor"]);
 const rules = z.array(z.enum(Object.keys(RULES) as [Rule, ...Rule[]])).max(20);
@@ -21,8 +21,8 @@ const shoot = z.strictObject({
   code: text(30).toUpperCase(),
   name: text(120),
   location: text(200),
-  date: day,
-  endDate: day,
+  date: changeDay,
+  endDate: changeDay,
   call: time,
   wrap: time,
   crew: z.strictObject({ creative: id, camera: id, helper: id }).partial(),
@@ -43,13 +43,13 @@ const link = z.url({ protocol: /^https?$/ }).max(1000).nullable();
 const task = z.strictObject({
   title: text(120),
   assignee: id.nullable(),
-  start: day.nullable(),
-  due: day.nullable(),
+  start: changeDay.nullable(),
+  due: changeDay.nullable(),
   link,
   details: text(5000).nullable(),
   priority: z.enum(["urgent", "high", "low"]).nullable(),
 }).partial();
-const errand = z.strictObject({ text: text(200), who: id.nullable(), due: day.nullable() });
+const errand = z.strictObject({ text: text(200), who: id.nullable(), due: changeDay.nullable() });
 const note = text(2000);
 const shortName = text(40);
 // A step, or the id of a stage.
@@ -58,6 +58,7 @@ const column = z.union([id, z.enum(STEPS)]);
 /** Everything the app can change. Anything else sent to the server is refused. */
 export const changeInput = z.discriminatedUnion("do", [
   z.strictObject({ do: z.literal("addSpace"), name: shortName }),
+  z.strictObject({ do: z.literal("joinSpace"), id, space: id, on: z.boolean() }),
   z.strictObject({ do: z.literal("renameSpace"), id, name: shortName }),
   z.strictObject({ do: z.literal("deleteSpace"), id }),
   // Everything to deliver by name, like "Reel 1".
@@ -71,7 +72,7 @@ export const changeInput = z.discriminatedUnion("do", [
   z.strictObject({ do: z.enum(["archiveProject", "restoreProject", "deleteProject"]), id }),
   z.strictObject({ do: z.literal("createShoot"), shoot }),
   z.strictObject({ do: z.literal("editShoot"), id, shoot: shoot.omit({ project: true }).partial() }),
-  z.strictObject({ do: z.literal("reschedule"), id, date: day, call: time, wrap: time }),
+  z.strictObject({ do: z.literal("reschedule"), id, date: changeDay, call: time, wrap: time }),
   z.strictObject({ do: z.enum(["archive", "restore", "deleteShoot", "startDay", "endDay", "undoDay"]), id }),
   z.strictObject({ do: z.literal("linkShoot"), id, link }),
   z.strictObject({ do: z.literal("setProposal"), id, text: proposal }),
@@ -93,8 +94,8 @@ export const changeInput = z.discriminatedUnion("do", [
   z.strictObject({ do: z.literal("deleteStage"), id, stage: id }),
   // Someone without an account, to give work to.
   z.strictObject({ do: z.literal("addName"), name: text(80), role: role.exclude(["admin", "manager"]) }),
-  z.strictObject({ do: z.literal("giveAccount"), id, email, role, title: id.optional(), also: also.optional(), password }),
-  z.strictObject({ do: z.literal("addUser"), name: text(80), email, role, title: id.optional(), also: also.optional(), password }),
+  z.strictObject({ do: z.literal("giveAccount"), id, email, role, title: id.optional(), also: also.optional(), spaces: z.array(id).max(200).optional(), password }),
+  z.strictObject({ do: z.literal("addUser"), name: text(80), email, role, title: id.optional(), also: also.optional(), spaces: z.array(id).max(200).optional(), password }),
   z.strictObject({ do: z.literal("setRole"), id, role, title: id.optional() }),
   z.strictObject({ do: z.literal("setAlso"), id, also }),
   z.strictObject({ do: z.literal("removeUser"), id }),
@@ -108,7 +109,7 @@ export const changeInput = z.discriminatedUnion("do", [
   z.strictObject({ do: z.literal("editErrand"), id, errand }),
   z.strictObject({ do: z.literal("tickErrand"), id, done: z.boolean() }),
   z.strictObject({ do: z.literal("deleteErrand"), id }),
-  z.strictObject({ do: z.literal("addLeave"), leave: z.strictObject({ who: id, from: day, to: day, start: time.nullable(), end: time.nullable() }) }),
+  z.strictObject({ do: z.literal("addLeave"), leave: z.strictObject({ who: id, from: changeDay, to: changeDay, start: time.nullable(), end: time.nullable() }) }),
   z.strictObject({ do: z.literal("answerLeave"), id, approved: z.boolean() }),
   z.strictObject({ do: z.literal("removeLeave"), id }),
   z.strictObject({ do: z.literal("addKit"), name: text(60), category: z.enum(KIT_CATEGORIES) }),

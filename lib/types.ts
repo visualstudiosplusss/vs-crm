@@ -11,6 +11,8 @@ export type Title = { id: string; name: string; role: Role; rules: Rule[] };
 
 export type User = {
   id: string;
+  /** The spaces they belong to. Admins are at home in all of them. */
+  spaces?: string[];
   name: string;
   email: string;
   role: Role;
@@ -118,6 +120,8 @@ export type Shoot = {
   project: string;
   code: string;
   name: string;
+  /** The space of its project. */
+  space: string;
   /** The project's client. */
   client: string;
   location: string;
@@ -147,4 +151,6 @@ export type Errand = { id: string; text: string; /** Who does it, if anyone yet.
 /** Days someone is away, first and last. With times, "HH:MM", it is a short leave on one day. It counts once a project manager or admin approves it. */
 export type Leave = { id: string; who: string; from: Day; to: Day; start?: string; end?: string; status: "pending" | "approved" | "declined" };
 
-export type Data = { users: User[]; spaces: Space[]; projects: Project[]; shoots: Shoot[]; kit: KitItem[]; titles: Title[]; errands: Errand[]; leaves: Leave[] };
+export type Data = { users: User[]; spaces: Space[]; projects: Project[]; shoots: Shoot[]; kit: KitItem[]; titles: Title[]; errands: Errand[]; leaves: Leave[];
+  /** Shoots in spaces someone does not see, without what they are about. They only say who and what is taken. */
+  hidden?: Shoot[] };

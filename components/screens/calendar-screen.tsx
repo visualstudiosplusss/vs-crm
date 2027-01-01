@@ -29,7 +29,7 @@ type View = (typeof VIEWS)[number]["value"];
 
 /** Those who manage see everyone's work, or one person's. Everybody else sees their own. */
 export function CalendarScreen() {
-  const { me, users, everyone, projects, shoots, leaves, now, today } = useApp();
+  const { me, users, everyone, projects, shoots, booked, leaves, now, today } = useApp();
   const params = useSearchParams();
   const manages = can(me, "see");
   const asked = params.get("date");
@@ -56,7 +56,7 @@ export function CalendarScreen() {
       {/* First on the page, so it rests where it floats and never moves, however far down you were. Wide screens have room for it beside the title. */}
       {views.length > 0 && <div className={`${pinned} max-md:mb-3 xl:mb-0 xl:h-0 xl:before:hidden`}><div className="mx-auto w-full max-w-md"><Segmented label="Show" options={views} value={view} onChange={(next) => go(day, next)} /></div></div>}
       {/* Phones go straight to the month; the title is still read out there. */}
-      <div className="max-md:sr-only"><PageHeader title={person ? (person.id === me.id ? "Your calendar" : person.name) : "Calendar"} sub={<><Mark tint="pink">{monthShoots} {monthShoots === 1 ? "shoot" : "shoots"}</Mark> and <Mark tint="amber">{monthTasks} {monthTasks === 1 ? "task" : "tasks"}</Mark> due this month</>} /></div>
+      <div className="max-md:sr-only"><PageHeader title={person ? (person.id === me.id ? "Your calendar" : person.name) : "Calendar"} sub={<><Mark steady tint="pink">{monthShoots} {monthShoots === 1 ? "shoot" : "shoots"}</Mark> and <Mark steady tint="amber">{monthTasks} {monthTasks === 1 ? "task" : "tasks"}</Mark> due this month</>} /></div>
       {manages && (
         <label className="mb-4 flex items-center gap-3 px-2 md:max-w-md md:px-0">
           <span className="shrink-0 text-small font-medium">Whose timeline</span>
@@ -73,11 +73,12 @@ export function CalendarScreen() {
         <section className={`min-w-0 rounded-block pane px-4 pb-4 sm:px-6 sm:pb-6 ${view === "people" ? "-order-1" : "xl:h-0 xl:min-h-full xl:overflow-y-auto"}`}>
           {/* The day stays in sight while the rest scrolls, below the switch when the whole page does. */}
           <div className={`sticky z-5 ${views.length ? "top-15 md:top-17" : "top-0"} ${view === "people" ? "" : "xl:top-0"} -mx-4 rounded-t-block bg-white px-4 pt-4 pb-2 sm:-mx-6 sm:px-6 sm:pt-6`}>
-            <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <h2 key={day} className="rise text-heading">{formatDay(day, { weekday: "long" })} <span className="text-mute">{formatDay(day, { day: "numeric", month: "long" })}</span></h2>
-              {view === "people" && <span className="ml-auto flex gap-1 max-md:hidden"><IconButton icon="left" label="Week before" onClick={() => go(addDays(day, -7))} /><IconButton icon="right" label="Week after" onClick={() => go(addDays(day, 7))} /></span>}
+            <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2">
+              <h2 key={day} className="rise mr-auto text-heading max-md:w-full">{formatDay(day, { weekday: "long" })} <span className="text-mute">{formatDay(day, { day: "numeric", month: "long" })}</span></h2>
+              {view === "people" && <span className="flex gap-1 max-md:hidden"><IconButton icon="left" label="Week before" onClick={() => go(addDays(day, -7))} /><IconButton icon="right" label="Week after" onClick={() => go(addDays(day, 7))} /></span>}
               <Link href="/leave" className={chip}>Leave</Link>
-              {can(me, "shoots") && day >= today && <Link href={`/shoots/new?date=${day}`} className={`${chip} gap-2`}><Icon name="plus" size={16} /> Plan a shoot</Link>}
+              {/* Past days keep its place, so the buttons beside it do not move. */}
+              {can(me, "shoots") && <Link href={`/shoots/new?date=${day}`} className={`${chip} gap-2 ${day < today ? "invisible" : ""}`}><Icon name="plus" size={16} /> Plan a shoot</Link>}
             </div>
           </div>
           <div key={`${day}${view}${person?.id}`} className="rise pt-2">
@@ -86,8 +87,8 @@ export function CalendarScreen() {
           {view === "shoots" && person && <PersonWork day={day} shoots={seen} tasks={tasks} leaves={away} onPick={(date) => go(date)} />}
           {view === "shoots" && !person && (dayShoots.length ? <DayTimeline date={day} shoots={dayShoots} users={everyone} now={now} /> : <Empty>No shoots on this day.</Empty>)}
           {view === "shoots" && due.length > 0 && <div className="mt-6"><h3 className="text-small text-mute">Due this day</h3><TaskRows tasks={due} /></div>}
-          {view === "people" && <EveryoneWork day={day} users={users} shoots={shoots} tasks={tasks} leaves={current} onPick={(date) => go(date)} onPerson={(id) => go(day, "shoots", id)} />}
-          {view === "kit" && <DayKit shoots={shoots} day={day} />}
+          {view === "people" && <EveryoneWork day={day} users={users} shoots={booked} tasks={tasks} leaves={current} onPick={(date) => go(date)} onPerson={(id) => go(day, "shoots", id)} />}
+          {view === "kit" && <DayKit day={day} />}
           </div>
         </section>
       </div>

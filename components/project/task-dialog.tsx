@@ -22,7 +22,7 @@ import { Deadline, PriorityPill, StageName } from "./task-labels";
 export function TaskDialog({ project, task, onClose }: { project: Project; task: Task; onClose: () => void }) {
   const { me, everyone: users, today } = useApp();
   const [editing, setEditing] = useState(false);
-  const plans = can(me, "tasks") && !project.archived;
+  const plans = can(me, "tasks", project.space) && !project.archived;
   const moves = canMoveTask(me, project, task);
   const who = users.find((user) => user.id === task.assignee);
 

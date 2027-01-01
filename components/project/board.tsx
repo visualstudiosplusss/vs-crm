@@ -41,7 +41,7 @@ export function Board({ project, onOpen, onStage }: Props) {
   const [held, setHeld] = useState<string>();
   const tasks = draft ?? project.tasks;
   const heldTask = tasks.find((task) => task.id === held);
-  const plans = can(me, "tasks") && !project.archived;
+  const plans = can(me, "tasks", project.space) && !project.archived;
   const columns = columnsOf(project);
 
   // A new stage lands before the last one, often off the screen, so the board goes to it.

@@ -11,7 +11,7 @@ import { Segmented } from "../ui/segmented";
 import { button, field } from "../ui/styles";
 
 /** Adds leave: whole days, or a few hours of one day. */
-export function LeaveForm() {
+export function LeaveForm({ onSaved }: { onSaved: () => void }) {
   const { me, users, today } = useApp();
   const [who, setWho] = useState(me.id);
   const [kind, setKind] = useState<"full" | "short">("full");
@@ -28,6 +28,7 @@ export function LeaveForm() {
     const result = await save({ do: "addLeave", leave: { who, from, to: short ? from : to, start: short ? String(values.get("start")) : null, end: short ? String(values.get("end")) : null } });
     setSaving(false);
     setError(result.error ?? "");
+    if (!result.error) onSaved();
   }
 
   return (

@@ -18,6 +18,7 @@ export function linksFor(user: User): NavLink[] {
     { href: "/shoots", label: "Shoots", icon: "camera", phone: false },
     can(user, "see") && { href: "/overview", label: "Project timeline", icon: "chart", phone: false, manage: true },
     can(user, "see") && { href: "/team", label: "Team tasks", icon: "todo", phone: false, manage: true },
+    user.role === "admin" && { href: "/report", label: "Daily report", icon: "report", phone: false, manage: true },
     // Only the camera person needs it daily.
     canEditInventory(user) && { href: "/kit", label: "Kit", icon: "box", phone: does(user, "camera"), manage: can(user, "see") },
     user.role === "admin" && { href: "/people", label: "Accounts", icon: "people", phone: false, manage: true },

@@ -14,10 +14,10 @@ test("dates cross month and year ends", () => {
   assert.equal(addDays("2026-12-31", 1), "2027-01-01");
   assert.equal(shiftMonth("2026-01-31", 1), "2026-02-01");
   assert.equal(shiftMonth("2026-01-31", -1), "2025-12-01");
-  assert.equal(monthGrid("2027-02-10").length, 28);
+  assert.equal(monthGrid("2027-02-10").length, 42);
   const grid = monthGrid(today);
   assert.equal(grid[0], "2026-11-30");
-  assert.equal(grid.at(-1), "2027-01-03");
+  assert.equal(grid.at(-1), "2027-01-10");
 });
 
 test("durations work past midnight", () => {

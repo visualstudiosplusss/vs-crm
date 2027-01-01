@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { busyPeople, CREW_ROLES, dayCount, moveTo, takenKit } from "@/lib/schedule";
+import { busyPeople, can, CREW_ROLES, dayCount, moveTo, takenKit } from "@/lib/schedule";
 import { canShoot } from "@/lib/projects";
 import { save as send, useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
@@ -17,14 +17,14 @@ const FIELDS = ["code", "name", "location", "date", "endDate", "call", "wrap", "
 
 /** Creates a shoot, or edits one when `shoot.id` is set. `start` fills the form with other values than the saved ones. */
 export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoot }) {
-  const { users, projects, shoots, archive } = useApp();
+  const { me, users, projects, shoots, booked, archive } = useApp();
   const router = useRouter();
   const [draft, setDraft] = useState(start);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const busy = busyPeople(shoots, draft.date, draft.endDate, shoot.id);
-  const taken = takenKit(shoots, draft.date, draft.endDate, shoot.id);
+  const busy = busyPeople(booked, draft.date, draft.endDate, shoot.id);
+  const taken = takenKit(booked, draft.date, draft.endDate, shoot.id);
   const lostKit = draft.kit.filter((id) => taken.has(id)).length;
   // Someone picked earlier drops out if the new date clashes for them.
   const crew: Shoot["crew"] = {};
@@ -99,7 +99,7 @@ export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoo
                   // A name someone typed stays, one that came from the project follows it.
                   set({ project: e.target.value, ...(draft.name === nameOf(draft.project) && { name: nameOf(e.target.value) }) });
                 }} className={field}>
-                  {projects.filter(canShoot).map((project) => <option key={project.id} value={project.id}>{project.name}, {project.client}</option>)}
+                  {projects.filter((project) => canShoot(project) && can(me, "shoots", project.space)).map((project) => <option key={project.id} value={project.id}>{project.name}, {project.client}</option>)}
                 </select>
               </Labelled>
             )}

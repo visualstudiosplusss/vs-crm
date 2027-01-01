@@ -4,7 +4,7 @@ import { Refused } from "../changes.ts";
 import { addDays, localNow } from "../schedule.ts";
 import { seed } from "../seed.ts";
 import type { Data, Task } from "../types.ts";
-import { readActivity } from "./activity.ts";
+import { readActivity, readDay } from "./activity.ts";
 import { makeChange, readData } from "./data.ts";
 import { fillDatabase } from "./fill.ts";
 import { checkLogin } from "./login.ts";
@@ -334,6 +334,35 @@ test("to-dos without a project: your own, and those a manager gives", async () =
   assert.deepEqual((await readData(pg.db)).errands.map((e) => [e.text, e.who]), [["Call the printer", undefined]]);
 });
 
+test("spaces: people see and manage only their own, and what they work on elsewhere", async () => {
+  const [brands, social] = ["Brands", "Social media"].map((name) => data.spaces.find((s) => s.name === name)!.id);
+  const spring = project("Spring menu"), reveal = project();
+  assert.deepEqual([spring.space, reveal.space], [social, social]);
+  const names = async (first: string) => { const seen = await readData(pg.db, user(first)); return { projects: seen.projects.map((p) => p.space), shoots: seen.shoots.map((s) => s.space), spaces: seen.spaces.map((s) => s.name), hidden: seen.hidden ?? [] }; };
+  await refused(as("Ruwan", { do: "joinSpace", id: user("Ruwan"), space: social, on: false }), /Only admins/);
+  for (const first of ["Ruwan", "Eva"]) await as("Nadia", { do: "joinSpace", id: user(first), space: social, on: false });
+  const ruwan = await names("Ruwan");
+  assert.ok(ruwan.projects.length && ruwan.projects.every((s) => s === brands) && ruwan.shoots.every((s) => s === brands));
+  assert.deepEqual(ruwan.spaces, ["Brands"]);
+  // They still learn who is taken elsewhere, but not for what.
+  assert.ok(ruwan.hidden.length && ruwan.hidden.every((s) => s.name === "Another space's shoot" && !s.client && !s.location && !s.project));
+  assert.ok((await names("Nadia")).projects.includes(social));
+  // Nothing there can be changed, from any side.
+  const shoot = data.shoots.find((s) => s.project === reveal.id)!;
+  for (const change of [{ do: "addTask", id: reveal.id, task: { title: "X" } }, { do: "archiveProject", id: spring.id }, { do: "archive", id: shoot.id }, { do: "renameSpace", id: social, name: "Mine" }, { do: "deleteSpace", id: social },
+    { do: "editProject", id: project("Tea harvest").id, project: { space: social } }, { do: "commentTask", id: reveal.id, task: reveal.tasks[0]?.id ?? user("Eva"), text: "Hi" }]) await refused(as("Ruwan", change));
+  // Work in another space brings its project into view, and only that one.
+  assert.ok(!(await names("Eva")).projects.includes(social));
+  await as("Nadia", { do: "addTask", id: reveal.id, task: { title: "Cut it", assignee: user("Eva") } });
+  assert.deepEqual((await names("Eva")).projects.filter((s) => s === social).length, 1);
+  assert.deepEqual((await readActivity(pg.db, user("Ruwan"))).filter((a) => a.name.includes("Cut it")), []);
+  // Back in, and at home in a space they make.
+  await as("Nadia", { do: "joinSpace", id: user("Ruwan"), space: social, on: true });
+  await as("Ruwan", { do: "addTask", id: reveal.id, task: { title: "Mine again" } });
+  await as("Ruwan", { do: "addSpace", name: "Music" });
+  assert.ok((await names("Ruwan")).spaces.includes("Music") && !(await names("Ravi")).spaces.includes("Music"));
+});
+
 test("leave: whole days and short leave, your own or by a manager", async () => {
   const [eva, ravi] = [user("Eva"), user("Ravi")];
   const day = localNow().slice(0, 10), plus = (days: number) => addDays(day, days);
@@ -372,6 +401,20 @@ test("leave: whole days and short leave, your own or by a manager", async () => 
   const shoot = data.shoots.find((s) => s.crew.camera && !s.archived && s.date > today)!;
   const told = await makeChange(pg.db, user("Ruwan"), { do: "addLeave", leave: { who: shoot.crew.camera, from: shoot.date, to: shoot.date, start: null, end: null } }, now);
   assert.ok(told.notices.some((n) => n.body.includes(`Booked on ${shoot.name}`)));
+});
+
+test("the daily report has what everyone did that day, for admins only", async () => {
+  await add("Rough cut", { assignee: user("Eva") });
+  await move("Eva", "Rough cut", "done");
+  await makeChange(pg.db, user("Eva"), { do: "addErrand", errand: { text: "Buy tape", who: user("Eva"), due: null } }, now);
+  const day = localNow().slice(0, 10), nadia = user("Nadia");
+  const told = async (of: string, who = nadia) => (await readDay(pg.db, who, of)).map((a) => [a.by, a.verb, a.to]);
+  assert.deepEqual(await told(day), [[user("Eva"), "added the to-do", undefined], [user("Eva"), "moved", "Published"], [user("Ruwan"), "added", undefined]]);
+  // Midnight is the studio's: the first minute of a day is in, the minute before it is the day before.
+  const before = addDays(day, -5);
+  for (const at of [`${before}T00:00+05:30`, `${addDays(before, -1)}T23:59+05:30`]) await pg.sql("insert into history (at, actor_id, action, subject, subject_id, subject_name, before, after) values ($1, $2, 'addTask', 'task', gen_random_uuid(), 'X', '{}', '{}')", [new Date(at), nadia]);
+  assert.deepEqual([(await told(before)).length, (await told(addDays(before, -1))).length, (await told(addDays(before, 1))).length], [1, 1, 0]);
+  for (const first of ["Ruwan", "Eva"]) assert.deepEqual(await told(day, user(first)), []);
 });
 
 test("managers see all activity, others only that of projects they work on", async () => {

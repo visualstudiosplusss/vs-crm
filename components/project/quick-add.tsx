@@ -12,7 +12,7 @@ export function QuickAdd({ project, stage }: { project: Project; stage: Stage })
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState<string[]>([]);
   const [error, setError] = useState("");
-  if (!can(me, "tasks") || project.archived) return null;
+  if (!can(me, "tasks", project.space) || project.archived) return null;
 
   async function add(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();

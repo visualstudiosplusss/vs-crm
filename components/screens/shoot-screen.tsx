@@ -27,7 +27,7 @@ export function ShootScreen({ id }: { id: string }) {
         return (
         <>
           <TopBar back={`/projects/${shoot.project}`} backLabel={project.name}>
-            {can(me, "shoots") && !shoot.archived && (
+            {can(me, "shoots", shoot.space) && !shoot.archived && (
               <Menu items={[
                 { label: "Edit shoot", icon: "edit", href: `/shoots/${shoot.id}/edit` },
                 { label: "Reschedule", icon: "reschedule", href: `/shoots/${shoot.id}/reschedule` },
@@ -47,7 +47,7 @@ export function ShootScreen({ id }: { id: string }) {
                 <div className="mt-4"><DriveLink link={shoot.link} of={shoot.name} change={canLinkShoot(me, shoot) ? (link) => ({ do: "linkShoot", id: shoot.id, link }) : undefined} /></div>
               </Section>
             )}
-            <CrewSection shoot={shoot} users={users} edit={can(me, "shoots") && !shoot.archived ? `/shoots/${shoot.id}/edit#crew` : undefined} />
+            <CrewSection shoot={shoot} users={users} edit={can(me, "shoots", shoot.space) && !shoot.archived ? `/shoots/${shoot.id}/edit#crew` : undefined} />
             <div className="flex flex-col gap-4 *:last:grow">
               <KitSection shoot={shoot} me={me} />
               <LocationSection location={shoot.location} />

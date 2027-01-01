@@ -28,7 +28,7 @@ export type WeekBar = { id: string; name: string; note: string; href: string; fr
 export function barsOf(week: Day[], shoots: Shoot[], tasks: ProjectTask[], leaves: Leave[] = []): WeekBar[] {
   return [
     ...leaves.map((leave) => ({ id: leave.id, name: leaveName(leave), note: isShort(leave) ? `${leave.start} to ${leave.end}` : leaveDates(leave), href: "/leave", from: leave.from, to: leave.to, look: leaveLook(leave) })),
-    ...shoots.map((shoot) => ({ id: shoot.id, name: shoot.name, note: `Shoot, ${shoot.call} to ${shoot.wrap}`, href: `/shoots/${shoot.id}`, from: shoot.date, to: shoot.endDate, look: "bg-pink" })),
+    ...shoots.map((shoot) => ({ id: shoot.id, name: shoot.name, note: `Shoot, ${shoot.call} to ${shoot.wrap}`, href: shoot.project ? `/shoots/${shoot.id}` : "/calendar", from: shoot.date, to: shoot.endDate, look: "bg-pink" })),
     ...tasks.flatMap(({ project, task }) => {
       const span = spanOf(task);
       return span ? [{ id: task.id, name: task.title, note: project.name, href: `/projects/${project.id}/board?task=${task.id}`, from: span[0], to: span[1], look: stageLook(project.stages, task.stage).bar }] : [];

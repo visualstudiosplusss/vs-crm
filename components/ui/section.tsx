@@ -20,5 +20,8 @@ export function Section({ title, aside, children, className = "", count, fit, ba
   );
 }
 
+/** A count in brackets with room for two digits, so what follows stays put when 9 becomes 10. */
+export const SteadyCount = ({ children }: { children: React.ReactNode }) => <span className="inline-block min-w-[3.2ch] text-left">({children})</span>;
+
 /** How many, in brackets right after a name. */
 export const Count = ({ children, bad }: { children: React.ReactNode; bad?: boolean }) => <span className={`shrink-0 ${bad ? "font-extrabold text-red" : "text-mute"}`}>({children})</span>;

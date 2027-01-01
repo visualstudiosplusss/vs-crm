@@ -6,11 +6,14 @@ import { save, useApp } from "@/lib/store";
 import type { User, WorkRole } from "@/lib/types";
 import { Labelled } from "../ui/labelled";
 import { button, field } from "../ui/styles";
-import { AlsoPicker, readTitle, TitleOptions, titleValue } from "./title-select";
+import { AlsoPicker, SpacePicker, readTitle, TitleOptions, titleValue } from "./title-select";
 
 /** Adds an account, or makes one for `user`, who was only a name until now. */
 export function AddPersonForm({ user }: { user?: User }) {
-  const { users, titles } = useApp();
+  const { users, titles, spaces } = useApp();
+  // With one space there is nothing to choose.
+  const start = user?.spaces?.length ? user.spaces : spaces.length === 1 ? [spaces[0].id] : [];
+  const [inside, setInside] = useState(start);
   const [also, setAlso] = useState<WorkRole[]>(user?.also ?? []);
   const [message, setMessage] = useState({ text: "", bad: false });
 
@@ -18,21 +21,19 @@ export function AddPersonForm({ user }: { user?: User }) {
 
   async function add(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const values = new FormData(form);
+    const values = new FormData(event.currentTarget);
     const name = user?.name ?? String(values.get("name")).trim();
     const email = String(values.get("email")).trim().toLowerCase();
     const password = String(values.get("password"));
     const title = readTitle(String(values.get("role")), titles);
     if (!name || !title) return setMessage({ text: "Fill in the name and role.", bad: true });
+    if (title.role !== "admin" && !inside.length) return setMessage({ text: "Choose at least one space, or they will see no projects.", bad: true });
     if (users.some((u) => u.email.toLowerCase() === email)) return setMessage({ text: `${email} already has an account.`, bad: true });
-    const { error } = await save(user ? { do: "giveAccount", id: user.id, email, ...title, also, password } : { do: "addUser", name, email, ...title, also, password });
+    const { error } = await save(user ? { do: "giveAccount", id: user.id, email, ...title, also, spaces: inside, password } : { do: "addUser", name, email, ...title, also, spaces: inside, password });
     if (error) return setMessage({ text: error, bad: true });
     setMessage({ text: `${name} added. Give them this password: ${password}`, bad: false });
-    // The window for one person stays open on the password, with nothing left to send.
-    if (user) return setMade(true);
-    form.reset();
-    setAlso([]);
+    // The window stays open on the password, with nothing left to send.
+    setMade(true);
   }
 
   if (made) return <p role="status" className="break-words">{message.text}</p>;
@@ -47,6 +48,7 @@ export function AddPersonForm({ user }: { user?: User }) {
         </select>
       </Labelled>
       <AlsoPicker main={user?.role} also={also} label="What else they do" onChange={setAlso} />
+      <SpacePicker spaces={spaces} on={inside} label="Their spaces" onToggle={(id, on) => setInside(on ? [...inside, id] : inside.filter((space) => space !== id))} />
       <Labelled label="Password to give them">
         <input name="password" required minLength={10} maxLength={200} autoComplete="off" spellCheck={false} placeholder="At least 10 characters" className={field} />
       </Labelled>

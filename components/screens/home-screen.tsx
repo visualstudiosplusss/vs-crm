@@ -18,7 +18,7 @@ import { Section } from "../ui/section";
 import { chip, frame } from "../ui/styles";
 
 export function HomeScreen({ activity }: { activity: Promise<Activity[]> }) {
-  const { me, users, projects, shoots, leaves, today } = useApp();
+  const { me, users, projects, shoots, booked, leaves, today } = useApp();
   const manages = can(me, "see");
   const isMine = (shoot: (typeof shoots)[number]) => manages || isOn(shoot, me.id);
 
@@ -37,7 +37,7 @@ export function HomeScreen({ activity }: { activity: Promise<Activity[]> }) {
   const late = plans.filter(({ project, task }) => isLate(project, task, today)).length;
   const dueSoon = plans.filter(({ task }) => task.due && task.due >= today && task.due <= week).length;
   const onToday = mine.filter((shoot) => runsOn(shoot, today)).length;
-  const busy = busyPeople(shoots, today);
+  const busy = busyPeople(booked, today);
   const crew = users.filter((user) => busy.has(user.id) || CREW_ROLES.some((role) => does(user, role)));
   const free = crew.filter((user) => !busy.has(user.id) && !isOff(leaveOf(leaves, user.id, today))).length;
   const toTasks = manages ? "/team" : "#tasks";
@@ -68,7 +68,7 @@ export function HomeScreen({ activity }: { activity: Promise<Activity[]> }) {
           <Section fit title={manages ? "Team tasks" : "Your tasks"} count={tasks.length} className={`scroll-mt-4 max-lg:order-2 ${panel ? "" : "lg:col-span-2"}`} aside={manages && <Link href="/team" className={chip}>See all</Link>}>
             <div id="tasks">{tasks.length ? <TasksByDate tasks={manages ? tasks.slice(0, 12) : tasks} /> : <Empty>{manages ? "No open tasks with a date." : "Nothing to do right now. New tasks from a project manager show up here."}</Empty>}</div>
           </Section>
-          {panel && <HomePanel className="max-lg:order-1" waiting={waiting} gaps={gaps} mine={shooting ? mine : undefined} others={others} crew={manages} plans={can(me, "projects")} shoots={shoots} users={users} me={me} today={today} />}
+          {panel && <HomePanel className="max-lg:order-1" waiting={waiting} gaps={gaps} mine={shooting ? mine : undefined} others={others} crew={manages} plans={can(me, "projects")} users={users} me={me} today={today} />}
           <ActivityFeed activity={activity} className="max-lg:order-4" />
         </div>
       </div>

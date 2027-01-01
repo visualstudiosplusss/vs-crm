@@ -3,25 +3,25 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { newPassword } from "@/lib/new-password";
-import { shootsAhead } from "@/lib/schedule";
+import { shootsAhead, titleOf } from "@/lib/schedule";
 import { openTasks } from "@/lib/tasks";
 import { save, setNotice, tap, useApp } from "@/lib/store";
 import type { User } from "@/lib/types";
 import { AddPersonForm } from "../account/add-person-form";
-import { AlsoPicker, readTitle, TitleOptions, titleValue } from "../account/title-select";
+import { PersonDialog } from "../account/person-dialog";
 import { TitlesSection } from "../account/titles-section";
-import { Dialog } from "../ui/dialog";
+import { AddButton } from "../ui/add-button";
 import { Empty } from "../ui/empty";
-import { IconButton } from "../ui/icon-button";
+import { Icon } from "../ui/icon";
 import { PageHeader } from "../ui/page-header";
 import { Person } from "../ui/person";
 import { Section } from "../ui/section";
-import { chip, list } from "../ui/styles";
+import { list } from "../ui/styles";
 
 export function PeopleScreen() {
-  const { me, users, titles, projects, shoots, errands, today } = useApp();
+  const { me, users, spaces, projects, shoots, errands, today } = useApp();
   const router = useRouter();
-  const [making, setMaking] = useState<User>();
+  const [picked, setPicked] = useState<string>();
   if (me.role !== "admin") {
     return <Section title="Accounts"><Empty href="/" action="Home">Only admins can manage accounts.</Empty></Section>;
   }
@@ -39,46 +39,41 @@ export function PeopleScreen() {
     const ahead = shootsAhead(shoots, user.id, today).length, tasks = openTasks(projects, (task) => task.assignee === user.id).length;
     const todos = errands.filter((errand) => errand.who === user.id && !errand.done).length;
     const loses = [ahead && `${ahead} ${ahead === 1 ? "shoot" : "shoots"}`, tasks && `${tasks} open ${tasks === 1 ? "task" : "tasks"}`, todos && `${todos} ${todos === 1 ? "to-do" : "to-dos"}`].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1");
-    if (confirm(`${user.noAccount ? `Remove ${user.name} from the list?` : `Delete the account of ${user.name}? They are signed out at once and cannot come back in.`}${loses ? ` ${loses} will need someone else.` : ""} Finished work keeps their name. This cannot be undone.`)) tap({ do: "removeUser", id: user.id });
+    if (confirm(`${user.noAccount ? `Remove ${user.name} from the list?` : `Delete the account of ${user.name}? They are signed out at once and cannot come back in.`}${loses ? ` ${loses} will need someone else.` : ""} Finished work keeps their name. This cannot be undone.`)) { tap({ do: "removeUser", id: user.id }); setPicked(undefined); }
   };
+
+  // In no space they see no projects, so that is said in the list.
+  const about = (user: User) => {
+    if (user.role === "admin") return titleOf(user);
+    const inside = spaces.filter((space) => user.spaces?.includes(space.id)).map((space) => space.name);
+    return <>{titleOf(user)}, {inside.length ? inside.join(" and ") : <span className="font-medium text-red-deep">no space yet</span>}</>;
+  };
+  const names = users.filter((user) => user.noAccount), accounts = users.filter((user) => !user.noAccount);
+  const open = users.find((user) => user.id === picked);
+  const close = () => setPicked(undefined);
+  const rows = (some: User[]) => (
+    <ul className={`${list} -my-1`}>
+      {some.map((user) => (
+        <li key={user.id}>
+          <button type="button" onClick={() => setPicked(user.id)} className="flex w-full items-center gap-2 rounded-xl py-1 transition-colors hover:bg-ground">
+            <Person user={user} size={44} detail={about(user)} /><span className="text-mute"><Icon name="next" size={16} /></span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <>
-      <PageHeader title="Accounts" count={users.filter((user) => !user.noAccount).length} />
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 xl:grid-cols-[1fr_2fr]">
-        <div className="grid gap-4">
-          <Section title="Add someone"><AddPersonForm /></Section>
-          <TitlesSection />
+      <PageHeader title="Accounts" count={accounts.length} action={<AddButton label="Add" title="Add someone">{() => <AddPersonForm />}</AddButton>} />
+      <div className="grid grid-cols-1 items-start gap-4 *:min-w-0 lg:grid-cols-[3fr_2fr]">
+        <div className="grid grid-cols-1 gap-4 *:min-w-0">
+          {names.length > 0 && <Section title="Need an account" count={names.length}>{rows(names)}</Section>}
+          <Section title="Everyone">{rows(accounts)}</Section>
         </div>
-        <Section title="Everyone">
-          <ul className={list}>
-            {/* Those who still need an account come first. */}
-            {users.toSorted((a, b) => Number(!!b.noAccount) - Number(!!a.noAccount)).map((user) => (
-              <li key={user.id}>
-                <Person user={user} detail={user.noAccount ? "No account yet, cannot sign in" : user.email}>
-                  {user.id !== me.id && <IconButton icon="trash" label={user.noAccount ? `Remove ${user.name}` : `Delete the account of ${user.name}`} onClick={() => remove(user)} />}
-                  {user.noAccount
-                    ? <button type="button" onClick={() => setMaking(user)} className={chip}>Make account<span className="sr-only"> for {user.name}</span></button>
-                    : <IconButton icon="key" label={`New password for ${user.name}`} onClick={() => reset(user)} />}
-                </Person>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-3 sm:pl-13">
-                  <select
-                    aria-label={`Role of ${user.name}`}
-                    value={titleValue(user)}
-                    disabled={user.id === me.id}
-                    onChange={(e) => tap({ do: "setRole", id: user.id, ...readTitle(e.target.value, titles)! })}
-                    className="min-h-11 w-38 shrink-0 rounded-xl border border-line bg-white pl-2 text-small max-lg:text-body max-lg:tracking-tighter disabled:border-transparent disabled:opacity-60"
-                  >
-                    <TitleOptions titles={titles} />
-                  </select>
-                  <AlsoPicker main={user.role} also={user.also ?? []} label={`What else ${user.name} does`} onChange={(also) => tap({ do: "setAlso", id: user.id, also })} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Section>
+        <TitlesSection />
       </div>
-      {making && <Dialog title={`Account for ${making.name}`} onClose={() => setMaking(undefined)}><AddPersonForm user={making} /></Dialog>}
+      {open && <PersonDialog key={open.id} user={open} onClose={close} onReset={() => reset(open)} onRemove={() => remove(open)} />}
     </>
   );
 }

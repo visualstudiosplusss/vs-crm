@@ -39,9 +39,9 @@ export function NotificationsBanner() {
   if (state !== "off" || hidden) return null;
   return (
     <aside aria-label="Notifications" className="mb-4 rounded-block pane py-2 pr-2 pl-4">
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-3">
         <Icon name="bell" size={24} />
-        <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4"><span className="font-medium">Hear about new work on this device</span><button onClick={turnOn} className="min-h-10 rounded-full glass-clear press px-4 text-small font-medium">Turn on</button></p>
+        <p className="flex min-w-0 flex-1 items-center justify-between gap-3"><span className="font-medium max-sm:text-small">Hear about new work</span><button onClick={turnOn} className="min-h-10 shrink-0 rounded-full glass-clear press px-4 text-small font-medium">Turn on</button></p>
         <IconButton icon="close" label="Not now" onClick={() => { localStorage.setItem(HIDDEN, "1"); dispatchEvent(new Event("storage")); }} />
       </div>
       <p role="alert" className="text-small empty:hidden">{error}</p>

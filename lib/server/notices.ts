@@ -17,8 +17,8 @@ export function noticesFor(change: Change, before: Data, after: Data, actorId: s
     const people = [...new Set(to)].filter((id): id is string => !!id && id !== actorId);
     if (people.length) notices.push({ to: people, title, body: body.slice(0, 300), url });
   };
-  const who = (rule: Rule) => after.users.filter((user) => can(user, rule)).map((user) => user.id);
-  const [planners, bookers, managers] = [who("projects"), who("shoots"), who("tasks")];
+  const who = (rule: Rule, space?: string) => after.users.filter((user) => can(user, rule, space)).map((user) => user.id);
+  const [bookers, managers] = [who("shoots"), who("tasks")];
   const actor = after.users.find((user) => user.id === actorId)!;
 
   for (const project of after.projects) {
@@ -27,7 +27,7 @@ export function noticesFor(change: Change, before: Data, after: Data, actorId: s
     projectNotices(project, old);
   }
   function projectNotices(project: Project, old?: Project) {
-    const page = `/projects/${project.id}`;
+    const page = `/projects/${project.id}`, [planners, bookers, managers] = [who("projects", project.space), who("shoots", project.space), who("tasks", project.space)];
     const card = (task: Task) => `${page}/board?task=${task.id}`;
 
     const given = project.tasks.filter((task) => task.assignee && task.assignee !== old?.tasks.find((t) => t.id === task.id)?.assignee);
@@ -49,7 +49,7 @@ export function noticesFor(change: Change, before: Data, after: Data, actorId: s
     if (change.do === "commentTask") say([task.assignee, ...managers, ...task.comments.map((comment) => comment.by)], `${actor.name} on ${task.title}`, change.text, card(task));
     if (change.do === "reviewTask") say([task.assignee], change.approved ? `Client approved ${task.title}` : `Client wants changes on ${task.title}`, change.text || project.name, card(task));
     if (change.do === "addTodo") say([task.assignee], `New to-do on ${task.title}`, change.text, card(task));
-    if (change.do === "editTask" && change.fields.link && !can(actor, "tasks")) say(managers, `${task.title} is in Drive`, `${actor.name} added the link.`, card(task));
+    if (change.do === "editTask" && change.fields.link && !can(actor, "tasks", project.space)) say(managers, `${task.title} is in Drive`, `${actor.name} added the link.`, card(task));
     // Someone who just got the task reads its date there.
     if (change.do === "editTask" && task.due && was?.due !== task.due && was?.assignee === task.assignee) say([task.assignee], `${task.title} is due ${shortDay(task.due)}`, project.name, card(task));
     if (change.do === "moveTask" && was?.stage !== task.stage) {
@@ -79,7 +79,7 @@ export function noticesFor(change: Change, before: Data, after: Data, actorId: s
   for (const shoot of after.shoots) {
     const old = before.shoots.find((s) => s.id === shoot.id);
     if (old === shoot) continue;
-    const url = `/shoots/${shoot.id}`, project = after.projects.find((p) => p.id === shoot.project);
+    const url = `/shoots/${shoot.id}`, project = after.projects.find((p) => p.id === shoot.project), managers = who("tasks", shoot.space);
     const crew = Object.values(shoot.crew), known = Object.values(old?.crew ?? {});
     if (shoot.archived) { if (!old?.archived) say(known, `${shoot.name} is called off`, date(shoot), url); continue; }
     say(crew.filter((id) => !known.includes(id)), `You are on ${shoot.name}`, date(shoot), url);

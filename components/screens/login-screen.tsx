@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { signIn } from "@/lib/session";
 import { Labelled } from "../ui/labelled";
+import { Logo } from "../ui/logo";
 import { PageHeader } from "../ui/page-header";
 import { Section } from "../ui/section";
 import { button, field } from "../ui/styles";
@@ -13,7 +14,7 @@ export function LoginScreen() {
   const [email, setEmail] = useState("");
   return (
     <main className="mx-auto max-w-lg px-2 pt-6 pb-6">
-      <PageHeader title="VS+" sub="Shoots" />
+      <PageHeader title={<span className="flex items-center gap-3"><Logo size={40} /> Harmon</span>} sub="Plan projects and shoots together" />
       <Section title="Sign in">
         <form action={action} className="space-y-4">
           <Labelled label="Email"><input name="email" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={field} /></Labelled>
