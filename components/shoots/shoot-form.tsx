@@ -111,9 +111,11 @@ export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoo
           </div>
           {lostKit > 0 && <p className="mt-4 text-small text-red">Kit already out on these days: {lostKit}. Saving takes it off this shoot.</p>}
         </Section>
-        <Section title="Crew" className="xl:col-span-2">
+        <div id="crew" className="scroll-mt-4 xl:col-span-2">
+        <Section title="Crew">
           <CrewPicker users={users} busy={busy} crew={crew} from={draft.date} to={draft.endDate} onPick={(role, id) => set({ crew: { ...draft.crew, [role]: id } })} />
         </Section>
+        </div>
       </div>
       <FloatingAction>
         <p role="alert" className="mb-2 rounded-block bg-white p-4 text-red empty:hidden">{error && <span key={error} className="shake block">{error}</span>}</p>

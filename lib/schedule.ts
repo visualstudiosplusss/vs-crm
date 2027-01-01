@@ -150,6 +150,13 @@ export function reschedule(shoot: Shoot, date: Day, today: Day): Shoot {
   return extra ? { ...moved, movedFrom: shoot.movedFrom } : moved;
 }
 
+/** New dates for what is left of a shoot. Keeping the first day only makes it longer or shorter. */
+export function replan(shoot: Shoot, date: Day, endDate: Day | undefined, today: Day): Shoot {
+  const { extra, date: from } = daysLeft(shoot, today);
+  const moved = !extra && date === from ? shoot : reschedule(shoot, date, today);
+  return { ...moved, endDate: endDate ?? moved.endDate };
+}
+
 /** Days worked before the current plan (the rest was rescheduled), then the planned days. */
 export const daysOf = (shoot: Shoot): Day[] => [
   ...shoot.logs.map((log) => log.start.slice(0, 10)).filter((day) => day < shoot.date),

@@ -241,6 +241,20 @@ test("rescheduling keeps worked days and remembers the old date", async () => {
   await refused(as("Ruwan", { do: "reschedule", id: moved.id, date: "2026-12-01", call: "10:00", wrap: "12:00" }), /later day/);
 });
 
+test("a shoot gets longer or shorter without moving", async () => {
+  const change = (name: string, date: string, endDate: string) => as("Ruwan", { do: "reschedule", id: shoot(name).id, date, endDate, call: "09:00", wrap: "17:00" });
+  await change("Spring menu", "2027-02-01", "2027-02-03");
+  await change("Spring menu", "2027-02-01", "2027-02-02");
+  assert.deepEqual([shoot("Spring menu").date, shoot("Spring menu").endDate], ["2027-02-01", "2027-02-02"]);
+  await refused(change("Spring menu", "2027-02-01", "2027-01-31"), /last day/);
+  await refused(change("Spring menu", "2027-02-01", "2027-04-01"), /31 days/);
+  // One planned for yesterday that nobody started.
+  await pg.sql(`delete from shoot_crew where shoot_id <> '${shoot("Spring menu").id}'`);
+  await pg.sql(`update shoots set start_date = '2026-12-28', end_date = '2026-12-28' where name = 'Spring menu'`);
+  await change("Spring menu", "2026-12-28", "2026-12-30");
+  assert.deepEqual([shoot("Spring menu").date, shoot("Spring menu").endDate], ["2026-12-28", "2026-12-30"]);
+});
+
 test("an archived shoot is free, read-only, and comes back without what others took", async () => {
   const id = shoot("Coffee origin story").id;
   await refused(as("Ruwan", { do: "archive", id: shoot("Heritage film").id }), /running/);

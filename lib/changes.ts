@@ -1,6 +1,6 @@
 import {
   addDays, alsoDoes, busyPeople, mainWork, canAddNames, canEditInventory, canLinkShoot, canLogTime, can, canPickKit, isOn, CREW_ROLES, WORK_ROLES, dayCount, daysLeft,
-  earliestMove, formatDay, logOn, nextDay, reschedule, statusOf, takenKit, TITLES, unarchive, withoutKit, withoutUser,
+  earliestMove, formatDay, logOn, nextDay, replan, statusOf, takenKit, TITLES, unarchive, withoutKit, withoutUser,
 } from "./schedule.ts";
 import { canEditErrand, canTickErrand } from "./errands.ts";
 import { approvesLeave, isAway, leaveDates, plansLeave } from "./leave.ts";
@@ -94,10 +94,13 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
     return { ...shoot, kit: shoot.kit.filter((item) => !taken.has(item)) };
   };
   const checkTimes = (shoot: Pick<Shoot, "call" | "wrap">) => must(shoot.wrap > shoot.call, "The end time must be after the start time.");
-  const checkPlan = (shoot: Shoot): Shoot => {
-    must(!data.shoots.some((s) => s.code === shoot.code && s.id !== shoot.id), `${shoot.code} is already used. Choose another code.`);
+  const checkDays = (shoot: Shoot) => {
     must(shoot.endDate >= shoot.date, "The last day must be on or after the first day.");
     must(dayCount(shoot) <= 31, "A shoot can last up to 31 days.");
+  };
+  const checkPlan = (shoot: Shoot): Shoot => {
+    must(!data.shoots.some((s) => s.code === shoot.code && s.id !== shoot.id), `${shoot.code} is already used. Choose another code.`);
+    checkDays(shoot);
     const worked = shoot.logs.at(-1)?.start.slice(0, 10);
     must(!worked || shoot.endDate >= worked, "The last day cannot be before a day that already has times.");
     // shortcut: planned times stay within one day, add an end date if overnight shoots need planning.
@@ -327,9 +330,13 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
     case "reschedule": {
       const shoot = open(change.id, may("shoots"));
       const earliest = earliestMove(shoot, today);
-      must(change.date >= earliest, `Pick ${longDay(earliest)} or a later day.`);
+      // One that began already, or whose day passed, can still get another last day.
+      must(change.date >= earliest || change.date === daysLeft(shoot, today).date, `Pick ${longDay(earliest)} or a later day.`);
       checkTimes(change);
-      return put(book({ ...reschedule(shoot, change.date, today), call: change.call, wrap: change.wrap }));
+      const next = { ...replan(shoot, change.date, change.endDate, today), call: change.call, wrap: change.wrap };
+      checkDays(next);
+      must(next.endDate >= change.date, "The last day must be on or after the first day.");
+      return put(book(next));
     }
     case "archive": {
       const shoot = open(change.id, may("shoots"));

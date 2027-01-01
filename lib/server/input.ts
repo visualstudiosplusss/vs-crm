@@ -75,7 +75,7 @@ export const changeInput = z.discriminatedUnion("do", [
   z.strictObject({ do: z.enum(["archiveProject", "restoreProject", "deleteProject"]), id }),
   z.strictObject({ do: z.literal("createShoot"), shoot }),
   z.strictObject({ do: z.literal("editShoot"), id, shoot: shoot.omit({ project: true }).partial() }),
-  z.strictObject({ do: z.literal("reschedule"), id, date: changeDay, call: time, wrap: time }),
+  z.strictObject({ do: z.literal("reschedule"), id, date: changeDay, endDate: changeDay.optional(), call: time, wrap: time }),
   z.strictObject({ do: z.enum(["archive", "restore", "deleteShoot", "startDay", "endDay", "undoDay"]), id }),
   z.strictObject({ do: z.literal("linkShoot"), id, link }),
   z.strictObject({ do: z.literal("setProposal"), id, text: proposal }),

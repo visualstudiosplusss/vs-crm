@@ -13,7 +13,7 @@ Mobile first. Floating glass bar on phones (Home, Calendar, New project, Project
 | `/projects/new`, `/projects/[id]/edit` | Name, client, space, creative, and ticks for the steps, the parts of the edit and what to deliver | Admin + manager |
 | `/projects/[id]` | Where it is, brief, proposal, what the client said, shoots, what to deliver | Everyone views; see rules |
 | `/shoots/new?project=`, `/shoots/[id]/edit` | Project, code, date, times, location, crew | Admin + manager |
-| `/shoots/[id]/reschedule` | New day and times, with crew and kit clashes | Admin + manager, any shoot. Days already shot keep their times and only the rest moves; a wrapped shoot gets an extra day |
+| `/shoots/[id]/reschedule` | First and last day and times, with crew and kit clashes | Admin + manager, any shoot. Days already shot keep their times and only the rest moves; a wrapped shoot gets an extra day |
 | Archive and delete (on `/shoots/[id]`) | Archive hides a shoot and frees its crew and kit. Archived shoots can be restored or deleted for good | Admin + manager, once no day is running |
 | `/shoots/[id]/kit` | Kit checklist for that day | Assigned camera person, admin |
 | `/projects/[id]/board?view=&task=` | The whole job as a board: proposal, client approval and shooting, then the stages of the edit. Also a list and a timeline of the cards | Everyone views; see rules |

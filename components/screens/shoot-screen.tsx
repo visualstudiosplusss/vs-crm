@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { canLinkShoot, can, statusOf } from "@/lib/schedule";
 import { tap, useApp } from "@/lib/store";
 import { hasProposal } from "@/lib/projects";
@@ -13,9 +14,10 @@ import { LocationSection } from "../shoots/location-section";
 import { Proposal } from "../shoots/proposal";
 import { TimeLog } from "../shoots/time-log";
 import { WithShoot } from "../shoots/with-shoot";
+import { Icon } from "../ui/icon";
 import { Menu } from "../ui/menu";
 import { Section } from "../ui/section";
-import { modules } from "../ui/styles";
+import { chip, modules } from "../ui/styles";
 import { TopBar } from "../ui/top-bar";
 
 export function ShootScreen({ id }: { id: string }) {
@@ -27,10 +29,10 @@ export function ShootScreen({ id }: { id: string }) {
         return (
         <>
           <TopBar back={`/projects/${shoot.project}`} backLabel={project.name}>
+            {can(me, "shoots", shoot.space) && !shoot.archived && <Link href={`/shoots/${shoot.id}/reschedule`} className={`${chip} min-h-11 gap-1.5`}><Icon name="reschedule" size={16} /> Change dates</Link>}
             {can(me, "shoots", shoot.space) && !shoot.archived && (
               <Menu items={[
                 { label: "Edit shoot", icon: "edit", href: `/shoots/${shoot.id}/edit` },
-                { label: "Reschedule", icon: "reschedule", href: `/shoots/${shoot.id}/reschedule` },
                 // A running shoot would keep counting hours out of sight, so its day ends first.
                 ...(statusOf(shoot, today) === "live" ? [] : [{ label: "Archive shoot", icon: "archive" as const, onClick: () => { tap({ do: "archive", id: shoot.id }); scrollTo(0, 0); } }]),
               ]} />

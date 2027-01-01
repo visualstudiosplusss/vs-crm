@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { can, earliestMove, isDay, nextCode, reschedule } from "@/lib/schedule";
+import { can, daysLeft, earliestMove, isDay, nextCode, replan } from "@/lib/schedule";
 import { canShoot } from "@/lib/projects";
 import { useApp } from "@/lib/store";
 import type { Rule, Shoot } from "@/lib/types";
@@ -40,11 +40,11 @@ export function NewShootScreen() {
 export function EditShootScreen({ id }: { id: string }) {
   const { today } = useApp();
   const params = useSearchParams();
-  const date = params.get("date");
+  const date = params.get("date"), until = params.get("until");
   // Dates and times handed over by the reschedule page.
   const planned = (shoot: Shoot): Shoot =>
-    isDay(date) && date >= earliestMove(shoot, today)
-      ? { ...reschedule(shoot, date, today), call: params.get("call") ?? shoot.call, wrap: params.get("wrap") ?? shoot.wrap }
+    isDay(date) && (date >= earliestMove(shoot, today) || date === daysLeft(shoot, today).date)
+      ? { ...replan(shoot, date, isDay(until) ? until : undefined, today), call: params.get("call") ?? shoot.call, wrap: params.get("wrap") ?? shoot.wrap }
       : shoot;
   return (
     <ManagersOnly rule="shoots">

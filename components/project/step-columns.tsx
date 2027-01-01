@@ -10,7 +10,7 @@ import { Avatar } from "../ui/avatar";
 import { Icon } from "../ui/icon";
 import { IconButton } from "../ui/icon-button";
 import { StatusPill } from "../ui/status-pill";
-import { button } from "../ui/styles";
+import { button, meta } from "../ui/styles";
 import { BoardColumn } from "./board-column";
 import { DriveLink } from "./drive-link";
 import { FinishStep } from "./finish-step";
@@ -87,7 +87,12 @@ function Shoots({ project, shoots }: { project: Project; shoots: Shoot[] }) {
             <p className="mt-2 text-small">{shortDay(shoot.date)}{shoot.endDate !== shoot.date && ` to ${shortDay(shoot.endDate)}`}, {shoot.call}</p>
             <p className="text-small break-words text-mute">{shoot.location}</p>
             {camera && <p className="mt-4 flex items-center gap-2 text-small"><Avatar user={camera} size={24} /> {camera.name}</p>}
-            <div className="-mx-2 mt-2 flex flex-wrap"><DriveLink link={shoot.link} of={shoot.name} change={canLinkShoot(me, shoot) ? (link) => ({ do: "linkShoot", id: shoot.id, link }) : undefined} short /></div>
+            <div className="-mx-2 mt-2 flex flex-wrap"><DriveLink link={shoot.link} of={shoot.name} change={canLinkShoot(me, shoot) ? (link) => ({ do: "linkShoot", id: shoot.id, link }) : undefined} short />
+              {can(me, "shoots", shoot.space) && !shoot.archived && <>
+                <Link href={`/shoots/${shoot.id}/reschedule`} aria-label={`Change the dates of ${shoot.name}`} className={`${meta} text-mute`}><Icon name="reschedule" size={16} /> Dates</Link>
+                <Link href={`/shoots/${shoot.id}/edit#crew`} aria-label={`Change the crew of ${shoot.name}`} className={`${meta} text-mute`}><Icon name="people" size={16} /> Crew</Link>
+              </>}
+            </div>
           </div>
         );
       })}

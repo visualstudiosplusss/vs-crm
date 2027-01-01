@@ -43,7 +43,7 @@ export function CrewPicker({ users, busy, crew, from, to, onPick }: {
             {users.filter((user) => !does(user, role) && crew[role] !== user.id).map((user) => { const leave = leaveOf(leaves, user.id, from, to); return <option key={user.id} value={user.id} disabled={busy.has(user.id)}>{user.name}, {titleOf(user).toLowerCase()}{busy.has(user.id) ? " (busy)" : leave && ` (${leaveName(leave).toLowerCase()})`}</option>; })}
             {canAddNames(me) && <option value={NEW_NAME}>+ Add a new name</option>}
           </select>
-          {role !== "camera" && crew[role] && <span className="absolute -top-3 right-0"><IconButton icon="close" label={`Remove ${workName(role, allWorks).toLowerCase()}`} onClick={() => onPick(role)} /></span>}
+          {role !== "camera" && crew[role] && <span className="absolute -top-9 right-0"><IconButton icon="close" label={`Remove ${workName(role, allWorks).toLowerCase()}`} onClick={() => onPick(role)} /></span>}
         </fieldset>
       ))}
     </div>
