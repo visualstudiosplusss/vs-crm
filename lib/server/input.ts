@@ -98,6 +98,7 @@ export const changeInput = z.discriminatedUnion("do", [
   z.strictObject({ do: z.literal("addUser"), name: text(80), email, role, title: id.optional(), also: also.optional(), spaces: z.array(id).max(200).optional(), password }),
   z.strictObject({ do: z.literal("setRole"), id, role, title: id.optional() }),
   z.strictObject({ do: z.literal("setAlso"), id, also }),
+  z.strictObject({ do: z.literal("setEmail"), id, email }),
   z.strictObject({ do: z.literal("removeUser"), id }),
   // Admin is left out, so nobody becomes one through a harmless-looking title.
   z.strictObject({ do: z.literal("addTitle"), name: text(40), role: role.exclude(["admin"]), rules }),

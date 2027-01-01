@@ -271,6 +271,20 @@ test("an email has one account", async () => {
   await refused(as("Nadia", { do: "addUser", name: "Ana 2", email: "ANA@example.com", role: "helper", password: "long enough 1" }), /already has an account/);
 });
 
+test("an admin changes an email, and the person signs in with the new one", async () => {
+  await as("Nadia", { do: "addUser", name: "Ana", email: "ana@example.com", role: "camera", password: "long enough 1" });
+  const { id } = data.users.find((u) => u.name === "Ana")!;
+  await refused(as("Ruwan", { do: "setEmail", id, email: "new@example.com" }));
+  await refused(as("Nadia", { do: "setEmail", id, email: "not an email" }));
+  await refused(as("Nadia", { do: "setEmail", id, email: data.users.find((u) => u.name.startsWith("Ruwan"))!.email }), /already has an account/);
+  await as("Nadia", { do: "setEmail", id, email: "Ana.New@Example.com" });
+  assert.equal((await checkLogin(pg.db, "ana.new@example.com", "long enough 1"))?.id, id);
+  assert.equal(await checkLogin(pg.db, "ana@example.com", "long enough 1"), undefined);
+  // Who is only a name has no account to change.
+  await as("Nadia", { do: "addName", name: "Sam", role: "helper" });
+  await refused(as("Nadia", { do: "setEmail", id: data.users.find((u) => u.name === "Sam")!.id, email: "sam@example.com" }), /no longer exists/);
+});
+
 // --- Sign-in ---
 
 test("only the right email and password sign in", async () => {

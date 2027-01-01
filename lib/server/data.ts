@@ -120,7 +120,7 @@ async function shootsFor(tx: Tx, change: Change, today: Day): Promise<Prisma.Sho
   // Managers hear which shoots it touches.
   if (change.do === "addLeave") return { archivedAt: null, crew: { some: { userId: change.leave.who } }, startDate: { lte: fromDay(change.leave.to) }, endDate: { gte: fromDay(change.leave.from) } };
   const matter: Prisma.ShootWhereInput[] = [];
-  const id = "id" in change && !["setRole", "setAlso", "joinSpace", "removeUser", "setPassword", "giveAccount", "editTitle", "removeTitle"].includes(change.do) ? change.id : undefined;
+  const id = "id" in change && !["setRole", "setAlso", "setEmail", "joinSpace", "removeUser", "setPassword", "giveAccount", "editTitle", "removeTitle"].includes(change.do) ? change.id : undefined;
   if (id) matter.push({ id }, { projectId: id });
   // The last day of the last shoot finishes the shooting.
   if (change.do === "endDay") matter.push({ project: { shoots: { some: { id } } } });
@@ -288,7 +288,7 @@ const projectWithNames = (project: Project | undefined, { users, spaces }: Data)
 async function writeHistory(tx: Tx, actorId: string, change: Change, before: Data, after: Data, subjectId: string, newId: string) {
   const find = <T extends { id: string }>(list: T[]) => list.find((x) => x.id === subjectId);
   const record = { actorId, action: change.do, subjectId };
-  if (change.do === "joinSpace" || change.do === "addUser" || change.do === "addName" || change.do === "giveAccount" || change.do === "setRole" || change.do === "setAlso" || change.do === "removeUser" || change.do === "setPassword") {
+  if (change.do === "joinSpace" || change.do === "addUser" || change.do === "addName" || change.do === "giveAccount" || change.do === "setRole" || change.do === "setAlso" || change.do === "setEmail" || change.do === "removeUser" || change.do === "setPassword") {
     const user = find(after.users)!;
     const named = (u?: User) => u && { ...u, spaces: after.spaces.filter((s) => u.spaces?.includes(s.id)).map((s) => s.name), email: u.noAccount ? undefined : u.email, title: u.title?.name };
     await tx.history.create({ data: { ...record, subject: "user", subjectName: user.name, ...differences(named(find(before.users)), named(user)) } });

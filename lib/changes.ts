@@ -500,6 +500,14 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       const title = titleFor(change.role, change.title);
       return { ...data, users: data.users.map((u) => (u.id === change.id ? { ...u, role: change.role, title, also: others(change.role, u.also) } : u)) };
     }
+    case "setEmail": {
+      must(me.role === "admin", NOT_YOURS);
+      const user = data.users.find((u) => u.id === change.id && !u.removed && !u.noAccount);
+      must(user, "This account no longer exists.");
+      if (user.email === change.email) return data;
+      checkEmail(change.email);
+      return { ...data, users: data.users.map((u) => (u === user ? { ...u, email: change.email } : u)) };
+    }
     case "setAlso": {
       must(me.role === "admin", NOT_YOURS);
       must(hasAccount(data, change.id), "This account no longer exists.");

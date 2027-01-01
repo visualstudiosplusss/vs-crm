@@ -24,7 +24,7 @@ Mobile first. Floating glass bar on phones (Home, Calendar, New project, Project
 | Spaces | A space is a department. An admin says who is in it, from the menu or on `/people`, and anyone can be in more than one. People see only projects in their spaces and those they have work on, and managers manage only their own spaces. Managers still see who is taken elsewhere, without what for. Leave and to-dos are shared by all spaces | Everyone |
 | `/report` | What each person did on a day, the shoots and tasks they had, and who was on leave. Made from the history the app already keeps | Admin |
 | `/leave` | Leave in whole days, and short leave for a few hours of one day. Everyone asks for their own, and it is pending until a project manager or admin approves or declines it. What those two add themselves is approved at once. Managers and admins see everyone's and add it for anyone. The calendar shows it, and so does every place where people are picked. Someone on leave can still be booked | Everyone |
-| `/people` | Add accounts with a password to give them, assign titles, give a new password, delete accounts | Admin |
+| `/people` | Add accounts with a password to give them, assign titles, change an email, give a new password, delete accounts | Admin |
 | `/kit` | Inventory: add and remove kit. Removed kit comes off unfinished shoots, finished ones keep it | Admin + camera |
 
 ## Rules

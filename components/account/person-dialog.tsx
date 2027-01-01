@@ -1,6 +1,7 @@
 "use client";
 
-import { tap, useApp } from "@/lib/store";
+import { useState } from "react";
+import { save, tap, useApp } from "@/lib/store";
 import type { User } from "@/lib/types";
 import { Dialog } from "../ui/dialog";
 import { Icon } from "../ui/icon";
@@ -16,7 +17,7 @@ export function PersonDialog({ user, onReset, onRemove, onClose }: { user: User;
     <Dialog title={user.name} onClose={onClose}>
       {user.noAccount ? <AddPersonForm user={user} /> : (
         <div className="grid gap-5">
-          <p className="-mt-4 text-mute break-words">{user.email}</p>
+          <EmailForm key={user.email} user={user} />
           <Labelled label="Role">
             <select value={titleValue(user)} disabled={user.id === me.id} onChange={(e) => tap({ do: "setRole", id: user.id, ...readTitle(e.target.value, titles)! })} className={field}>
               <TitleOptions titles={titles} />
@@ -29,5 +30,33 @@ export function PersonDialog({ user, onReset, onRemove, onClose }: { user: User;
       )}
       {user.id !== me.id && <button type="button" onClick={onRemove} className={`${button("line")} mt-3 w-full text-red`}>{user.noAccount ? "Remove from the list" : "Delete account"}</button>}
     </Dialog>
+  );
+}
+
+/** The address they sign in with. Saving comes up once it is different. */
+function EmailForm({ user }: { user: User }) {
+  const [email, setEmail] = useState(user.email);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function submit(event: React.SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    const result = await save({ do: "setEmail", id: user.id, email });
+    setSaving(false);
+    setError(result.error ?? "");
+  }
+
+  return (
+    <form onSubmit={submit} className="grid gap-3">
+      <Labelled label="Email"><input type="email" required maxLength={200} autoComplete="off" autoCapitalize="none" value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }} className={field} /></Labelled>
+      <p role="alert" className="text-small text-red empty:hidden">{error}</p>
+      {email.trim().toLowerCase() !== user.email && (
+        <>
+          <p className="text-small text-mute">They sign in with the new email from then on. Their password stays the same.</p>
+          <button disabled={saving} className={button()}>{saving ? "Saving" : "Save email"}</button>
+        </>
+      )}
+    </form>
   );
 }
