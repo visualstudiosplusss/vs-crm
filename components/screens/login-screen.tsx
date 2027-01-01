@@ -14,7 +14,7 @@ export function LoginScreen() {
   const [email, setEmail] = useState("");
   return (
     <main className="mx-auto max-w-lg px-2 pt-6 pb-6">
-      <PageHeader title={<span className="flex items-center gap-3"><Logo size={40} /> Harmon</span>} sub="Plan projects and shoots together" />
+      <PageHeader title={<Logo className="text-[3rem]" />} sub="Plan projects and shoots together" />
       <Section title="Sign in">
         <form action={action} className="space-y-4">
           <Labelled label="Email"><input name="email" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={field} /></Labelled>

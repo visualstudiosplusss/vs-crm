@@ -1,27 +1,11 @@
-/** Each side of the block is its own path, so where they overlap stays filled. */
-const SIDES = [
-  "M27.8 8L45.8 8L30.8 25L12.8 25Z",
-  "M45.8 8L47 20L32 37L30.8 25Z",
-  "M47 20L65 20L50 37L32 37Z",
-  "M65 20L63.8 8L48.8 25L50 37Z",
-  "M63.8 8L81.8 8L66.8 25L48.8 25Z",
-  "M81.8 8L88.2 72L73.2 89L66.8 25Z",
-  "M88.2 72L70.2 72L55.2 89L73.2 89Z",
-  "M70.2 72L69.2 62L54.2 79L55.2 89Z",
-  "M69.2 62L51.2 62L36.2 79L54.2 79Z",
-  "M51.2 62L52.2 72L37.2 89L36.2 79Z",
-  "M52.2 72L34.2 72L19.2 89L37.2 89Z",
-  "M34.2 72L27.8 8L12.8 25L19.2 89Z",
-  "M12.8 25L30.8 25L32 37L50 37L48.8 25L66.8 25L73.2 89L55.2 89L54.2 79L36.2 79L37.2 89L19.2 89Z",
-  "M27.8 8L45.8 8L47 20L65 20L63.8 8L81.8 8L88.2 72L70.2 72L69.2 62L51.2 62L52.2 72L34.2 72Z",
-];
+import { Inter_Tight } from "next/font/google";
 
-/** The mark of Harmon: a block H with a smile. The app icons are drawn from the same shapes. */
-export const Logo = ({ size = 32 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 100 100" strokeLinejoin="round" strokeWidth="3" className="shrink-0 fill-ink" aria-hidden>
-    <g strokeWidth="10" className="stroke-ink">{SIDES.map((side) => <path key={side} d={side} />)}</g>
-    <path d={SIDES.at(-1)} className="fill-white stroke-white" />
-    <path d="M43 35C52 41 66 41 75 35C76 47 69 54 60 54S43 47 43 35z" className="stroke-ink" />
-    <path d="M49 49.500C50 44 60 43.500 62.500 52.500C57 54 52 53 49 49.500z" className="fill-white" />
-  </svg>
+const letters = Inter_Tight({ weight: "700", subsets: ["latin"] });
+
+/** The mark and name of Harmon, sized by the font size. The app icons are drawn from the same strokes. */
+export const Logo = ({ className }: { className: string }) => (
+  <span className={`${letters.className} inline-flex items-center gap-[0.12em] leading-none tracking-[-0.035em] ${className}`}>
+    <svg viewBox="16 -4 90 74" fill="none" stroke="currentColor" strokeWidth="13" aria-hidden className="w-[1.25em] shrink-0"><path d="M44 2L24 66M30 48C42 22 76 14 69 36C64 52 66 66 98 44" /></svg>
+    harmon
+  </span>
 );

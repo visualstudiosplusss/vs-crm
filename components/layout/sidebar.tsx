@@ -93,7 +93,7 @@ function Menu({ links, pathname, me, phone }: Nav & { phone?: boolean }) {
   return (
     <>
       {phone ? own : <Link href="/" className="flex shrink-0 items-center gap-2.5 px-5 pt-5 pb-3">
-        <Logo size={28} /><span className="truncate text-heading">Harmon</span>
+        <Logo className="text-[1.5rem]" />
       </Link>}
       <label className="relative mx-3 mb-1 block shrink-0">
         <span className="sr-only">Find a project</span>
