@@ -1,0 +1,3 @@
+# These run on the Linux server, so they keep Linux line endings on Windows too.
+deploy/** text eol=lf
+Containerfile text eol=lf

@@ -8,21 +8,24 @@ const MINUTES = 5 * 60;
 
 // Address and region come from the AWS_* variables that Neon provides. The keys are named here,
 // because Vercel adds a session token of its own that would otherwise be sent along with them.
-const s3 = new S3Client({
+const settings = {
   forcePathStyle: true,
-  requestChecksumCalculation: "WHEN_REQUIRED",
+  requestChecksumCalculation: "WHEN_REQUIRED" as const,
   credentials: { accessKeyId: process.env.AWS_ACCESS_KEY_ID ?? "", secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY ?? "" },
-});
+};
+const s3 = new S3Client(settings);
+// On our own server the app reaches storage inside, while browsers use the site's address.
+const links = process.env.S3_PUBLIC_URL ? new S3Client({ ...settings, endpoint: process.env.S3_PUBLIC_URL }) : s3;
 
 /** A short-lived link the browser sends one PDF of exactly `size` bytes to. It skips the server, which only takes small requests. */
 export const uploadLink = (id: string, size: number) =>
-  getSignedUrl(s3, new PutObjectCommand({ Bucket, Key: Key(id), ContentType: "application/pdf", ContentLength: size }), {
+  getSignedUrl(links, new PutObjectCommand({ Bucket, Key: Key(id), ContentType: "application/pdf", ContentLength: size }), {
     expiresIn: MINUTES, signableHeaders: new Set(["content-type", "content-length", "host"]),
   });
 
 /** A short-lived link that shows a PDF, or saves it under its own name. */
 export const openLink = (id: string, name: string, download: boolean) =>
-  getSignedUrl(s3, new GetObjectCommand({
+  getSignedUrl(links, new GetObjectCommand({
     Bucket, Key: Key(id), ResponseContentType: "application/pdf", ResponseContentDisposition: `${download ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(name)}`,
   }), { expiresIn: MINUTES });
 

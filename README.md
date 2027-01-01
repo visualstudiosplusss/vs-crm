@@ -12,3 +12,4 @@ npm test
 ```
 
 Pages and rules: [docs/PLAN.md](docs/PLAN.md). Data, sign-in, limits and going online: [docs/BACKEND.md](docs/BACKEND.md).
+On your own server with Podman: [docs/VPS.md](docs/VPS.md).

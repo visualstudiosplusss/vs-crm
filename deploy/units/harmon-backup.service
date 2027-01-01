@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up Harmon's database and PDFs
+Requires=harmon-db.service
+After=harmon-db.service
+
+[Service]
+Type=oneshot
+ExecStart=@HERE@/harmon backup

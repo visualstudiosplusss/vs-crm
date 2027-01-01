@@ -1,0 +1,4 @@
+# Only the app and the database are on it, with no way in or out.
+[Network]
+NetworkName=harmon
+Internal=true

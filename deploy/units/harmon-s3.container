@@ -1,0 +1,29 @@
+[Unit]
+Description=Harmon PDF storage
+StartLimitIntervalSec=0
+
+[Container]
+ContainerName=harmon-s3
+Image=docker.io/versity/versitygw:v1.12.0
+EnvironmentFile=/etc/harmon/s3.env
+Volume=harmon-pdf.volume:/data
+Network=harmon.network
+Network=@TRAEFIK_NETWORK@
+DropCapability=all
+NoNewPrivileges=true
+# On the site's own address, so browsers send and open PDFs without a second domain. Every link is signed by the app and lasts minutes.
+Label=traefik.enable=true
+Label=traefik.docker.network=@TRAEFIK_NETWORK@
+# In quotes, or Podman cuts it at the spaces.
+Label="traefik.http.routers.harmon-pdf.rule=Host(`@DOMAIN@`) && PathPrefix(`/pdf/proposals/`)"
+Label=traefik.http.routers.harmon-pdf.entrypoints=@TRAEFIK_ENTRYPOINT@
+Label=traefik.http.routers.harmon-pdf.tls=true
+Label=traefik.http.routers.harmon-pdf.tls.certresolver=@TRAEFIK_CERTRESOLVER@
+Label=traefik.http.services.harmon-pdf.loadbalancer.server.port=7070
+
+[Service]
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

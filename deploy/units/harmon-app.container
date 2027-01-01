@@ -1,0 +1,35 @@
+[Unit]
+Description=Harmon
+Wants=harmon-db.service harmon-s3.service
+After=harmon-db.service harmon-s3.service
+StartLimitIntervalSec=0
+
+[Container]
+ContainerName=harmon-app
+Image=localhost/harmon:latest
+EnvironmentFile=/etc/harmon/app.env
+EnvironmentFile=/etc/harmon/made.env
+# The address in the links that browsers get. The app itself uses the one in made.env.
+Environment=S3_PUBLIC_URL=https://@DOMAIN@
+Environment=HOSTNAME=0.0.0.0
+Network=harmon.network
+Network=@TRAEFIK_NETWORK@
+DropCapability=all
+NoNewPrivileges=true
+Label=traefik.enable=true
+Label=traefik.docker.network=@TRAEFIK_NETWORK@
+Label=traefik.http.routers.harmon.rule=Host(`@DOMAIN@`)
+Label=traefik.http.routers.harmon.entrypoints=@TRAEFIK_ENTRYPOINT@
+Label=traefik.http.routers.harmon.tls=true
+Label=traefik.http.routers.harmon.tls.certresolver=@TRAEFIK_CERTRESOLVER@
+Label=traefik.http.services.harmon.loadbalancer.server.port=3000
+
+[Service]
+# Started means it answers. Not a Podman health check: Traefik would hide the site until the second check, half a minute after every start.
+ExecStartPost=/usr/bin/podman exec harmon-app sh -c "until wget -q -T 5 -O /dev/null http://127.0.0.1:3000/login; do sleep 1; done"
+TimeoutStartSec=120
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,13 @@
+# Secrets never go into an image.
+**/.env*
+for-vercel
+.neon
+.git
+.claude
+.next
+.vercel
+node_modules
+lib/generated
+deploy
+docs
+*.tsbuildinfo

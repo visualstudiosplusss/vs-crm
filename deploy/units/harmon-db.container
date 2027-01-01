@@ -1,0 +1,22 @@
+[Unit]
+Description=Harmon database
+StartLimitIntervalSec=0
+
+[Container]
+ContainerName=harmon-db
+Image=docker.io/library/postgres:18-alpine
+EnvironmentFile=/etc/harmon/db.env
+# Postgres 18 keeps its data one folder higher than older versions did.
+Volume=harmon-db.volume:/var/lib/postgresql
+Network=harmon.network
+PodmanArgs=--stop-timeout=60 --shm-size=128m
+
+[Service]
+# Started means ready to answer. Over TCP, because the first start runs a private one before the real one.
+ExecStartPost=/usr/bin/podman exec harmon-db sh -c "until pg_isready -q -h 127.0.0.1 -U harmon; do sleep 1; done"
+TimeoutStartSec=300
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

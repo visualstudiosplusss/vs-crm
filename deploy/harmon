@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# Runs Harmon on a server with Podman. See docs/VPS.md.
+#   sudo deploy/harmon up               install, or update to the code in this folder
+#   sudo deploy/harmon import           bring the latest data and PDFs over from Neon
+#   sudo deploy/harmon backup           back up the database and PDFs now
+#   sudo deploy/harmon restore <file>   put a backup in place, keeping the current data aside
+set -euo pipefail
+
+HERE=$(dirname "$(readlink -f "$0")")
+ETC=/etc/harmon
+BACKUPS=/var/backups/harmon
+KEEP_DAYS=14
+
+say() { echo "==> $*"; }
+fail() { echo "Stopped: $*" >&2; exit 1; }
+value() { sed -n "s/^$1=//p" "$ETC/app.env" | tail -1 | tr -d '\r'; }
+random() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
+in_db() { podman exec -i harmon-db "$@"; }
+
+settings() {
+  install -d -m 700 "$ETC"
+  if [ ! -f "$ETC/db.env" ]; then
+    # Without its password file the old data would be locked away, so never make a second one.
+    ! podman volume exists harmon-db || fail "the database exists, but $ETC/db.env is gone. Put that file back."
+    local password secret; password=$(random) secret=$(random)
+    (umask 077
+      # Sorted the same way as on Neon.
+      printf '%s\n' POSTGRES_USER=harmon POSTGRES_DB=harmon "POSTGRES_PASSWORD=$password" "POSTGRES_INITDB_ARGS=--locale-provider=builtin --locale=C.UTF-8" > "$ETC/db.env"
+      printf '%s\n' ROOT_ACCESS_KEY_ID=harmon "ROOT_SECRET_ACCESS_KEY=$secret" VGW_BACKEND=posix VGW_BACKEND_ARG=/data VGW_REGION=us-east-1 > "$ETC/s3.env"
+      printf '%s\n' "DATABASE_URL=postgresql://harmon:$password@harmon-db:5432/harmon" "DATABASE_URL_UNPOOLED=postgresql://harmon:$password@harmon-db:5432/harmon" \
+        AWS_ACCESS_KEY_ID=harmon "AWS_SECRET_ACCESS_KEY=$secret" AWS_ENDPOINT_URL_S3=http://harmon-s3:7070 AWS_REGION=us-east-1 > "$ETC/made.env")
+  fi
+  if [ ! -f "$ETC/app.env" ]; then
+    (umask 077; sed "s/^AUTH_SECRET=$/AUTH_SECRET=$(random)/" "$HERE/app.env.example" > "$ETC/app.env")
+    say "Fill in $ETC/app.env, then run this again."
+    exit 0
+  fi
+  local key
+  for key in DOMAIN TRAEFIK_NETWORK TRAEFIK_ENTRYPOINT AUTH_SECRET; do
+    [ -n "$(value $key)" ] || fail "$key is empty in $ETC/app.env."
+  done
+  # Podman keeps quotes as part of the value, which breaks keys in ways that are hard to see.
+  ! grep -qE "^[A-Z_0-9]+=[\"']" "$ETC/app.env" || fail "remove the quotes around the values in $ETC/app.env."
+  for key in DOMAIN TRAEFIK_NETWORK TRAEFIK_ENTRYPOINT TRAEFIK_CERTRESOLVER; do
+    [[ "$(value $key)" =~ ^[A-Za-z0-9._-]*$ ]] || fail "$key in $ETC/app.env can only have letters, numbers, dots and dashes."
+  done
+  podman network exists "$(value TRAEFIK_NETWORK)" || fail "there is no Podman network called $(value TRAEFIK_NETWORK). Use the one Traefik is on."
+}
+
+# Copies a unit with the settings filled in. True if it changed.
+unit() {
+  local new; new=$(sed -e "s|@DOMAIN@|$(value DOMAIN)|g" -e "s|@TRAEFIK_NETWORK@|$(value TRAEFIK_NETWORK)|g" -e "s|@TRAEFIK_ENTRYPOINT@|$(value TRAEFIK_ENTRYPOINT)|g" \
+    -e "s|@TRAEFIK_CERTRESOLVER@|$(value TRAEFIK_CERTRESOLVER)|g" -e "s|@HERE@|$HERE|g" -e '/certresolver=$/d' "$HERE/units/$1")
+  [ "$new" != "$(cat "$2/$1" 2>/dev/null)" ] || return 1
+  echo "$new" > "$2/$1"
+}
+
+# Runs something with the app's packages, and with the way to the database and storage.
+tool() { podman run --rm -i --network harmon --env-file "$ETC/made.env" "$@"; }
+migrate() { tool localhost/harmon-migrate:latest < /dev/null; }
+storage() { tool "$@" localhost/harmon-migrate:latest node --input-type=module - < "$HERE/storage.mjs"; }
+
+up() {
+  local version; version=$(podman version --format '{{.Client.Version}}')
+  command -v rsync > /dev/null || fail "install rsync first."
+  [ "$(printf '%s\n' 4.6 "$version" | sort -V | head -1)" = 4.6 ] || fail "Podman $version is too old. It needs 4.6 or newer, which Ubuntu 24.04 and Debian 13 have."
+  settings
+  # Everything that can go wrong comes before the running site is touched.
+  say "Building"
+  podman build -q -t localhost/harmon-migrate:latest --target migrate "$HERE/.."
+  podman build -q -t localhost/harmon:latest --target app --build-arg "NEXT_PUBLIC_VAPID_PUBLIC_KEY=$(value NEXT_PUBLIC_VAPID_PUBLIC_KEY)" "$HERE/.."
+  podman pull -q docker.io/library/postgres:18-alpine
+  if podman container exists harmon-db; then backup; fi
+
+  mkdir -p /etc/containers/systemd
+  local file changed=()
+  for file in harmon.network harmon-db.volume harmon-pdf.volume harmon-app.container; do unit $file /etc/containers/systemd || true; done
+  for file in harmon-db harmon-s3; do if unit $file.container /etc/containers/systemd; then changed+=($file); fi; done
+  for file in harmon-backup.service harmon-backup.timer; do unit $file /etc/systemd/system || true; done
+  systemctl daemon-reload
+  say "Starting"
+  if [ ${#changed[@]} -gt 0 ]; then systemctl restart "${changed[@]}"; fi
+  systemctl start harmon-db harmon-s3
+  migrate
+  storage
+  systemctl restart harmon-app || fail "the site does not answer. See: journalctl -u harmon-app -n 50"
+  systemctl enable --now harmon-backup.timer
+  podman image prune -f --filter label=app=harmon > /dev/null
+  say "Running at https://$(value DOMAIN)"
+}
+
+backup() {
+  install -d -m 700 "$BACKUPS"
+  local file; file=$BACKUPS/harmon-$(date +%F-%H%M%S).dump
+  umask 077
+  podman exec harmon-db pg_dump -U harmon -Fc harmon > "$file.part"
+  # Read all of it back before it counts as a backup.
+  in_db pg_restore -f /dev/null < "$file.part"
+  mv "$file.part" "$file"
+  # PDFs never change, so only new ones are copied. Deleted ones stay, because an older backup may need them.
+  if podman volume exists harmon-pdf; then rsync -aX --exclude=.sgwtmp "$(pdfs)/" "$BACKUPS/pdf/"; fi
+  # Only after a good one, so a broken backup never clears out the old ones.
+  find "$BACKUPS" -maxdepth 1 -name '*.dump*' -mtime +$KEEP_DAYS -delete
+  say "Saved $file ($(du -h "$file" | cut -f1))"
+}
+
+pdfs() { podman volume inspect -f '{{.Mountpoint}}' harmon-pdf; }
+
+restore() {
+  [ -f "${1:-}" ] || fail "name a backup file. They are in $BACKUPS."
+  local aside; aside=harmon_before_$(date +%Y%m%d_%H%M%S)
+  in_db psql -qU harmon -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS harmon_new" -c "CREATE DATABASE harmon_new"
+  in_db pg_restore -U harmon -d harmon_new --no-owner --no-acl --exit-on-error < "$1"
+  # The new data is complete by now. The site is only off while the names change.
+  trap 'systemctl start harmon-app' EXIT
+  systemctl stop harmon-app
+  in_db psql -qU harmon -d postgres -v ON_ERROR_STOP=1 -1 -c "ALTER DATABASE harmon RENAME TO $aside" -c "ALTER DATABASE harmon_new RENAME TO harmon"
+  migrate
+  if [ -d "$BACKUPS/pdf" ]; then rsync -aX --ignore-existing "$BACKUPS/pdf/" "$(pdfs)/"; fi
+  say "Restored. What was there before is kept as the database $aside."
+}
+
+import() {
+  if [ ! -f "$ETC/neon.env" ]; then
+    (umask 077; cat "$HERE/neon.env.example" > "$ETC/neon.env")
+    say "Fill in $ETC/neon.env, then run this again."
+    exit 0
+  fi
+  ! grep -qE '^NEON_[A-Z_0-9]+=(["'"'"'].*)?\s*$' "$ETC/neon.env" || fail "a value in $ETC/neon.env is empty or has quotes."
+  install -d -m 700 "$BACKUPS"
+  local file; file=$BACKUPS/neon-$(date +%F-%H%M%S).dump
+  umask 077
+  say "Reading the database from Neon"
+  podman run --rm --env-file "$ETC/neon.env" docker.io/library/postgres:18-alpine sh -c 'pg_dump -Fc "$NEON_DATABASE_URL_UNPOOLED"' < /dev/null > "$file"
+  restore "$file"
+  say "Copying the PDFs"
+  # Neon is outside, and the harmon network has no way out.
+  storage --network "$(value TRAEFIK_NETWORK)" --env-file "$ETC/neon.env"
+}
+
+[ "$(id -u)" = 0 ] || fail "run it with sudo."
+case "${1:-}" in
+  up | import | backup) "$1" ;;
+  restore) restore "${2:-}" ;;
+  *) sed -n '2,6s/^# //p' "$0"; exit 1 ;;
+esac
