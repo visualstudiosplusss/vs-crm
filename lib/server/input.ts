@@ -11,7 +11,9 @@ export const changeDay = z.string().refine((value) => isDay(value) && new Date(`
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const role = z.enum(["admin", "manager", "creative", "camera", "helper", "editor"]);
 const rules = z.array(z.enum(Object.keys(RULES) as [Rule, ...Rule[]])).max(20);
-const also = z.array(role.exclude(["admin", "manager"])).max(4);
+/** A standard kind of work, or the id of one an admin added. */
+const work = z.union([role.exclude(["admin", "manager"]), id]);
+const also = z.array(work).max(50);
 const email = z.string().trim().toLowerCase().max(200).pipe(z.email());
 const password = z.string().min(10).max(200);
 const proposal = z.string().trim().max(20_000);
@@ -25,7 +27,8 @@ const shoot = z.strictObject({
   endDate: changeDay,
   call: time,
   wrap: time,
-  crew: z.strictObject({ creative: id, camera: id, helper: id }).partial(),
+  // A standard job or an added kind of work, to who does it.
+  crew: z.record(z.string().max(40), id),
 });
 
 const project = z.strictObject({
@@ -93,7 +96,7 @@ export const changeInput = z.discriminatedUnion("do", [
   z.strictObject({ do: z.literal("moveColumn"), id, column, before: column }),
   z.strictObject({ do: z.literal("deleteStage"), id, stage: id }),
   // Someone without an account, to give work to.
-  z.strictObject({ do: z.literal("addName"), name: text(80), role: role.exclude(["admin", "manager"]) }),
+  z.strictObject({ do: z.literal("addName"), name: text(80), role: work }),
   z.strictObject({ do: z.literal("giveAccount"), id, email, role, title: id.optional(), also: also.optional(), spaces: z.array(id).max(200).optional(), password }),
   z.strictObject({ do: z.literal("addUser"), name: text(80), email, role, title: id.optional(), also: also.optional(), spaces: z.array(id).max(200).optional(), password }),
   z.strictObject({ do: z.literal("setRole"), id, role, title: id.optional() }),
@@ -101,9 +104,12 @@ export const changeInput = z.discriminatedUnion("do", [
   z.strictObject({ do: z.literal("setEmail"), id, email }),
   z.strictObject({ do: z.literal("removeUser"), id }),
   // Admin is left out, so nobody becomes one through a harmless-looking title.
-  z.strictObject({ do: z.literal("addTitle"), name: text(40), role: role.exclude(["admin"]), rules }),
+  z.strictObject({ do: z.literal("addTitle"), name: text(40), role: role.exclude(["admin"]), work: id.optional(), rules }),
   z.strictObject({ do: z.literal("editTitle"), id, name: text(40), rules }),
   z.strictObject({ do: z.literal("removeTitle"), id }),
+  z.strictObject({ do: z.literal("addWork"), name: text(40) }),
+  z.strictObject({ do: z.literal("editWork"), id, name: text(40) }),
+  z.strictObject({ do: z.literal("removeWork"), id }),
   z.strictObject({ do: z.literal("setPassword"), id, password }),
   z.strictObject({ do: z.literal("pinProject"), id, on: z.boolean() }),
   z.strictObject({ do: z.literal("addErrand"), errand }),

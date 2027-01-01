@@ -1,6 +1,6 @@
 import { TITLES, WORK_ROLES } from "@/lib/schedule";
 import { Icon } from "../ui/icon";
-import type { Role, Space, Title, User, WorkRole } from "@/lib/types";
+import type { Role, Space, Title, User, Work } from "@/lib/types";
 
 export const ROLES = Object.keys(TITLES) as Role[];
 
@@ -26,8 +26,8 @@ function Pills<T extends string>({ word, label, options, on, onToggle }: { word:
 }
 
 /** What else someone does. */
-export const AlsoPicker = ({ main, also, label, onChange }: { main?: Role; also: WorkRole[]; label: string; onChange: (also: WorkRole[]) => void }) => (
-  <Pills word="Also works as" label={label} options={WORK_ROLES.filter((role) => role !== main).map((role) => [role, TITLES[role]])} on={also} onToggle={(role, on) => onChange(on ? [...also, role] : also.filter((r) => r !== role))} />
+export const AlsoPicker = ({ main, also, works, label, onChange }: { main?: string; also: string[]; works: Work[]; label: string; onChange: (also: string[]) => void }) => (
+  <Pills word="Also works as" label={label} options={[...WORK_ROLES.map((role): [string, string] => [role, TITLES[role]]), ...works.map((work): [string, string] => [work.id, work.name])].filter(([job]) => job !== main)} on={also} onToggle={(role, on) => onChange(on ? [...also, role] : also.filter((r) => r !== role))} />
 );
 
 /** Which spaces someone belongs to. */

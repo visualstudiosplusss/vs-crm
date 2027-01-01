@@ -62,7 +62,7 @@ export function ProjectsScreen() {
           return (
             <section key={space.id} id={`space-${space.id}`} aria-label={space.name} className="scroll-mt-40">
               <div className="mb-2 flex min-h-11 items-center gap-2 px-2 lg:px-0">
-                <h2 className="min-w-0 text-heading break-words">{space.name}</h2>
+                <h2 className="min-w-0 text-heading break-words"><Link href={`/spaces/${space.id}`} className="hover:underline">{space.name}</Link></h2>
                 <span className="mr-auto text-heading text-mute">({inside.length})</span>
                 {own && inside.length > 0 && <Link href={`/projects/new?space=${space.id}`} className={`${chip} gap-1.5`}><Icon name="plus" size={16} /> New project</Link>}
                 {own && <IconButton look="bare" icon="more" label={`Edit space ${space.name}`} onClick={() => setEditing({ space })} />}

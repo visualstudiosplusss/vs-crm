@@ -5,7 +5,7 @@ import { seesErrands } from "../errands.ts";
 import { seesLeave } from "../leave.ts";
 import { inOrder } from "../projects.ts";
 import { can, addDays, localNow } from "../schedule.ts";
-import type { CrewRole, Data, Day, Errand, Leave, Project, Role, Shoot, Stage, Stamp, Task, User, WorkRole } from "../types.ts";
+import type { Data, Day, Errand, Leave, Project, Role, Shoot, Stage, Stamp, Task, Title, User, WorkRole } from "../types.ts";
 import { changeInput, type Change } from "./input.ts";
 import { noticesFor } from "./notices.ts";
 import { hashPassword } from "./login.ts";
@@ -67,9 +67,10 @@ const toLeave = (row: Prisma.LeaveGetPayload<object>): Leave => ({
 });
 
 async function read(db: PrismaClient | Tx, where?: Prisma.ShootWhereInput, whichProjects?: Prisma.ProjectWhereInput, whichErrands?: Prisma.ErrandWhereInput, whichLeaves?: Prisma.LeaveWhereInput): Promise<Data> {
-  const [users, titles, kit, spaces, projects, shoots, errands, leaves] = await Promise.all([
-    db.user.findMany({ select: { id: true, name: true, email: true, role: true, title: true, also: true, pins: true, removedAt: true, memberships: { select: { spaceId: true } } }, orderBy: { name: "asc" } }),
+  const [users, titleRows, workRows, kit, spaces, projects, shoots, errands, leaves] = await Promise.all([
+    db.user.findMany({ select: { id: true, name: true, email: true, role: true, title: true, also: true, alsoWorks: true, pins: true, removedAt: true, memberships: { select: { spaceId: true } } }, orderBy: { name: "asc" } }),
     db.title.findMany({ orderBy: { name: "asc" } }),
+    db.work.findMany({ orderBy: { name: "asc" } }),
     db.kitItem.findMany({ orderBy: { name: "asc" } }),
     db.space.findMany({ orderBy: { name: "asc" } }),
     db.project.findMany({ where: whichProjects, include: projectParts, orderBy: { createdAt: "desc" } }),
@@ -77,8 +78,11 @@ async function read(db: PrismaClient | Tx, where?: Prisma.ShootWhereInput, which
     db.errand.findMany({ where: whichErrands, orderBy: { createdAt: "asc" } }),
     db.leave.findMany({ where: whichLeaves, orderBy: { startDate: "asc" } }),
   ]);
+  const works = workRows.map(({ removedAt, ...work }) => ({ ...work, ...(removedAt && { removed: true }) }));
+  const titles: Title[] = titleRows.map(({ workId, ...title }) => ({ ...title, ...(workId && { work: works.find((work) => work.id === workId) }) }));
+  const added = (ids: string[]) => works.filter((work) => !work.removed && ids.includes(work.id));
   return {
-    users: users.map(({ title, also, pins, removedAt, memberships, ...user }) => ({ ...user, spaces: memberships.map((m) => m.spaceId), ...(user.email.endsWith(NO_ACCOUNT) && { noAccount: true }), ...(removedAt && { removed: true }), ...(title && { title }), ...(also.length > 0 && { also: also as WorkRole[] }), ...(pins.length > 0 && { pins }) })), titles, spaces,
+    users: users.map(({ title, also, alsoWorks, pins, removedAt, memberships, ...user }) => ({ ...user, spaces: memberships.map((m) => m.spaceId), ...(user.email.endsWith(NO_ACCOUNT) && { noAccount: true }), ...(removedAt && { removed: true }), ...(title && { title: titles.find((t) => t.id === title.id) }), ...(also.length > 0 && { also: also as WorkRole[] }), ...(added(alsoWorks).length > 0 && { alsoWorks: added(alsoWorks) }), ...(pins.length > 0 && { pins }) })), titles, works, spaces,
     projects: projects.map(toProject), shoots: shoots.map(toShoot), errands: errands.map(toErrand), leaves: leaves.map(toLeave),
     kit: kit.map(({ id, name, category, removedAt }) => ({ id, name, category, ...(removedAt && { removed: true }) })),
   };
@@ -120,7 +124,7 @@ async function shootsFor(tx: Tx, change: Change, today: Day): Promise<Prisma.Sho
   // Managers hear which shoots it touches.
   if (change.do === "addLeave") return { archivedAt: null, crew: { some: { userId: change.leave.who } }, startDate: { lte: fromDay(change.leave.to) }, endDate: { gte: fromDay(change.leave.from) } };
   const matter: Prisma.ShootWhereInput[] = [];
-  const id = "id" in change && !["setRole", "setAlso", "setEmail", "joinSpace", "removeUser", "setPassword", "giveAccount", "editTitle", "removeTitle"].includes(change.do) ? change.id : undefined;
+  const id = "id" in change && !["setRole", "setAlso", "setEmail", "joinSpace", "removeUser", "setPassword", "giveAccount", "editTitle", "removeTitle", "editWork", "removeWork"].includes(change.do) ? change.id : undefined;
   if (id) matter.push({ id }, { projectId: id });
   // The last day of the last shoot finishes the shooting.
   if (change.do === "endDay") matter.push({ project: { shoots: { some: { id } } } });
@@ -173,7 +177,7 @@ async function writeShoot(tx: Tx, old: Shoot | undefined, shoot: Shoot) {
 
   if (changed("crew")) {
     await tx.shootCrew.deleteMany({ where: { shootId } });
-    await tx.shootCrew.createMany({ data: (Object.entries(shoot.crew) as [CrewRole, string][]).map(([job, userId]) => ({ shootId, job, userId })) });
+    await tx.shootCrew.createMany({ data: (Object.entries(shoot.crew) as [string, string][]).map(([job, userId]) => ({ shootId, job, userId })) });
   }
   if (changed("kit")) {
     await tx.shootKit.deleteMany({ where: { shootId, kitItemId: { notIn: shoot.kit } } });
@@ -219,7 +223,7 @@ export const taskRow = (projectId: string, task: Task, position: number) => ({
 
 export const stageRow = (projectId: string, stage: Stage, position: number) => ({ id: stage.id, projectId, name: stage.name, position, done: !!stage.done, review: !!stage.review, locked: !!stage.locked });
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- what the app works out itself is not a column
-export const userRow = ({ title, removed, noAccount, spaces, ...user }: User) => ({ ...user, ...(removed && { removedAt: new Date(), pins: [] }), also: user.also ?? [], titleId: title?.id ?? null });
+export const userRow = ({ title, removed, noAccount, spaces, ...user }: User) => ({ ...user, ...(removed && { removedAt: new Date(), pins: [] }), also: user.also ?? [], alsoWorks: (user.alsoWorks ?? []).map((work) => work.id), titleId: title?.id ?? null });
 
 async function writeStages(tx: Tx, projectId: string, old: Stage[], stages: Stage[]) {
   if (old === stages) return;
@@ -268,10 +272,10 @@ function differences(before: object = {}, after: object = {}) {
 }
 
 /** A shoot with names in place of ids, so its history still reads well after an item or person is gone. */
-const withNames = (shoot: Shoot | undefined, { users, kit }: Data) => shoot && {
+const withNames = (shoot: Shoot | undefined, { users, kit, works }: Data) => shoot && {
   ...shoot,
   space: undefined,
-  crew: Object.fromEntries(Object.entries(shoot.crew).map(([job, id]) => [job, users.find((u) => u.id === id)?.name ?? id])),
+  crew: Object.fromEntries(Object.entries(shoot.crew).map(([job, id]) => [works.find((work) => work.id === job)?.name ?? job, users.find((u) => u.id === id)?.name ?? id])),
   kit: shoot.kit.map((id) => kit.find((k) => k.id === id)?.name ?? id),
 };
 const projectWithNames = (project: Project | undefined, { users, spaces }: Data) => project && {
@@ -290,7 +294,7 @@ async function writeHistory(tx: Tx, actorId: string, change: Change, before: Dat
   const record = { actorId, action: change.do, subjectId };
   if (change.do === "joinSpace" || change.do === "addUser" || change.do === "addName" || change.do === "giveAccount" || change.do === "setRole" || change.do === "setAlso" || change.do === "setEmail" || change.do === "removeUser" || change.do === "setPassword") {
     const user = find(after.users)!;
-    const named = (u?: User) => u && { ...u, spaces: after.spaces.filter((s) => u.spaces?.includes(s.id)).map((s) => s.name), email: u.noAccount ? undefined : u.email, title: u.title?.name };
+    const named = (u?: User) => u && { ...u, spaces: after.spaces.filter((s) => u.spaces?.includes(s.id)).map((s) => s.name), email: u.noAccount ? undefined : u.email, title: u.title?.name, alsoWorks: u.alsoWorks?.map((work) => work.name) };
     await tx.history.create({ data: { ...record, subject: "user", subjectName: user.name, ...differences(named(find(before.users)), named(user)) } });
   } else if (change.do === "addErrand" || change.do === "editErrand" || change.do === "tickErrand" || change.do === "deleteErrand") {
     const named = (data: Data) => { const errand = find(data.errands); return errand && { ...errand, who: data.users.find((u) => u.id === errand.who)?.name }; };
@@ -300,8 +304,12 @@ async function writeHistory(tx: Tx, actorId: string, change: Change, before: Dat
     const [a, b] = [find(before.leaves), find(after.leaves)];
     await tx.history.create({ data: { ...record, subject: "leave", subjectName: after.users.find((u) => u.id === (b ?? a)!.who)!.name, ...differences(a, b) } });
   } else if (change.do === "addTitle" || change.do === "editTitle" || change.do === "removeTitle") {
-    const [a, b] = [find(before.titles), find(after.titles)];
+    const named = (title?: Title) => title && { ...title, work: title.work?.name };
+    const [a, b] = [named(find(before.titles)), named(find(after.titles))];
     await tx.history.create({ data: { ...record, subject: "title", subjectName: (b ?? a)!.name, ...differences(a, b) } });
+  } else if (change.do === "addWork" || change.do === "editWork" || change.do === "removeWork") {
+    const [a, b] = [find(before.works), find(after.works)!];
+    await tx.history.create({ data: { ...record, subject: "title", subjectName: b.name, ...differences(a, b) } });
   } else if (change.do === "addKit" || change.do === "removeKit") {
     const item = find(after.kit)!;
     const diff = differences(find(before.kit), item);
@@ -388,7 +396,11 @@ export async function makeChange(db: PrismaClient, actorId: string | undefined, 
       }
       const created = after.shoots.find((s) => s.id === newId);
       if (created) await writeShoot(tx, undefined, created);
-      for (const title of after.titles.filter((t) => t.id === newId)) await tx.title.create({ data: title });
+      for (const { removed, ...work } of after.works.filter((w) => !before.works.includes(w))) {
+        const row = { ...work, removedAt: removed ? new Date() : null };
+        await tx.work.upsert({ where: { id: work.id }, create: row, update: row });
+      }
+      for (const { work, ...title } of after.titles.filter((t) => t.id === newId)) await tx.title.create({ data: { ...title, workId: work?.id } });
       if (change.do === "editTitle") await tx.title.update({ where: { id: change.id }, data: { name: change.name, rules: change.rules } });
       if (change.do === "removeTitle") await tx.title.delete({ where: { id: change.id } });
       for (const user of after.users.filter((u) => !before.users.includes(u))) {

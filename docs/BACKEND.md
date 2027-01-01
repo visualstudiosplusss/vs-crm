@@ -29,6 +29,7 @@ Postgres on Neon (pooled)        tables, constraints, history
 | `projects` | Name, client, space, steps and the current one, brief, creative, proposal text, column order, archived time | Its shoots, cards and PDFs go when it goes |
 | `reviews` | What the client said about a proposal | Go with the project |
 | `shoot_crew` | Which person has which job on a shoot | One person per job per shoot |
+| `works` | Kinds of work an admin added, like Sound. Removed ones keep their row, because finished shoots name them | Name is unique while it is offered, ignoring capitals |
 | `titles` | Titles an admin added, and the standard title each one works like | Name is unique, ignoring capitals |
 | `stages` | The columns of a project's board, in order | One per project is marked done. The client answers in those marked review. Name is unique in its project |
 | `tasks` | Title, stage, person, start, deadline, priority, link, description, place on the board | Only in a stage of its own project. Deadline is not before the start |

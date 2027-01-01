@@ -10,6 +10,7 @@ import type { User } from "@/lib/types";
 import { AddPersonForm } from "../account/add-person-form";
 import { PersonDialog } from "../account/person-dialog";
 import { TitlesSection } from "../account/titles-section";
+import { WorksSection } from "../account/works-section";
 import { AddButton } from "../ui/add-button";
 import { Empty } from "../ui/empty";
 import { Icon } from "../ui/icon";
@@ -71,7 +72,10 @@ export function PeopleScreen() {
           {names.length > 0 && <Section title="Need an account" count={names.length}>{rows(names)}</Section>}
           <Section title="Everyone">{rows(accounts)}</Section>
         </div>
-        <TitlesSection />
+        <div className="grid grid-cols-1 gap-4 *:min-w-0">
+          <TitlesSection />
+          <WorksSection />
+        </div>
       </div>
       {open && <PersonDialog key={open.id} user={open} onClose={close} onReset={() => reset(open)} onRemove={() => remove(open)} />}
     </>

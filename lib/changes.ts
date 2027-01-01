@@ -1,5 +1,5 @@
 import {
-  addDays, busyPeople, canAddNames, canEditInventory, canLinkShoot, canLogTime, can, canPickKit, isOn, CREW_ROLES, WORK_ROLES, dayCount, daysLeft,
+  addDays, alsoDoes, busyPeople, mainWork, canAddNames, canEditInventory, canLinkShoot, canLogTime, can, canPickKit, isOn, CREW_ROLES, WORK_ROLES, dayCount, daysLeft,
   earliestMove, formatDay, logOn, nextDay, reschedule, statusOf, takenKit, TITLES, unarchive, withoutKit, withoutUser,
 } from "./schedule.ts";
 import { canEditErrand, canTickErrand } from "./errands.ts";
@@ -7,7 +7,7 @@ import { approvesLeave, isAway, leaveDates, plansLeave } from "./leave.ts";
 import { canFinishStep, columnsOf, canShoot, canWriteProposal, EDITS, inOrder, nextStep, stepBefore, stepNeeds } from "./projects.ts";
 import type { Change, TaskInput } from "./server/input.ts";
 import { canComment, canMoveTask, canMoveTo, newStages, placeBefore, stageBeside } from "./tasks.ts";
-import type { Data, Day, Errand, Project, ProposalFile, Role, Rule, Shoot, Stage, Stamp, Task, User, WorkRole } from "./types.ts";
+import type { Data, Day, Errand, Project, ProposalFile, Role, Rule, Shoot, Stage, Stamp, Task, Title, User, Work, WorkRole } from "./types.ts";
 
 /** A change that is not allowed. The message is for the person who tried it. */
 export class Refused extends Error {}
@@ -86,9 +86,9 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
   /** Refuses a crew clash and drops kit that is out with another shoot. */
   const book = (shoot: Shoot): Shoot => {
     const busy = busyPeople(active, shoot.date, shoot.endDate, shoot.id);
-    for (const role of CREW_ROLES) {
-      const other = busy.get(shoot.crew[role] ?? "");
-      must(!other, `${data.users.find((u) => u.id === shoot.crew[role])?.name} is already on ${nameOf(other)} on these days.`);
+    for (const id of Object.values(shoot.crew)) {
+      const other = busy.get(id ?? "");
+      must(!other, `${data.users.find((u) => u.id === id)?.name} is already on ${nameOf(other)} on these days.`);
     }
     const taken = takenKit(active, shoot.date, shoot.endDate, shoot.id);
     return { ...shoot, kit: shoot.kit.filter((item) => !taken.has(item)) };
@@ -104,9 +104,9 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
     checkTimes(shoot);
     // Anyone can fill any role. What they may do on the shoot comes from that role, not from their title.
     must(shoot.crew.camera, "Choose a camera person who is free on every day.");
-    for (const role of CREW_ROLES) {
-      if (!shoot.crew[role]) continue;
-      must(hasAccount(data, shoot.crew[role]), "Someone in this crew no longer has an account.");
+    for (const [job, person] of Object.entries(shoot.crew)) {
+      must(CREW_ROLES.some((role) => role === job) || data.works.some((work) => work.id === job), "This kind of work no longer exists.");
+      must(hasAccount(data, person), "Someone in this crew no longer has an account.");
     }
     return book(shoot);
   };
@@ -141,8 +141,12 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
     must(errand, "This to-do no longer exists.");
     return errand;
   };
-  /** Someone's other roles, each once and without their main one. */
-  const others = (main: Role, also?: WorkRole[]) => { const rest = WORK_ROLES.filter((role) => role !== main && also?.includes(role)); return rest.length ? rest : undefined; };
+  /** What someone does besides their main work, each once. Standard ones and added ones are kept apart. */
+  const others = (role: Role, title?: Title, also: string[] = []) => {
+    const more = also.filter((job) => job !== mainWork({ role, title }));
+    const standard = WORK_ROLES.filter((job) => more.includes(job)), added = works.filter((work) => more.includes(work.id));
+    return { also: standard.length ? standard : undefined, alsoWorks: added.length ? added : undefined };
+  };
   /** The title someone gets, if it is not one of the standard ones. */
   const titleFor = (role: Role, titleId?: string) => {
     if (!titleId) return undefined;
@@ -160,7 +164,46 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
   const checkPerson = (name: string) => must(!data.users.some((u) => sameName(u, name)), `${name} is already on the list. Add a last name or initial to tell them apart.`);
   const checkEmail = (email: string) => must(!data.users.some((u) => u.email === email), `${email} already has an account.`);
 
+  const works = data.works.filter((work) => !work.removed);
+  const checkWork = (name: string, except?: string) =>
+    must(![...Object.values(TITLES), ...works.filter((w) => w.id !== except).map((w) => w.name)].some((other) => other.toLowerCase() === name.toLowerCase()), `${name} already exists.`);
+  const workOf = (workId: string) => {
+    const work = works.find((w) => w.id === workId);
+    must(work, "This kind of work no longer exists.");
+    return work;
+  };
+  /** Everyone and every role that does this work, with the work as it is now, or without it. */
+  const putWork = (work: Work): Pick<Data, "works" | "titles" | "users"> => {
+    const titles = data.titles.map((title) => (title.work?.id === work.id ? { ...title, work } : title));
+    return {
+      works: data.works.map((w) => (w.id === work.id ? work : w)), titles,
+      users: data.users.map((user) => {
+        const mine = user.alsoWorks?.some((w) => w.id === work.id);
+        if (!mine && user.title?.work?.id !== work.id) return user;
+        const alsoWorks = user.alsoWorks?.flatMap((w) => (w.id !== work.id ? [w] : work.removed ? [] : [work]));
+        return { ...user, title: titles.find((t) => t.id === user.title?.id), alsoWorks: alsoWorks?.length ? alsoWorks : undefined };
+      }),
+    };
+  };
+
   switch (change.do) {
+    case "addWork": {
+      must(me.role === "admin", NOT_YOURS);
+      checkWork(change.name);
+      return { ...data, works: [...data.works, { id, name: change.name }] };
+    }
+    case "editWork": {
+      must(me.role === "admin", NOT_YOURS);
+      checkWork(change.name, change.id);
+      return { ...data, ...putWork({ ...workOf(change.id), name: change.name }) };
+    }
+    case "removeWork": {
+      must(me.role === "admin", NOT_YOURS);
+      const work = workOf(change.id);
+      const title = data.titles.find((t) => t.work?.id === work.id);
+      must(!title, `The role ${title?.name} works as ${work.name}. Remove that role first.`);
+      return { ...data, ...putWork({ ...work, removed: true }) };
+    }
     case "addSpace": {
       must(can(me, "projects"), NOT_YOURS);
       checkSpace(change.name);
@@ -453,7 +496,7 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
     case "addTitle": {
       must(me.role === "admin", NOT_YOURS);
       checkTitle(change.name);
-      return { ...data, titles: [...data.titles, { id, name: change.name, role: change.role, rules: [...new Set(change.rules)] }] };
+      return { ...data, titles: [...data.titles, { id, name: change.name, rules: [...new Set(change.rules)], ...(change.work ? { role: "helper", work: workOf(change.work) } : { role: change.role }) }] };
     }
     case "editTitle": {
       must(me.role === "admin", NOT_YOURS);
@@ -475,7 +518,7 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
     case "addName": {
       must(canAddNames(me), NOT_YOURS);
       checkPerson(change.name);
-      return { ...data, users: [...data.users, { id, name: change.name, email: `${id}${NO_ACCOUNT}`, role: change.role, noAccount: true, ...(me.spaces && { spaces: me.spaces }) }] };
+      return { ...data, users: [...data.users, { id, name: change.name, email: `${id}${NO_ACCOUNT}`, ...(WORK_ROLES.some((role) => role === change.role) ? { role: change.role as WorkRole } : { role: "helper", alsoWorks: [workOf(change.role)] }), noAccount: true, ...(me.spaces && { spaces: me.spaces }) }] };
     }
     case "giveAccount": {
       must(me.role === "admin", NOT_YOURS);
@@ -484,21 +527,21 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
       must(user.noAccount, `${user.name} already has an account.`);
       checkEmail(change.email);
       // The same person as before, so everything given to them stays theirs.
-      const full: User = { id: user.id, name: user.name, spaces: inSpaces(change.spaces ?? user.spaces), email: change.email, role: change.role, title: titleFor(change.role, change.title), also: others(change.role, change.also) };
+      const full: User = { id: user.id, name: user.name, spaces: inSpaces(change.spaces ?? user.spaces), email: change.email, role: change.role, title: titleFor(change.role, change.title), ...others(change.role, titleFor(change.role, change.title), change.also) };
       return { ...data, users: data.users.map((u) => (u === user ? full : u)) };
     }
     case "addUser": {
       must(me.role === "admin", NOT_YOURS);
       must(!data.users.some((u) => u.noAccount && sameName(u, change.name)), `${change.name} is already on the list without an account. Use Make account next to their name.`);
       checkEmail(change.email);
-      return { ...data, users: [...data.users, { id, name: change.name, spaces: inSpaces(change.spaces), email: change.email, role: change.role, title: titleFor(change.role, change.title), also: others(change.role, change.also) }] };
+      return { ...data, users: [...data.users, { id, name: change.name, spaces: inSpaces(change.spaces), email: change.email, role: change.role, title: titleFor(change.role, change.title), ...others(change.role, titleFor(change.role, change.title), change.also) }] };
     }
     case "setRole": {
       must(me.role === "admin", NOT_YOURS);
       must(change.id !== me.id, "Another admin has to change your title.");
       must(hasAccount(data, change.id), "This account no longer exists.");
       const title = titleFor(change.role, change.title);
-      return { ...data, users: data.users.map((u) => (u.id === change.id ? { ...u, role: change.role, title, also: others(change.role, u.also) } : u)) };
+      return { ...data, users: data.users.map((u) => (u.id === change.id ? { ...u, role: change.role, title, ...others(change.role, title, alsoDoes(u)) } : u)) };
     }
     case "setEmail": {
       must(me.role === "admin", NOT_YOURS);
@@ -511,7 +554,7 @@ export function applyChange(data: Data, me: User, change: Change, { now, id, upl
     case "setAlso": {
       must(me.role === "admin", NOT_YOURS);
       must(hasAccount(data, change.id), "This account no longer exists.");
-      return { ...data, users: data.users.map((u) => (u.id === change.id ? { ...u, also: others(u.role, change.also) } : u)) };
+      return { ...data, users: data.users.map((u) => (u.id === change.id ? { ...u, ...others(u.role, u.title, change.also) } : u)) };
     }
 
     case "removeUser": {

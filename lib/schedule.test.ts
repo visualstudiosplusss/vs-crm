@@ -46,7 +46,7 @@ test("dummy data is consistent at any hour", () => {
       assert.ok(shoot.call < shoot.wrap, shoot.code);
       const busy = busyPeople(shoots, shoot.date, shoot.endDate, shoot.id);
       const taken = takenKit(shoots, shoot.date, shoot.endDate, shoot.id);
-      for (const [role, id] of Object.entries(shoot.crew)) {
+      for (const [role, id] of Object.entries(shoot.crew) as [string, string][]) {
         assert.equal(users.find((u) => u.id === id)?.role, role);
         assert.ok(!busy.has(id), `${id} double booked`);
       }

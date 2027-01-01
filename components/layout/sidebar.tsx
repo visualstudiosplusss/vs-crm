@@ -130,10 +130,10 @@ function Menu({ links, pathname, me, phone }: Nav & { phone?: boolean }) {
                   <div key={id} className="relative">
                     <details open className="group/space">
                       {/* The name opens the space, the rest of the line folds it. */}
-                      <summary className={`${ROW} ${own ? "pr-18 max-md:pr-26" : ""} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+                      <summary className={`${ROW} ${own ? "pr-17 max-md:pr-26" : ""} gap-1.5! cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
                         <span className="-mx-1 text-mute transition-transform group-open/space:rotate-90"><Icon name="next" size={12} /></span>
                         <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-lg text-tiny font-extrabold text-ink ${TONES[parseInt(id.slice(0, 8), 16) % TONES.length]}`}>{name.charAt(0).toUpperCase()}</span>
-                        <Link href={`/projects#space-${id}`} title={name} className="flex min-w-0 items-center gap-1.5 text-ink hover:underline"><span className="truncate">{name}</span><Count>{inside.length}</Count></Link>
+                        <Link href={`/spaces/${id}`} title={name} aria-current={pathname === `/spaces/${id}` ? "page" : undefined} className="flex min-h-10 min-w-0 items-center gap-1 text-ink hover:underline aria-[current]:text-blue-deep"><span className="truncate">{name}</span><Count>{inside.length}</Count></Link>
                       </summary>
                       <div className="pl-3">{!inside.length && own ? <Link href={`/projects/new?space=${id}`} className={ROW}><span className="grid w-5 place-items-center"><Icon name="plus" size={16} /></span> New project</Link> : <Projects projects={inside} pathname={pathname} me={me} most={6} />}</div>
                     </details>

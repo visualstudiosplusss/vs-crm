@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { STEP_NAMES, progress } from "@/lib/projects";
-import { CREW_ROLES, does, isOn, statusOf } from "@/lib/schedule";
+import { isCrew, isOn, statusOf } from "@/lib/schedule";
 import { useApp } from "@/lib/store";
 import { isDone, isLate, stageLook } from "@/lib/tasks";
 import type { Project, Step } from "@/lib/types";
@@ -25,9 +25,10 @@ function Numbers({ title, aside, count, of, children, shares }: { title: string;
 const Late = ({ href, children }: { href: string; children: React.ReactNode }) => <Link href={href} className="rounded-full bg-red px-3 py-1 text-white hover:underline">{children} late</Link>;
 const STEPS: [Step, string][] = [["proposal", "bg-edge"], ["approval", "bg-amber-deep"], ["shooting", "bg-blue-deep"], ["editing", "bg-violet-deep"], ["published", "bg-green-deep"]];
 
-/** For those who manage: how far all projects are, or the tasks of one. */
-export function ProjectNumbers({ one, aside }: { one?: Project; aside?: React.ReactNode }) {
-  const { projects, today } = useApp();
+/** For those who manage: how far all projects are, those of one space, or the tasks of one project. */
+export function ProjectNumbers({ one, space, aside }: { one?: Project; space?: string; aside?: React.ReactNode }) {
+  const { projects: every, today } = useApp();
+  const projects = every.filter((p) => !space || p.space === space);
   const scope = one ? [one] : projects;
   const all = scope.reduce((sum, p) => sum + p.tasks.length, 0), done = scope.reduce((sum, p) => sum + progress(p).done, 0);
   const late = scope.reduce((sum, p) => sum + p.tasks.filter((task) => isLate(p, task, today)).length, 0);
@@ -36,14 +37,15 @@ export function ProjectNumbers({ one, aside }: { one?: Project; aside?: React.Re
       shares={one ? one.stages.map((stage) => ({ label: stage.name, value: one.tasks.filter((task) => task.stage === stage.id).length, look: stageLook(one.stages, stage.id).tone }))
         : STEPS.map(([step, look]) => ({ label: STEP_NAMES[step], value: projects.filter((p) => p.step === step).length, look }))}>
       {all > 0 && <span className="rounded-full bg-green px-3 py-1">{done} of {all} tasks finished</span>}
-      {late > 0 && <Late href={one ? `/projects/${one.id}/board?view=list` : "/team"}>{late}</Late>}
+      {late > 0 && <Late href={one ? `/projects/${one.id}/board?view=list` : space ? "#tasks" : "/team"}>{late}</Late>}
     </Numbers>
   );
 }
 
 /** For those who manage: who has how much to do. */
-export function PeopleNumbers({ one, most }: { one?: Project; most: number }) {
-  const { users, projects, today } = useApp();
+export function PeopleNumbers({ one, space, most }: { one?: Project; space?: string; most: number }) {
+  const { users, projects: every, today } = useApp();
+  const projects = every.filter((p) => !space || p.space === space);
   const people = users.map((user) => {
     const own = (one ? [one] : projects).flatMap((p) => p.tasks.filter((task) => task.assignee === user.id && !isDone(p, task)).map((task) => isLate(p, task, today)));
     return { user, open: own.length, late: own.filter(Boolean).length };
@@ -60,7 +62,7 @@ export function OwnNumbers() {
   const states = shoots.filter((shoot) => isOn(shoot, me.id)).map((shoot) => statusOf(shoot, today));
   const ahead = states.filter((state) => state === "upcoming" || state === "between").length, live = states.filter((state) => state === "live").length;
   const own = projects.filter((project) => project.step !== "published" && (project.creative === me.id || project.tasks.some((task) => task.assignee === me.id) || shoots.some((shoot) => shoot.project === project.id && isOn(shoot, me.id))));
-  const crew = states.length > 0 || CREW_ROLES.some((role) => does(me, role));
+  const crew = states.length > 0 || isCrew(me);
   const inTone = (tone: string) => tasks.filter((task) => task.tone === tone).length;
   return (
     <>

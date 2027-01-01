@@ -99,7 +99,7 @@ function subscribeToClock(listener: () => void) {
 export function useApp() {
   const context = useContext(StoreContext);
   if (!context) throw new Error("useApp needs StoreProvider");
-  const { users, spaces, projects, shoots, kit, titles, errands, leaves, hidden } = useSyncExternalStore(
+  const { users, spaces, projects, shoots, kit, titles, works, errands, leaves, hidden } = useSyncExternalStore(
     subscribe,
     () => (saved?.userId === context.userId && shown) || context.data,
     () => context.data,
@@ -111,6 +111,9 @@ export function useApp() {
     /** With deleted accounts, to name who did finished work. */
     everyone: users,
     titles,
+    works: works.filter((work) => !work.removed),
+    /** With removed ones, to name what was done on finished shoots. */
+    allWorks: works,
     errands,
     leaves,
     spaces,

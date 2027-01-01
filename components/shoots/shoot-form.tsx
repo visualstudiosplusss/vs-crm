@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { busyPeople, can, CREW_ROLES, dayCount, moveTo, takenKit } from "@/lib/schedule";
+import { busyPeople, can, dayCount, moveTo, placesOf, takenKit } from "@/lib/schedule";
 import { canShoot } from "@/lib/projects";
 import { save as send, useApp } from "@/lib/store";
 import type { Shoot } from "@/lib/types";
@@ -27,8 +27,8 @@ export function ShootForm({ shoot, start = shoot }: { shoot: Shoot; start?: Shoo
   const taken = takenKit(booked, draft.date, draft.endDate, shoot.id);
   const lostKit = draft.kit.filter((id) => taken.has(id)).length;
   // Someone picked earlier drops out if the new date clashes for them.
-  const crew: Shoot["crew"] = {};
-  for (const role of CREW_ROLES) {
+  const crew: Record<string, string> = {};
+  for (const role of placesOf(draft)) {
     const user = users.find((u) => u.id === draft.crew[role] && !busy.has(u.id));
     if (user) crew[role] = user.id;
   }

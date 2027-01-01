@@ -1,6 +1,6 @@
 "use client";
 
-import { byDate, can, isOn, isOpen, titleOf } from "@/lib/schedule";
+import { byDate, can, isCrew, isOn, isOpen, titleOf } from "@/lib/schedule";
 import { stopPush } from "@/lib/push";
 import { signOut } from "@/lib/session";
 import { useApp } from "@/lib/store";
@@ -21,7 +21,7 @@ export function MeScreen() {
     <>
       <PageHeader title={me.name.split(" ")[0]} sub={<span className="break-words">{titleOf(me)}, {me.email}</span>} />
       <div className={modules}>
-        {!can(me, "see") && (next.length > 0 || me.role !== "editor" || me.also) && <Section title="Your shoots">{next.length ? <ShootRows shoots={next} /> : <Empty>Nothing assigned yet.</Empty>}</Section>}
+        {!can(me, "see") && (next.length > 0 || me.role !== "editor" || isCrew(me)) && <Section title="Your shoots">{next.length ? <ShootRows shoots={next} /> : <Empty>Nothing assigned yet.</Empty>}</Section>}
         {past.length > 0 && <Section title="Past shoots"><ShootRows shoots={past} /></Section>}
         <NotificationsSection />
         <Section title="Account">

@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "../generated/prisma/client.ts";
-import type { CrewRole, Data } from "../types.ts";
+import type { Data } from "../types.ts";
 import { fromDay, fromStamp, fromTime, projectRow, stageRow, taskRow } from "./data.ts";
 
 /** Puts sample data into empty tables. `known` keeps the ids of the same people, kit, projects and shoots from an earlier fill. */
-export async function fillDatabase(db: PrismaClient, { users, kit, spaces, projects, shoots }: Omit<Data, "titles" | "errands" | "leaves">, known?: Data) {
+export async function fillDatabase(db: PrismaClient, { users, kit, spaces, projects, shoots }: Omit<Data, "titles" | "works" | "errands" | "leaves">, known?: Data) {
   const ids = new Map<string, string>();
   for (const user of users) ids.set(user.id, known?.users.find((u) => u.name === user.name)?.id ?? randomUUID());
   for (const item of kit) ids.set(item.id, known?.kit.find((k) => k.name === item.name)?.id ?? randomUUID());
@@ -31,7 +31,7 @@ export async function fillDatabase(db: PrismaClient, { users, kit, spaces, proje
         startDate: fromDay(s.date), endDate: fromDay(s.endDate), callTime: fromTime(s.call), wrapTime: fromTime(s.wrap),
       })),
     }),
-    db.shootCrew.createMany({ data: shoots.flatMap((s) => (Object.entries(s.crew) as [CrewRole, string][]).map(([job, user]) => ({ shootId: id(s.id), job, userId: id(user) }))) }),
+    db.shootCrew.createMany({ data: shoots.flatMap((s) => (Object.entries(s.crew) as [string, string][]).map(([job, user]) => ({ shootId: id(s.id), job, userId: id(user) }))) }),
     db.shootKit.createMany({ data: shoots.flatMap((s) => s.kit.map((item) => ({ shootId: id(s.id), kitItemId: id(item) }))) }),
     db.dayLog.createMany({
       data: shoots.flatMap((s) => s.logs.map(({ start, end }) => ({ shootId: id(s.id), day: fromDay(start.slice(0, 10)), startedAt: fromStamp(start), endedAt: end ? fromStamp(end) : null }))),

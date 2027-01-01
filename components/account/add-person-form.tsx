@@ -2,19 +2,20 @@
 
 import { useState } from "react";
 import { newPassword } from "@/lib/new-password";
+import { alsoDoes, mainWork } from "@/lib/schedule";
 import { save, useApp } from "@/lib/store";
-import type { User, WorkRole } from "@/lib/types";
+import type { User } from "@/lib/types";
 import { Labelled } from "../ui/labelled";
 import { button, field } from "../ui/styles";
 import { AlsoPicker, SpacePicker, readTitle, TitleOptions, titleValue } from "./title-select";
 
 /** Adds an account, or makes one for `user`, who was only a name until now. */
 export function AddPersonForm({ user }: { user?: User }) {
-  const { users, titles, spaces } = useApp();
+  const { users, titles, works, spaces } = useApp();
   // With one space there is nothing to choose.
   const start = user?.spaces?.length ? user.spaces : spaces.length === 1 ? [spaces[0].id] : [];
   const [inside, setInside] = useState(start);
-  const [also, setAlso] = useState<WorkRole[]>(user?.also ?? []);
+  const [also, setAlso] = useState(user ? alsoDoes(user) : []);
   const [message, setMessage] = useState({ text: "", bad: false });
 
   const [made, setMade] = useState(false);
@@ -47,7 +48,7 @@ export function AddPersonForm({ user }: { user?: User }) {
           <TitleOptions titles={titles} />
         </select>
       </Labelled>
-      <AlsoPicker main={user?.role} also={also} label="What else they do" onChange={setAlso} />
+      <AlsoPicker main={user && mainWork(user)} also={also} works={works} label="What else they do" onChange={setAlso} />
       <SpacePicker spaces={spaces} on={inside} label="Their spaces" onToggle={(id, on) => setInside(on ? [...inside, id] : inside.filter((space) => space !== id))} />
       <Labelled label="Password to give them">
         <input name="password" required minLength={10} maxLength={200} autoComplete="off" spellCheck={false} placeholder="At least 10 characters" className={field} />

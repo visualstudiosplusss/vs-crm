@@ -6,8 +6,11 @@ export type WorkRole = CrewRole | "editor";
 /** Something people may do beyond their own work. RULES in lib/schedule.ts says what each one means. */
 export type Rule = "see" | "projects" | "proposals" | "tasks" | "shoots" | "pick" | "time" | "kit";
 
-/** A role an admin made, like Photographer. It is offered the jobs of its standard role, and has its own rules. */
-export type Title = { id: string; name: string; role: Role; rules: Rule[] };
+/** A kind of work an admin added, like Sound. It has its own place on a shoot. */
+export type Work = { id: string; name: string; /** No longer offered, but finished shoots still name it. */ removed?: boolean };
+
+/** A role an admin made, like Photographer. It is offered the jobs of its standard role, or of its `work`, and has its own rules. */
+export type Title = { id: string; name: string; role: Role; work?: Work; rules: Rule[] };
 
 export type User = {
   id: string;
@@ -19,6 +22,8 @@ export type User = {
   title?: Title;
   /** What else they do, like an editor who also films. */
   also?: WorkRole[];
+  /** The same for kinds of work an admin added. */
+  alsoWorks?: Work[];
   /** Only a name so far: they can be given work, but not sign in. */
   noAccount?: boolean;
   /** The account is deleted. Only their name is left, for finished work. */
@@ -133,7 +138,8 @@ export type Shoot = {
   /** Planned times for each day, "HH:MM". */
   call: string;
   wrap: string;
-  crew: Partial<Record<CrewRole, string>>;
+  /** Who does what: a standard job, or the id of an added kind of work, to the person. */
+  crew: Record<string, string | undefined>;
   kit: string[];
   /** Recorded times, one entry per day worked, oldest first. */
   logs: DayLog[];
@@ -151,6 +157,6 @@ export type Errand = { id: string; text: string; /** Who does it, if anyone yet.
 /** Days someone is away, first and last. With times, "HH:MM", it is a short leave on one day. It counts once a project manager or admin approves it. */
 export type Leave = { id: string; who: string; from: Day; to: Day; start?: string; end?: string; status: "pending" | "approved" | "declined" };
 
-export type Data = { users: User[]; spaces: Space[]; projects: Project[]; shoots: Shoot[]; kit: KitItem[]; titles: Title[]; errands: Errand[]; leaves: Leave[];
+export type Data = { users: User[]; spaces: Space[]; projects: Project[]; shoots: Shoot[]; kit: KitItem[]; titles: Title[]; works: Work[]; errands: Errand[]; leaves: Leave[];
   /** Shoots in spaces someone does not see, without what they are about. They only say who and what is taken. */
   hidden?: Shoot[] };

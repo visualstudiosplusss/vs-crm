@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { alsoDoes, mainWork } from "@/lib/schedule";
 import { save, tap, useApp } from "@/lib/store";
 import type { User } from "@/lib/types";
 import { Dialog } from "../ui/dialog";
@@ -12,7 +13,7 @@ import { AlsoPicker, SpacePicker, readTitle, TitleOptions, titleValue } from "./
 
 /** Everything an admin can change about one person. Someone who is only a name gets an account here. */
 export function PersonDialog({ user, onReset, onRemove, onClose }: { user: User; onReset: () => void; onRemove: () => void; onClose: () => void }) {
-  const { me, titles, spaces } = useApp();
+  const { me, titles, works, spaces } = useApp();
   return (
     <Dialog title={user.name} onClose={onClose}>
       {user.noAccount ? <AddPersonForm user={user} /> : (
@@ -23,7 +24,7 @@ export function PersonDialog({ user, onReset, onRemove, onClose }: { user: User;
               <TitleOptions titles={titles} />
             </select>
           </Labelled>
-          <AlsoPicker main={user.role} also={user.also ?? []} label={`What else ${user.name} does`} onChange={(also) => tap({ do: "setAlso", id: user.id, also })} />
+          <AlsoPicker main={mainWork(user)} also={alsoDoes(user)} works={works} label={`What else ${user.name} does`} onChange={(also) => tap({ do: "setAlso", id: user.id, also })} />
           {user.role !== "admin" && <SpacePicker spaces={spaces} on={user.spaces ?? []} label={`Spaces of ${user.name}`} onToggle={(space, on) => tap({ do: "joinSpace", id: user.id, space, on })} />}
           <button type="button" onClick={onReset} className={button("line")}><Icon name="key" size={20} /> New password</button>
         </div>

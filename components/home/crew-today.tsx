@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { isOff, isShort, leaveLook, leaveName, leaveOf } from "@/lib/leave";
 import { useApp } from "@/lib/store";
-import { busyPeople, CREW_ROLES, does, titleOf } from "@/lib/schedule";
+import { busyPeople, isCrew, titleOf } from "@/lib/schedule";
 import type { Data, Day, User } from "@/lib/types";
 import { Avatar } from "../ui/avatar";
 import { Mark } from "../ui/mark";
@@ -11,7 +11,7 @@ export function CrewToday({ users, today }: Pick<Data, "users"> & { today: Day }
   const { leaves, booked } = useApp();
   const busy = busyPeople(booked, today);
   const away = (user: User) => leaveOf(leaves, user.id, today);
-  const crew = users.filter((user) => busy.has(user.id) || CREW_ROLES.some((role) => does(user, role)));
+  const crew = users.filter((user) => busy.has(user.id) || isCrew(user));
   const free = crew.filter((user) => !busy.has(user.id) && !isOff(away(user)));
   return (
     <>

@@ -3,14 +3,14 @@
 import { leaveName, leaveDates, leaveOf } from "@/lib/leave";
 import { canAddNames, titleOf } from "@/lib/schedule";
 import { save, useApp } from "@/lib/store";
-import type { User, WorkRole } from "@/lib/types";
+import type { User } from "@/lib/types";
 import { field } from "../ui/styles";
 
 /** The last choice in every list of people, for those who may add one. */
 export const NEW_NAME = "new";
 
 /** Asks for the name of someone without an account and adds them. Gives their id, or nothing when it did not happen. */
-export async function askName(role: WorkRole): Promise<string | undefined> {
+export async function askName(role: string): Promise<string | undefined> {
   const name = prompt("Name of the person. They can get work now, and an admin can make their account later.")?.trim();
   if (!name) return;
   const result = await save({ do: "addName", name, role });
@@ -29,7 +29,7 @@ export function useAbout() {
 }
 
 export function PersonSelect({ people, role, value, onPick, className = field, children, ...select }: {
-  people: User[]; /** What someone new does, when their name is added here. */ role: WorkRole;
+  people: User[]; /** What someone new does, when their name is added here. */ role: string;
   value: string; onPick: (id: string) => void; children: React.ReactNode;
   className?: string; name?: string; required?: boolean; "aria-label"?: string;
 }) {

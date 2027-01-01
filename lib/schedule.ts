@@ -1,5 +1,5 @@
 import { isDone } from "./tasks.ts";
-import type { CrewRole, Data, Day, DayLog, Project, Role, Rule, Shoot, ShootStatus, Stamp, Task, Title, User, WorkRole } from "./types";
+import type { CrewRole, Data, Day, DayLog, Project, Role, Rule, Shoot, ShootStatus, Stamp, Task, Title, User, Work, WorkRole } from "./types";
 
 export const CREW_ROLES: CrewRole[] = ["creative", "camera", "helper"];
 export const WORK_ROLES: WorkRole[] = [...CREW_ROLES, "editor"];
@@ -36,12 +36,19 @@ export const can = (user: { role: Role; title?: Pick<Title, "rules"> | null; als
     && ((user.title?.rules ?? RIGHTS[user.role]).includes(rule) || !!user.also?.some((role) => RIGHTS[role].includes(rule))));
 
 /** Whether this is their main role or one of their others. */
-export const does = (user: User, role: Role) => user.role === role || !!user.also?.some((r) => r === role);
+export const does = (user: User, job: string) => mainWork(user) === job || alsoDoes(user).includes(job);
+
+/** What their role is about: a standard one, or the id of an added kind of work. */
+export const mainWork = ({ role, title }: Pick<User, "role" | "title">): string => title?.work?.id ?? role;
+export const alsoDoes = (user: User): string[] => [...(user.also ?? []), ...(user.alsoWorks ?? []).map((work) => work.id)];
+
+/** Whether they have a place on shoots. */
+export const isCrew = (user: User) => CREW_ROLES.some((role) => does(user, role)) || !!user.title?.work || !!user.alsoWorks;
 
 /** Whoever hands out work can add a name to give it to. */
 export const canAddNames = (user: User) => can(user, "tasks") || can(user, "shoots") || can(user, "projects");
 
-export const titleOf = (user: User) => [user.title?.name ?? TITLES[user.role], ...(user.also ?? []).map((role) => TITLES[role].toLowerCase())].join(", ").replace(/, ([^,]*)$/, " and $1") + (user.noAccount ? ", no account yet" : "");
+export const titleOf = (user: User) => [user.title?.name ?? TITLES[user.role], ...(user.also ?? []).map((role) => TITLES[role].toLowerCase()), ...(user.alsoWorks ?? []).map((work) => work.name.toLowerCase())].join(", ").replace(/, ([^,]*)$/, " and $1") + (user.noAccount ? ", no account yet" : "");
 
 export const MAX_PDF_MB = 25;
 
@@ -167,15 +174,14 @@ export const byDate = (a: Shoot, b: Shoot) =>
   `${a.date}${a.call}`.localeCompare(`${b.date}${b.call}`);
 
 export const isOn = (shoot: Shoot, userId: string) =>
-  CREW_ROLES.some((role) => shoot.crew[role] === userId);
+  Object.values(shoot.crew).includes(userId);
 
 /** Who is taken at any point from `from` to `to`: user id to the shoot they are on. */
 export function busyPeople(shoots: Shoot[], from: Day, to = from, exceptId?: string): Map<string, Shoot> {
   const busy = new Map<string, Shoot>();
   for (const shoot of shoots) {
     if (!overlaps(shoot, from, to) || shoot.id === exceptId) continue;
-    for (const role of CREW_ROLES) {
-      const id = shoot.crew[role];
+    for (const id of Object.values(shoot.crew)) {
       if (id) busy.set(id, shoot);
     }
   }
@@ -201,7 +207,7 @@ export function unarchive(shoot: Shoot, shoots: Shoot[], today: Day): Shoot {
   const taken = takenKit(shoots, from, shoot.endDate, shoot.id);
   return {
     ...back,
-    crew: Object.fromEntries(Object.entries(shoot.crew).filter(([, id]) => !busy.has(id))),
+    crew: Object.fromEntries(Object.entries(shoot.crew).filter(([, id]) => id && !busy.has(id))),
     kit: shoot.kit.filter((id) => !taken.has(id)),
   };
 }
@@ -273,12 +279,17 @@ export const canLinkShoot = (user: User, shoot: Shoot) =>
 /** Editors first, because most tasks are theirs. */
 export const byWork = (a: User, b: User) => Number(does(b, "editor")) - Number(does(a, "editor")) || a.name.localeCompare(b.name);
 
+/** The places on a shoot, standard ones first. `works` are the added ones on offer. */
+export const placesOf = (shoot: Pick<Shoot, "crew">, works: Work[] = []): string[] =>
+  [...new Set([...CREW_ROLES, ...works.map((work) => work.id), ...Object.keys(shoot.crew)])];
+export const workName = (job: string, works: Work[]) => (TITLES as Record<string, string>)[job] ?? works.find((work) => work.id === job)?.name ?? "Crew";
+
 export const crewOf = (shoot: Shoot, users: User[]) =>
-  [...new Set(CREW_ROLES.flatMap((role) => users.find((user) => user.id === shoot.crew[role]) ?? []))];
+  [...new Set(placesOf(shoot).flatMap((role) => users.find((user) => user.id === shoot.crew[role]) ?? []))];
 
 /** What someone does on this shoot, which can differ from their title. */
-export const jobsOf = (shoot: Shoot, userId: string) =>
-  CREW_ROLES.filter((role) => shoot.crew[role] === userId).map((role) => TITLES[role]).join(", ");
+export const jobsOf = (shoot: Shoot, userId: string, works: Work[]) =>
+  placesOf(shoot).filter((job) => shoot.crew[job] === userId).map((job) => workName(job, works)).join(", ");
 
 export const elapsed = (logs: DayLog[], now: Stamp) =>
   formatDuration(logs.reduce((sum, log) => sum + minutesBetween(log.start, log.end ?? now), 0));

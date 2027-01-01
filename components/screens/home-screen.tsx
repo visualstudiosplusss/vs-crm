@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { addDays, busyPeople, byDate, can, canPickKit, CREW_ROLES, does, formatDay, isOn, isOpen, runsOn, statusOf } from "@/lib/schedule";
+import { addDays, busyPeople, byDate, can, canPickKit, formatDay, isCrew, isOn, isOpen, runsOn, statusOf } from "@/lib/schedule";
 import { isOff, leaveOf } from "@/lib/leave";
 import { yourTurn } from "@/lib/projects";
 import type { Activity } from "@/lib/server/activity";
@@ -38,13 +38,13 @@ export function HomeScreen({ activity }: { activity: Promise<Activity[]> }) {
   const dueSoon = plans.filter(({ task }) => task.due && task.due >= today && task.due <= week).length;
   const onToday = mine.filter((shoot) => runsOn(shoot, today)).length;
   const busy = busyPeople(booked, today);
-  const crew = users.filter((user) => busy.has(user.id) || CREW_ROLES.some((role) => does(user, role)));
+  const crew = users.filter((user) => busy.has(user.id) || isCrew(user));
   const free = crew.filter((user) => !busy.has(user.id) && !isOff(leaveOf(leaves, user.id, today))).length;
   const toTasks = manages ? "/team" : "#tasks";
 
   const waiting = projects.flatMap((project) => { const turn = yourTurn(project, me, shoots, today); return turn ? [{ project, ...turn }] : []; });
   const gaps = open.filter((shoot) => !shoot.kit.length && (manages || canPickKit(me, shoot)));
-  const shooting = mine.length > 0 || me.role !== "editor" || !!me.also;
+  const shooting = mine.length > 0 || me.role !== "editor" || isCrew(me);
   const panel = shooting || waiting.length > 0 || gaps.length > 0 || others.length > 0;
 
   return (

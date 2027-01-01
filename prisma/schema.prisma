@@ -20,14 +20,6 @@ enum Role {
   @@map("role")
 }
 
-enum Job {
-  creative
-  camera
-  helper
-
-  @@map("job")
-}
-
 enum KitCategory {
   Camera
   Lens
@@ -54,13 +46,28 @@ enum Rule {
 }
 
 /// Roles an admin made, with their own rules. The standard ones are the roles themselves.
+/// A kind of work an admin added, like Sound. It has its own place on a shoot.
+model Work {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  name      String
+  /// Set when it is no longer offered. Finished shoots still name it.
+  removedAt DateTime? @map("removed_at") @db.Timestamptz(3)
+  titles    Title[]
+
+  @@map("works")
+}
+
 model Title {
-  id    String @id @default(uuid(7)) @db.Uuid
-  name  String
+  id     String  @id @default(uuid(7)) @db.Uuid
+  name   String
   /// What the work is like, so they are offered for the right jobs.
-  role  Role
-  rules Rule[] @default([])
-  users User[]
+  role   Role
+  /// The added kind of work they do instead. The role is helper then.
+  workId String? @map("work_id") @db.Uuid
+  rules  Rule[]  @default([])
+  users  User[]
+
+  work Work? @relation(fields: [workId], references: [id], onDelete: Restrict)
 
   @@unique([id, role])
   @@map("titles")
@@ -75,6 +82,8 @@ model User {
   titleId   String?   @map("title_id") @db.Uuid
   /// What else they do, like an editor who also films. Never admin or manager.
   also      Role[]    @default([])
+  /// The same for added kinds of work.
+  alsoWorks String[]  @default([]) @map("also_works") @db.Uuid
   /// Set when the account is deleted. Finished work and the history still name them.
   removedAt DateTime? @map("removed_at") @db.Timestamptz(3)
   /// Projects they keep at the top.
@@ -260,7 +269,8 @@ model Shoot {
 
 model ShootCrew {
   shootId String @map("shoot_id") @db.Uuid
-  job     Job
+  /// A standard job by name, or an added kind of work by id.
+  job     String
   userId  String @map("user_id") @db.Uuid
 
   shoot Shoot @relation(fields: [shootId], references: [id], onDelete: Cascade)

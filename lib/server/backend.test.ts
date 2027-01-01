@@ -1,7 +1,7 @@
 import { changeInput } from "./input.ts";
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
-import { statusOf } from "../schedule.ts";
+import { does, jobsOf, statusOf, titleOf } from "../schedule.ts";
 import { seed } from "../seed.ts";
 import type { Data, Role } from "../types.ts";
 import { Refused } from "../changes.ts";
@@ -283,6 +283,42 @@ test("an admin changes an email, and the person signs in with the new one", asyn
   // Who is only a name has no account to change.
   await as("Nadia", { do: "addName", name: "Sam", role: "helper" });
   await refused(as("Nadia", { do: "setEmail", id: data.users.find((u) => u.name === "Sam")!.id, email: "sam@example.com" }), /no longer exists/);
+});
+
+test("an admin adds a kind of work, and it gets a place on shoots", async () => {
+  await refused(as("Ruwan", { do: "addWork", name: "Sound" }), /role|admin|allowed/i);
+  await refused(as("Nadia", { do: "addWork", name: "camera" }), /already exists/);
+  await as("Nadia", { do: "addWork", name: "Sound" });
+  await refused(as("Nadia", { do: "addWork", name: "SOUND" }), /already exists/);
+  const sound = data.works[0].id, title = () => data.titles.find((t) => t.name === "Recordist")!;
+  await as("Nadia", { do: "addTitle", name: "Recordist", role: "manager", work: sound, rules: [] });
+  // It brings no rights, whatever role was sent along.
+  assert.deepEqual([title().role, title().work?.name], ["helper", "Sound"]);
+  await as("Nadia", { do: "setRole", id: user("Eva"), role: "helper", title: title().id });
+  await as("Nadia", { do: "setAlso", id: user("Ravi"), also: [sound, "camera"] });
+  const person = (first: string) => data.users.find((u) => u.id === user(first))!;
+  assert.deepEqual([does(person("Eva"), sound), does(person("Eva"), "helper"), does(person("Ravi"), sound), titleOf(person("Ravi"))], [true, false, true, "Editor, camera and sound"]);
+  // The role already is that work.
+  await as("Nadia", { do: "setAlso", id: user("Eva"), also: [sound] });
+  assert.equal(person("Eva").alsoWorks, undefined);
+
+  const create = (code: string, crew: Record<string, string>) => as("Ruwan", { do: "createShoot", shoot: plan({ code, name: code, date: "2027-06-01", endDate: "2027-06-01", crew }) });
+  await refused(create("W-0", { camera: user("Omar"), juggler: user("Eva") }), /kind of work/);
+  await create("W-1", { camera: user("Omar"), [sound]: user("Eva") });
+  assert.equal(jobsOf(shoot("W-1"), user("Eva"), data.works), "Sound");
+  await refused(create("W-2", { camera: user("Leah"), [sound]: user("Eva") }), /already on W-1/);
+
+  await as("Nadia", { do: "editWork", id: sound, name: "Audio" });
+  assert.deepEqual([title().work?.name, titleOf(person("Ravi"))], ["Audio", "Editor, camera and audio"]);
+  await refused(as("Nadia", { do: "removeWork", id: sound }), /Recordist/);
+  await as("Nadia", { do: "setRole", id: user("Eva"), role: "editor" });
+  await as("Nadia", { do: "removeTitle", id: title().id });
+  await as("Nadia", { do: "removeWork", id: sound });
+  // Gone from people, but the shoot still says who did it, and the name is free again.
+  assert.deepEqual([titleOf(person("Ravi")), jobsOf(shoot("W-1"), user("Eva"), data.works)], ["Editor and camera", "Audio"]);
+  await as("Ruwan", { do: "editShoot", id: shoot("W-1").id, shoot: { location: "Galle" } });
+  await as("Nadia", { do: "addWork", name: "Audio" });
+  assert.deepEqual(data.works.map((w) => [w.name, !!w.removed]).sort(), [["Audio", false], ["Audio", true]]);
 });
 
 // --- Sign-in ---
