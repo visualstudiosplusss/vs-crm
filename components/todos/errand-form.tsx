@@ -5,6 +5,7 @@ import { byWork, can } from "@/lib/schedule";
 import { save, useApp } from "@/lib/store";
 import type { Errand } from "@/lib/types";
 import { PersonSelect } from "../account/person-select";
+import { DateField } from "../ui/date-field";
 import { Icon } from "../ui/icon";
 import { Labelled } from "../ui/labelled";
 import { button, field } from "../ui/styles";
@@ -35,7 +36,7 @@ export function ErrandForm({ errand, onSaved }: { errand?: Errand; onSaved: (who
           <PersonSelect role="helper" people={[...users].sort(byWork)} value={who} onPick={setWho}><option value="">Nobody yet</option></PersonSelect>
         </Labelled>
       )}
-      <Labelled label="Due date (optional)"><input name="due" type="date" defaultValue={errand?.due} className={field} /></Labelled>
+      <DateField label="Due date (optional)" name="due" value={errand?.due} clear />
       <p role="alert" className="text-small text-red empty:hidden">{error}</p>
       <button disabled={saving} className={button()}><Icon name={errand ? "check" : "plus"} size={20} /> {saving ? "Saving" : errand ? "Save" : "Add to-do"}</button>
     </form>

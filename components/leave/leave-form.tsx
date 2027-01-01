@@ -5,6 +5,7 @@ import { approvesLeave, plansLeave } from "@/lib/leave";
 import { byWork } from "@/lib/schedule";
 import { save, useApp } from "@/lib/store";
 import { PersonSelect } from "../account/person-select";
+import { DateField } from "../ui/date-field";
 import { Icon } from "../ui/icon";
 import { Labelled } from "../ui/labelled";
 import { Segmented } from "../ui/segmented";
@@ -37,9 +38,9 @@ export function LeaveForm({ onSaved }: { onSaved: () => void }) {
       {plansLeave(me) && <Labelled label="Who"><PersonSelect role="helper" people={[...users].sort(byWork)} value={who} onPick={setWho}>{null}</PersonSelect></Labelled>}
       <div className="grid grid-cols-2 gap-4">
         <div className={short ? "col-span-2" : ""}>
-          <Labelled label={short ? "Day" : "First day"}><input type="date" required value={from} onChange={(e) => { setFrom(e.target.value); if (to < e.target.value) setTo(e.target.value); }} className={field} /></Labelled>
+          <DateField label={short ? "Day" : "First day"} value={from} onPick={(day) => { setFrom(day); if (to < day) setTo(day); }} />
         </div>
-        {!short && <Labelled label="Last day"><input type="date" required min={from} value={to} onChange={(e) => setTo(e.target.value)} className={field} /></Labelled>}
+        {!short && <DateField label="Last day" min={from} value={to} onPick={setTo} />}
         {short && <><Labelled label="From"><input name="start" type="time" required defaultValue="09:00" className={field} /></Labelled><Labelled label="Until"><input name="end" type="time" required defaultValue="11:00" className={field} /></Labelled></>}
       </div>
       <p role="alert" className="text-small text-red empty:hidden">{error}</p>

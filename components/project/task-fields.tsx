@@ -7,6 +7,7 @@ import type { TaskInput } from "@/lib/server/input";
 import type { Project, Task } from "@/lib/types";
 import { askName, NEW_NAME, useAbout } from "../account/person-select";
 import { Avatar } from "../ui/avatar";
+import { DatePicker } from "../ui/date-field";
 import { Icon } from "../ui/icon";
 import { meta } from "../ui/styles";
 import { Deadline, PRIORITY, PriorityPill, StageIcon } from "./task-labels";
@@ -39,13 +40,9 @@ export function DueField({ project, task }: Props) {
   const date = task.due && <Deadline project={project} task={task} today={today} />;
   if (!usePlans(project)) return date ? <span className={`${meta} shrink-0`}><Icon name="calendar" size={16} /> {date}</span> : null;
   return (
-    <label className={`${meta} shrink-0 ${date ? "" : "text-mute"}`}>
+    <DatePicker clear aria-label={`Due date of ${task.title}${task.due ? `, ${task.due}` : ""}`} value={task.due ?? ""} onPick={(day) => edit({ project, task }, { due: day || null })} className={`${meta} shrink-0 ${date ? "" : "text-mute"}`}>
       <Icon name="calendar" size={16} /> {date || "Set due date"}
-      <input type="date" aria-label={`Due date of ${task.title}`} value={task.due ?? ""} className="absolute inset-0 size-full cursor-pointer opacity-0"
-        // Without this, only its hidden little icon opens the calendar on a computer.
-        onClick={(e) => e.currentTarget.showPicker?.()}
-        onChange={(e) => (!e.target.value || e.target.value >= "2000") && edit({ project, task }, { due: e.target.value || null })} />
-    </label>
+    </DatePicker>
   );
 }
 

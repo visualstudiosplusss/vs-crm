@@ -10,7 +10,9 @@ import { isDone, isLate, spanOf, type ProjectTask } from "@/lib/tasks";
 import type { Day, Leave, Shoot, User } from "@/lib/types";
 import { ActivityLine } from "../home/activity-line";
 import { TaskRows } from "../project/task-rows";
+import { DatePicker } from "../ui/date-field";
 import { Empty } from "../ui/empty";
+import { Icon } from "../ui/icon";
 import { IconButton } from "../ui/icon-button";
 import { Mark } from "../ui/mark";
 import { PageHeader } from "../ui/page-header";
@@ -48,7 +50,7 @@ export function ReportScreen({ day, activity }: { day: Day; activity: Activity[]
       <PageHeader title="Daily report" sub={<><Mark steady tint="blue">{active || "no"} {active === 1 ? "person" : "people"}</Mark> made changes, <Mark steady tint="green">{finished || "no"} {finished === 1 ? "task" : "tasks"}</Mark> finished, <Mark steady tint="pink">{onDay.length || "no"} {onDay.length === 1 ? "shoot" : "shoots"}</Mark> and <Mark steady tint="violet">{away || "nobody"}</Mark> on leave.</>}>
         <div className="flex items-center gap-2">
           <IconButton icon="left" label="Day before" href={`/report?day=${addDays(day, -1)}`} />
-          <input key={day} type="date" aria-label="Day" defaultValue={day} max={today} onChange={(e) => { if (e.target.value && e.target.value <= today) open(e.target.value); }} className={`${field} w-auto!`} />
+          <DatePicker aria-label={`Day, ${formatDay(day, { day: "numeric", month: "long" })}`} value={day} max={today} onPick={open} className={`${field} flex w-44! items-center justify-between gap-2`}>{formatDay(day, { day: "numeric", month: "short", year: "numeric" })} <Icon name="calendar" size={18} /></DatePicker>
           <span className={isToday ? "invisible" : ""}><IconButton icon="right" label="Day after" href={`/report?day=${addDays(day, 1)}`} /></span>
         </div>
       </PageHeader>

@@ -6,6 +6,7 @@ import type { TaskInput } from "@/lib/server/input";
 import { save, useApp } from "@/lib/store";
 import type { Project, Task } from "@/lib/types";
 import { PersonSelect } from "../account/person-select";
+import { DateField } from "../ui/date-field";
 import { Labelled } from "../ui/labelled";
 import { button, field } from "../ui/styles";
 import { PRIORITY } from "./task-labels";
@@ -47,8 +48,8 @@ export function TaskForm({ project, task, stage, onDone }: { project: Project; t
             {Object.entries(PRIORITY).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </Labelled>
-        <Labelled label="Start"><input name="start" type="date" defaultValue={task?.start} className={field} /></Labelled>
-        <Labelled label="Due date"><input name="due" type="date" defaultValue={task?.due} className={field} /></Labelled>
+        <DateField label="Start" name="start" value={task?.start} clear />
+        <DateField label="Due date" name="due" value={task?.due} clear />
       </div>
       <Labelled label="Google Drive link (optional)"><input name="link" type="url" maxLength={1000} defaultValue={task?.link} placeholder="https://drive.google.com/…" className={field} /></Labelled>
       <Labelled label="Description (optional)"><textarea name="details" rows={3} maxLength={5000} defaultValue={task?.details} className={field} /></Labelled>
